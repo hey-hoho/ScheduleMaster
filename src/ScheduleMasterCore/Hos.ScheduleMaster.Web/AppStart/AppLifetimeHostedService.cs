@@ -50,6 +50,11 @@ namespace Hos.ScheduleMaster.Web.AppStart
             ConfigurationCache.SetNode(_configuration);
             //注册节点
             AppStart.NodeRegistry.Register();
+            //补齐新版本增加的系统参数
+            using (var scope = new Core.ScopeDbContext())
+            {
+                Core.EntityFramework.ModelBuilderExtensions.EnsureSystemConfigs(scope.GetDbContext());
+            }
             //加载缓存
             ConfigurationCache.Reload();
             //初始化日志管理器

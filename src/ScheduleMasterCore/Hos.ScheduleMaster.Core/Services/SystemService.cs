@@ -98,5 +98,57 @@ namespace Hos.ScheduleMaster.Core.Services
             return rows;
         }
 
+
+        /// <summary>
+        /// 每批删除的数量（Oracle的IN列表最多1000项）
+        /// </summary>
+        private const int CleanBatchSize = 500;
+
+        /// <summary>
+        /// 按配置的保留天数清理过期的系统日志和运行记录（#66）。
+        /// 分批删除，避免一次删除大量数据时长时间锁表
+        /// </summary>
+        /// <returns>清理的日志数量和运行记录数量</returns>
+        public (int logs, int traces) CleanExpiredData()
+        {
+            int logs = 0, traces = 0;
+            int logDays = ConfigurationCache.GetField<int>("System_LogRetentionDays");
+            int traceDays = ConfigurationCache.GetField<int>("System_TraceRetentionDays");
+            if (logDays > 0)
+            {
+                var deadline = DateTime.Now.AddDays(-logDays);
+                logs = DeleteInBatches(db =>
+                {
+                    var ids = db.SystemLogs.Where(x => x.CreateTime < deadline).Select(x => x.Id).Take(CleanBatchSize).ToList();
+                    return ids.Count == 0 ? 0 : db.SystemLogs.Where(x => ids.Contains(x.Id)).ExecuteDelete();
+                });
+            }
+            if (traceDays > 0)
+            {
+                var deadline = DateTime.Now.AddDays(-traceDays);
+                traces = DeleteInBatches(db =>
+                {
+                    var ids = db.ScheduleTraces.Where(x => x.StartTime < deadline).Select(x => x.TraceId).Take(CleanBatchSize).ToList();
+                    return ids.Count == 0 ? 0 : db.ScheduleTraces.Where(x => ids.Contains(x.TraceId)).ExecuteDelete();
+                });
+            }
+            return (logs, traces);
+        }
+
+        private static int DeleteInBatches(Func<SmDbContext, int> deleteBatch)
+        {
+            int total = 0;
+            using (var scope = new ScopeDbContext())
+            {
+                var db = scope.GetDbContext();
+                while (true)
+                {
+                    int rows = deleteBatch(db);
+                    total += rows;
+                    if (rows < CleanBatchSize) break;
+                }
+            }
+            return total;
+        }
     }
 }

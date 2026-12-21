@@ -30,8 +30,18 @@ namespace Hos.ScheduleMaster.Core.EntityFramework
                 }
                 );
 
-            builder.Entity<SystemConfigEntity>().HasData
-                (
+            builder.Entity<SystemConfigEntity>().HasData(DefaultSystemConfigs());
+            return builder;
+        }
+
+        /// <summary>
+        /// 系统参数的默认值
+        /// </summary>
+        /// <returns></returns>
+        public static SystemConfigEntity[] DefaultSystemConfigs()
+        {
+            return new SystemConfigEntity[]
+            {
                 new SystemConfigEntity()
                 {
                     CreateTime = DateTime.Now,
@@ -141,9 +151,47 @@ namespace Hos.ScheduleMaster.Core.EntityFramework
                     Group = "延时任务配置",
                     Remark = "回调失败重试间隔时间(s)，会随着重试次数递增，默认值是10秒",
                     Sort = 3
+                },
+                new SystemConfigEntity()
+                {
+                    CreateTime = DateTime.Now,
+                    IsReuired = true,
+                    Key = "System_LogRetentionDays",
+                    Name = "系统日志保留天数",
+                    Value = "0",
+                    Group = "系统配置",
+                    Remark = "超过天数的系统日志会被自动清理（每小时检查一次），0表示不自动清理",
+                    Sort = 2
+                },
+                new SystemConfigEntity()
+                {
+                    CreateTime = DateTime.Now,
+                    IsReuired = true,
+                    Key = "System_TraceRetentionDays",
+                    Name = "运行记录保留天数",
+                    Value = "0",
+                    Group = "系统配置",
+                    Remark = "超过天数的任务运行记录会被自动清理（每小时检查一次），0表示不自动清理，首页的统计数据不受影响",
+                    Sort = 3
                 }
-                );
-            return builder;
+            };
+        }
+
+        /// <summary>
+        /// 补齐缺少的系统参数：EnsureCreated只在新建数据库时写入初始数据，从旧版本升级的数据库没有新增的参数
+        /// </summary>
+        /// <param name="db"></param>
+        /// <returns>新增的参数数量</returns>
+        public static int EnsureSystemConfigs(SmDbContext db)
+        {
+            var existKeys = db.SystemConfigs.Select(x => x.Key).ToList();
+            var missing = DefaultSystemConfigs().Where(x => !existKeys.Contains(x.Key)).ToList();
+            if (missing.Any())
+            {
+                db.SystemConfigs.AddRange(missing);
+                db.SaveChanges();
+            }
+            return missing.Count;
         }
 
         /// <summary>

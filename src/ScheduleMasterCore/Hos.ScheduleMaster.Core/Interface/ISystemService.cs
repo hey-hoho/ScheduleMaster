@@ -40,5 +40,11 @@ namespace Hos.ScheduleMaster.Core.Interface
         /// <returns></returns>
         Task<int> DeleteLog(Guid? sid, int? category, DateTime? startdate, DateTime? enddate);
 
+        /// <summary>
+        /// 按配置的保留天数清理过期的系统日志和运行记录
+        /// </summary>
+        /// <returns>清理的日志数量和运行记录数量</returns>
+        (int logs, int traces) CleanExpiredData();
+
     }
 }
