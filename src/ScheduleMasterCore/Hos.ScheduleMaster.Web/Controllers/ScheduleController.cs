@@ -142,12 +142,56 @@ namespace Hos.ScheduleMaster.Web.Controllers
         /// </summary>
         /// <param name="task"></param>
         /// <returns></returns>
+        private static bool IsValidCron(string expression)
+        {
+            return !string.IsNullOrWhiteSpace(expression) && Quartz.CronExpression.IsValidExpression(expression.Trim());
+        }
+
+        /// <summary>
+        /// 预览cron表达式接下来的运行时间（#76）
+        /// </summary>
+        /// <param name="expression">cron表达式</param>
+        /// <param name="startDate">任务开始时间，晚于当前时间时从开始时间算起</param>
+        /// <param name="count">返回的次数，1-20</param>
+        /// <returns></returns>
+        [HttpGet]
+        public ActionResult CronPreview(string expression, DateTime? startDate, int count = 5)
+        {
+            if (!IsValidCron(expression))
+            {
+                return this.JsonNet(false, "Cron表达式格式不正确");
+            }
+            var cron = new Quartz.CronExpression(expression.Trim()) { TimeZone = TimeZoneInfo.Local };
+            var from = DateTimeOffset.Now;
+            if (startDate.HasValue && startDate.Value > DateTime.Now)
+            {
+                from = new DateTimeOffset(startDate.Value).AddSeconds(-1);
+            }
+            count = Math.Clamp(count, 1, 20);
+            var times = new List<string>();
+            var next = cron.GetTimeAfter(from);
+            while (next.HasValue && times.Count < count)
+            {
+                times.Add(next.Value.LocalDateTime.ToString("yyyy-MM-dd HH:mm:ss"));
+                next = cron.GetTimeAfter(next.Value);
+            }
+            if (!times.Any())
+            {
+                return this.JsonNet(false, "该表达式不会再触发");
+            }
+            return this.JsonNet(true, data: times);
+        }
+
         [HttpPost]
         public async Task<ActionResult> Create(ScheduleInfo task)
         {
             if (!ModelState.IsValid)
             {
                 return this.JsonNet(false, "数据验证失败！");
+            }
+            if (task.RunLoop && !IsValidCron(task.CronExpression))
+            {
+                return this.JsonNet(false, "Cron表达式格式不正确！");
             }
             var admin = CurrentAdmin;
             ScheduleEntity main = new ScheduleEntity
@@ -232,6 +276,10 @@ namespace Hos.ScheduleMaster.Web.Controllers
             if (!ModelState.IsValid)
             {
                 return this.JsonNet(false, "数据验证失败！");
+            }
+            if (task.RunLoop && !IsValidCron(task.CronExpression))
+            {
+                return this.JsonNet(false, "Cron表达式格式不正确！");
             }
             var result = _scheduleService.Edit(task);
             if (result.Status == ResultStatus.Success)

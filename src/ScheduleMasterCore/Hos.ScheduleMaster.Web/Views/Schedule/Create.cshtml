@@ -94,8 +94,8 @@
                                 <div class="form-group  @(Model == null || !Model.RunLoop ? "hide" : "")" id="ctn_CronExpression">
                                     <label for="" class="col-sm-2 control-label no-padding-right">Cron表达式</label>
                                     <div class="col-sm-6">
-                                        @Html.TextBoxFor(x => x.CronExpression, new { @class = "form-control", placeholder = "" })
-                                        <p class="help-block"><a target="_blank" href="http://cron.qqe2.com/">生成工具</a></p>
+                                        @Html.TextBoxFor(x => x.CronExpression, new { @class = "form-control", placeholder = "秒 分 时 日 月 周 [年]，例如：0 0/5 * * * ?" })
+                                        <p class="help-block"><a href="javascript:;" id="btn_cron_builder"><i class="fa fa-magic"></i> 生成器</a><span class="cron-preview" id="cron_preview"></span></p>
                                     </div>
                                 </div>
                                 <div class="form-group">
@@ -467,6 +467,7 @@
     <script src="~/js/template-web.js"></script>
     <script src="~/assets/js/nestable/jquery.nestable.min.js"></script>
     <script src="~/js/jquery.Huploadify.js"></script>
+    <script src="~/js/hos.cron.js" asp-append-version="true"></script>
 
     <script type="text/javascript">
         var matedataValidator1, matedataValidator2;
@@ -523,6 +524,7 @@
                     startTime.config.max = date;
                 }
             });
+            hos.cron.bind('#CronExpression', { builder: '#btn_cron_builder', preview: '#cron_preview', startDate: '#StartDate' });
             $("#RunLoop").click(function () {
                 if (this.checked) {
                     $("#ctn_CronExpression").removeClass("hide");
