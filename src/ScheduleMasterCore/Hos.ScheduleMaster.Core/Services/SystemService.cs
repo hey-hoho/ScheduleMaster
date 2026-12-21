@@ -51,8 +51,22 @@ namespace Hos.ScheduleMaster.Core.Services
         /// <returns></returns>
         public ListPager<SystemLogEntity> QueryLogPager(ListPager<SystemLogEntity> pager)
         {
-            _repositoryFactory.SystemLogs.WherePager(pager, m => true, m => m.CreateTime, false, false);
-            pager.Total = 600;
+            //日志表数据量大，COUNT(*)代价很高，所以不查询总数（#28）。
+            //多取一条判断是否还有下一页，总数只用于前端分页控件，这样可以一直往后翻页，原来写死600条时只能看到最新的600条
+            var query = _repositoryFactory.SystemLogs.TableNoTracking;
+            if (pager.Filters != null)
+            {
+                foreach (var filter in pager.Filters)
+                {
+                    query = query.Where(filter);
+                }
+            }
+            var rows = query.OrderByDescending(x => x.CreateTime).ThenByDescending(x => x.Id)
+                .Skip(pager.SkipCount).Take(pager.PageSize + 1).ToList();
+            bool hasMore = rows.Count > pager.PageSize;
+            if (hasMore) rows.RemoveAt(rows.Count - 1);
+            pager.Rows = rows;
+            pager.Total = pager.SkipCount + rows.Count + (hasMore ? 1 : 0);
             return pager;
         }
 
