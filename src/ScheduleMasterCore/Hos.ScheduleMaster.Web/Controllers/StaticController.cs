@@ -30,12 +30,18 @@ namespace Hos.ScheduleMaster.Web.Controllers
         /// <returns></returns>
         public IActionResult DownloadPluginFile(string pluginName)
         {
-            var path = $"{ConfigurationCache.PluginPathPrefix}\\{pluginName}.zip".ToPhysicalPath();
-            //using (var stream = System.IO.File.OpenRead(path))
+            if (!PluginPackage.IsValidName(pluginName))
             {
-                var stream = System.IO.File.OpenRead(path);
-                return File(stream, "application/octet-stream", $"{pluginName}.zip");
+                return NotFound();
             }
+            var file = new FileInfo($"{ConfigurationCache.PluginPathPrefix}\\{pluginName}.zip".ToPhysicalPath());
+            if (!file.Exists)
+            {
+                return NotFound();
+            }
+            //worker根据ETag判断程序包是否有更新，没有变化时返回304
+            var etag = new Microsoft.Net.Http.Headers.EntityTagHeaderValue($"\"{file.Length:x}-{file.LastWriteTimeUtc.Ticks:x}\"");
+            return PhysicalFile(file.FullName, "application/octet-stream", $"{pluginName}.zip", file.LastWriteTimeUtc, etag);
         }
     }
 }

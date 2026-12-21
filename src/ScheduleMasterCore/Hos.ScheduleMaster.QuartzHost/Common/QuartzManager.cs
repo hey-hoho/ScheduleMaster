@@ -282,8 +282,8 @@ namespace Hos.ScheduleMaster.QuartzHost.Common
                     _scheduler.ListenerManager.RemoveJobListener(sid.ToString());
                     //发送取消信号
                     instance?.CancellationTokenSource.Cancel();
+                    LogHelper.Info($"任务已经停止运行！", sid);
                 }
-                LogHelper.Info($"任务已经停止运行！", sid);
                 return true;
             }
             catch (Exception exp)

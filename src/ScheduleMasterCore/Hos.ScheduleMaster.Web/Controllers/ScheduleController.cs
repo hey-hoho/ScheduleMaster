@@ -121,7 +121,14 @@ namespace Hos.ScheduleMaster.Web.Controllers
             IFormFile file = Request.Form.Files["file"];
             if (file != null && file.Length > 0)
             {
-                var filePath = $"{ConfigurationCache.PluginPathPrefix}\\{file.FileName}".ToPhysicalPath();
+                //只取文件名部分，防止路径穿越
+                var fileName = file.FileName?.Split('/', '\\').Last();
+                if (!string.Equals(Path.GetExtension(fileName), ".zip", StringComparison.OrdinalIgnoreCase)
+                    || !PluginPackage.IsValidName(Path.GetFileNameWithoutExtension(fileName)))
+                {
+                    return BadRequest("invalid package file name.");
+                }
+                var filePath = $"{ConfigurationCache.PluginPathPrefix}\\{fileName}".ToPhysicalPath();
                 using (var stream = new FileStream(filePath, FileMode.Create))
                 {
                     await file.CopyToAsync(stream);

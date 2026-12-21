@@ -495,7 +495,20 @@
                 matedataValidator2 = hos.ui.util.formValidate("form3");
             }
 
-            $('#upload').Huploadify({ auto: true, fileTypeExts: '*.zip', multi: false, uploader: '@Url.Action("Upload")' });
+            $('#upload').Huploadify({
+                auto: true, fileTypeExts: '*.zip', multi: false, uploader: '@Url.Action("Upload")',
+                onUploadSuccess: function (file) {
+                    //worker是按“程序集名称.zip”下载程序包的，两者不一致时新上传的包不会生效
+                    var packageName = file.name.replace(/\.zip$/i, '');
+                    var $assembly = $('#AssemblyName');
+                    var assemblyName = $.trim($assembly.val());
+                    if (!assemblyName) {
+                        $assembly.val(packageName);
+                    } else if (assemblyName !== packageName) {
+                        hos.ui.util.alert('程序包名称【' + packageName + '】与程序集名称【' + assemblyName + '】不一致，任务启动时会使用【' + assemblyName + '.zip】，请确认上传的是正确的程序包。');
+                    }
+                }
+            });
 
             var startTime = laydate.render({
                 elem: '#StartDate', type: 'datetime', done: function (value, date, endDate) {

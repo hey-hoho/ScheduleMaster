@@ -405,6 +405,16 @@ namespace Hos.ScheduleMaster.Core.Services
             {
                 return ServiceResult(ResultStatus.Failed, "任务结束时间不能小于当前时间！");
             }
+            //停止时worker可能不可用而残留了旧的任务实例，worker发现实例已存在就不会重新加载，
+            //这里先清理一次，保证按最新的配置和程序包启动
+            try
+            {
+                await _workerDispatcher.ScheduleStop(model.Id);
+            }
+            catch (Exception)
+            {
+                //没有可用的worker或者请求失败，都交给后面的InnerStart处理
+            }
             return await InnerStart(model.Id);
         }
         private async Task<ServiceResponseMessage> InnerStart(Guid sid)
