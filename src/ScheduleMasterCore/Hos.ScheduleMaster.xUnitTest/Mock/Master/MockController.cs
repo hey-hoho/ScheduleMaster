@@ -40,7 +40,7 @@ namespace Hos.ScheduleMaster.xUnitTest.Mock.Master
 
             IServiceCollection services = new ServiceCollection();
             //EF数据库上下文
-            services.AddDbContext<SmDbContext>(option => option.UseMySql(Consts.MySqlConn, new MySqlServerVersion("8.0")));
+            services.AddDbContext<SmDbContext>(option => option.UseMySQL(Consts.MySqlConn));
             //注入Uow依赖
             services.AddScoped<IUnitOfWork, UnitOfWork<SmDbContext>>();
             services.AddAppServices();

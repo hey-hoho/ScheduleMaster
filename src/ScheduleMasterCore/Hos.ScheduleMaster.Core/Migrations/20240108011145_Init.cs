@@ -1,6 +1,7 @@
 ﻿using System;
 using Microsoft.EntityFrameworkCore.Metadata;
 using Microsoft.EntityFrameworkCore.Migrations;
+using MySql.EntityFrameworkCore.Metadata;
 
 #nullable disable
 
@@ -15,7 +16,7 @@ namespace Hos.ScheduleMaster.Core.Migrations
         protected override void Up(MigrationBuilder migrationBuilder)
         {
             migrationBuilder.AlterDatabase()
-                .Annotation("MySql:CharSet", "utf8mb4");
+                .Annotation("MySQL:Charset", "utf8mb4");
 
             migrationBuilder.CreateTable(
                 name: "scheduledelayeds",
@@ -23,50 +24,50 @@ namespace Hos.ScheduleMaster.Core.Migrations
                 {
                     id = table.Column<Guid>(type: "char(36)", nullable: false, collation: "ascii_general_ci"),
                     sourceapp = table.Column<string>(type: "varchar(50)", maxLength: 50, nullable: false)
-                        .Annotation("MySql:CharSet", "utf8mb4"),
+                        .Annotation("MySQL:Charset", "utf8mb4"),
                     topic = table.Column<string>(type: "varchar(100)", maxLength: 100, nullable: false)
-                        .Annotation("MySql:CharSet", "utf8mb4"),
+                        .Annotation("MySQL:Charset", "utf8mb4"),
                     contentkey = table.Column<string>(type: "varchar(100)", maxLength: 100, nullable: false)
-                        .Annotation("MySql:CharSet", "utf8mb4"),
+                        .Annotation("MySQL:Charset", "utf8mb4"),
                     delaytimespan = table.Column<int>(type: "int", nullable: false),
                     delayabsolutetime = table.Column<DateTime>(type: "datetime(6)", nullable: false),
                     createtime = table.Column<DateTime>(type: "datetime(6)", nullable: false),
                     createusername = table.Column<string>(type: "varchar(50)", maxLength: 50, nullable: true)
-                        .Annotation("MySql:CharSet", "utf8mb4"),
+                        .Annotation("MySQL:Charset", "utf8mb4"),
                     executetime = table.Column<DateTime>(type: "datetime(6)", nullable: true),
                     finishtime = table.Column<DateTime>(type: "datetime(6)", nullable: true),
                     status = table.Column<int>(type: "int", nullable: false),
                     failedretrys = table.Column<int>(type: "int", nullable: false),
                     remark = table.Column<string>(type: "varchar(255)", maxLength: 255, nullable: true)
-                        .Annotation("MySql:CharSet", "utf8mb4"),
+                        .Annotation("MySQL:Charset", "utf8mb4"),
                     notifyurl = table.Column<string>(type: "varchar(255)", maxLength: 255, nullable: false)
-                        .Annotation("MySql:CharSet", "utf8mb4"),
+                        .Annotation("MySQL:Charset", "utf8mb4"),
                     notifydatatype = table.Column<string>(type: "varchar(50)", maxLength: 50, nullable: false)
-                        .Annotation("MySql:CharSet", "utf8mb4"),
+                        .Annotation("MySQL:Charset", "utf8mb4"),
                     notifybody = table.Column<string>(type: "varchar(1000)", maxLength: 1000, nullable: false)
-                        .Annotation("MySql:CharSet", "utf8mb4")
+                        .Annotation("MySQL:Charset", "utf8mb4")
                 },
                 constraints: table =>
                 {
                     table.PrimaryKey("PK_scheduledelayeds", x => x.id);
                 })
-                .Annotation("MySql:CharSet", "utf8mb4");
+                .Annotation("MySQL:Charset", "utf8mb4");
 
             migrationBuilder.CreateTable(
                 name: "scheduleexecutors",
                 columns: table => new
                 {
                     id = table.Column<int>(type: "int", nullable: false)
-                        .Annotation("MySql:ValueGenerationStrategy", MySqlValueGenerationStrategy.IdentityColumn),
+                        .Annotation("MySQL:ValueGenerationStrategy", MySQLValueGenerationStrategy.IdentityColumn),
                     scheduleid = table.Column<Guid>(type: "char(36)", nullable: false, collation: "ascii_general_ci"),
                     workername = table.Column<string>(type: "varchar(100)", maxLength: 100, nullable: true)
-                        .Annotation("MySql:CharSet", "utf8mb4")
+                        .Annotation("MySQL:Charset", "utf8mb4")
                 },
                 constraints: table =>
                 {
                     table.PrimaryKey("PK_scheduleexecutors", x => x.id);
                 })
-                .Annotation("MySql:CharSet", "utf8mb4");
+                .Annotation("MySQL:Charset", "utf8mb4");
 
             migrationBuilder.CreateTable(
                 name: "schedulehttpoptions",
@@ -74,28 +75,28 @@ namespace Hos.ScheduleMaster.Core.Migrations
                 {
                     scheduleid = table.Column<Guid>(type: "char(36)", nullable: false, collation: "ascii_general_ci"),
                     requesturl = table.Column<string>(type: "varchar(500)", maxLength: 500, nullable: false)
-                        .Annotation("MySql:CharSet", "utf8mb4"),
+                        .Annotation("MySQL:Charset", "utf8mb4"),
                     method = table.Column<string>(type: "varchar(10)", maxLength: 10, nullable: false)
-                        .Annotation("MySql:CharSet", "utf8mb4"),
+                        .Annotation("MySQL:Charset", "utf8mb4"),
                     contenttype = table.Column<string>(type: "varchar(50)", maxLength: 50, nullable: false)
-                        .Annotation("MySql:CharSet", "utf8mb4"),
+                        .Annotation("MySQL:Charset", "utf8mb4"),
                     headers = table.Column<string>(type: "longtext", nullable: true)
-                        .Annotation("MySql:CharSet", "utf8mb4"),
+                        .Annotation("MySQL:Charset", "utf8mb4"),
                     body = table.Column<string>(type: "longtext", nullable: true)
-                        .Annotation("MySql:CharSet", "utf8mb4")
+                        .Annotation("MySQL:Charset", "utf8mb4")
                 },
                 constraints: table =>
                 {
                     table.PrimaryKey("PK_schedulehttpoptions", x => x.scheduleid);
                 })
-                .Annotation("MySql:CharSet", "utf8mb4");
+                .Annotation("MySQL:Charset", "utf8mb4");
 
             migrationBuilder.CreateTable(
                 name: "schedulekeepers",
                 columns: table => new
                 {
                     id = table.Column<int>(type: "int", nullable: false)
-                        .Annotation("MySql:ValueGenerationStrategy", MySqlValueGenerationStrategy.IdentityColumn),
+                        .Annotation("MySQL:ValueGenerationStrategy", MySQLValueGenerationStrategy.IdentityColumn),
                     scheduleid = table.Column<Guid>(type: "char(36)", nullable: false, collation: "ascii_general_ci"),
                     userid = table.Column<int>(type: "int", nullable: false)
                 },
@@ -103,7 +104,7 @@ namespace Hos.ScheduleMaster.Core.Migrations
                 {
                     table.PrimaryKey("PK_schedulekeepers", x => x.id);
                 })
-                .Annotation("MySql:CharSet", "utf8mb4");
+                .Annotation("MySQL:Charset", "utf8mb4");
 
             migrationBuilder.CreateTable(
                 name: "schedulelocks",
@@ -113,20 +114,20 @@ namespace Hos.ScheduleMaster.Core.Migrations
                     status = table.Column<int>(type: "int", nullable: false),
                     lockedtime = table.Column<DateTime>(type: "datetime(6)", nullable: true),
                     lockednode = table.Column<string>(type: "varchar(100)", maxLength: 100, nullable: true)
-                        .Annotation("MySql:CharSet", "utf8mb4")
+                        .Annotation("MySQL:Charset", "utf8mb4")
                 },
                 constraints: table =>
                 {
                     table.PrimaryKey("PK_schedulelocks", x => x.scheduleid);
                 })
-                .Annotation("MySql:CharSet", "utf8mb4");
+                .Annotation("MySQL:Charset", "utf8mb4");
 
             migrationBuilder.CreateTable(
                 name: "schedulereferences",
                 columns: table => new
                 {
                     id = table.Column<int>(type: "int", nullable: false)
-                        .Annotation("MySql:ValueGenerationStrategy", MySqlValueGenerationStrategy.IdentityColumn),
+                        .Annotation("MySQL:ValueGenerationStrategy", MySQLValueGenerationStrategy.IdentityColumn),
                     scheduleid = table.Column<Guid>(type: "char(36)", nullable: false, collation: "ascii_general_ci"),
                     childid = table.Column<Guid>(type: "char(36)", nullable: false, collation: "ascii_general_ci")
                 },
@@ -134,7 +135,7 @@ namespace Hos.ScheduleMaster.Core.Migrations
                 {
                     table.PrimaryKey("PK_schedulereferences", x => x.id);
                 })
-                .Annotation("MySql:CharSet", "utf8mb4");
+                .Annotation("MySQL:Charset", "utf8mb4");
 
             migrationBuilder.CreateTable(
                 name: "schedules",
@@ -142,26 +143,26 @@ namespace Hos.ScheduleMaster.Core.Migrations
                 {
                     id = table.Column<Guid>(type: "char(36)", nullable: false, collation: "ascii_general_ci"),
                     title = table.Column<string>(type: "varchar(100)", maxLength: 100, nullable: false)
-                        .Annotation("MySql:CharSet", "utf8mb4"),
+                        .Annotation("MySQL:Charset", "utf8mb4"),
                     metatype = table.Column<int>(type: "int", nullable: false),
                     remark = table.Column<string>(type: "varchar(500)", maxLength: 500, nullable: true)
-                        .Annotation("MySql:CharSet", "utf8mb4"),
+                        .Annotation("MySQL:Charset", "utf8mb4"),
                     runloop = table.Column<bool>(type: "tinyint(1)", nullable: false),
                     cronexpression = table.Column<string>(type: "varchar(50)", maxLength: 50, nullable: true)
-                        .Annotation("MySql:CharSet", "utf8mb4"),
+                        .Annotation("MySQL:Charset", "utf8mb4"),
                     assemblyname = table.Column<string>(type: "varchar(200)", maxLength: 200, nullable: true)
-                        .Annotation("MySql:CharSet", "utf8mb4"),
+                        .Annotation("MySQL:Charset", "utf8mb4"),
                     classname = table.Column<string>(type: "varchar(200)", maxLength: 200, nullable: true)
-                        .Annotation("MySql:CharSet", "utf8mb4"),
+                        .Annotation("MySQL:Charset", "utf8mb4"),
                     customparamsjson = table.Column<string>(type: "longtext", nullable: true)
-                        .Annotation("MySql:CharSet", "utf8mb4"),
+                        .Annotation("MySQL:Charset", "utf8mb4"),
                     status = table.Column<int>(type: "int", nullable: false),
                     startdate = table.Column<DateTime>(type: "datetime(6)", nullable: true),
                     enddate = table.Column<DateTime>(type: "datetime(6)", nullable: true),
                     createtime = table.Column<DateTime>(type: "datetime(6)", nullable: false),
                     createuserid = table.Column<int>(type: "int", nullable: false),
                     createusername = table.Column<string>(type: "varchar(50)", maxLength: 50, nullable: true)
-                        .Annotation("MySql:CharSet", "utf8mb4"),
+                        .Annotation("MySQL:Charset", "utf8mb4"),
                     lastruntime = table.Column<DateTime>(type: "datetime(6)", nullable: true),
                     nextruntime = table.Column<DateTime>(type: "datetime(6)", nullable: true),
                     totalruncount = table.Column<int>(type: "int", nullable: false)
@@ -170,7 +171,7 @@ namespace Hos.ScheduleMaster.Core.Migrations
                 {
                     table.PrimaryKey("PK_schedules", x => x.id);
                 })
-                .Annotation("MySql:CharSet", "utf8mb4");
+                .Annotation("MySQL:Charset", "utf8mb4");
 
             migrationBuilder.CreateTable(
                 name: "scheduletraces",
@@ -179,7 +180,7 @@ namespace Hos.ScheduleMaster.Core.Migrations
                     traceid = table.Column<Guid>(type: "char(36)", nullable: false, collation: "ascii_general_ci"),
                     scheduleid = table.Column<Guid>(type: "char(36)", nullable: false, collation: "ascii_general_ci"),
                     node = table.Column<string>(type: "varchar(100)", maxLength: 100, nullable: true)
-                        .Annotation("MySql:CharSet", "utf8mb4"),
+                        .Annotation("MySQL:Charset", "utf8mb4"),
                     starttime = table.Column<DateTime>(type: "datetime(6)", nullable: false),
                     endtime = table.Column<DateTime>(type: "datetime(6)", nullable: false),
                     elapsedtime = table.Column<double>(type: "double", nullable: false),
@@ -189,24 +190,24 @@ namespace Hos.ScheduleMaster.Core.Migrations
                 {
                     table.PrimaryKey("PK_scheduletraces", x => x.traceid);
                 })
-                .Annotation("MySql:CharSet", "utf8mb4");
+                .Annotation("MySQL:Charset", "utf8mb4");
 
             migrationBuilder.CreateTable(
                 name: "servernodes",
                 columns: table => new
                 {
                     nodename = table.Column<string>(type: "varchar(100)", maxLength: 100, nullable: false)
-                        .Annotation("MySql:CharSet", "utf8mb4"),
+                        .Annotation("MySQL:Charset", "utf8mb4"),
                     nodetype = table.Column<string>(type: "varchar(20)", maxLength: 20, nullable: false)
-                        .Annotation("MySql:CharSet", "utf8mb4"),
+                        .Annotation("MySQL:Charset", "utf8mb4"),
                     machinename = table.Column<string>(type: "varchar(100)", maxLength: 100, nullable: true)
-                        .Annotation("MySql:CharSet", "utf8mb4"),
+                        .Annotation("MySQL:Charset", "utf8mb4"),
                     accessprotocol = table.Column<string>(type: "varchar(20)", maxLength: 20, nullable: false)
-                        .Annotation("MySql:CharSet", "utf8mb4"),
+                        .Annotation("MySQL:Charset", "utf8mb4"),
                     host = table.Column<string>(type: "varchar(100)", maxLength: 100, nullable: false)
-                        .Annotation("MySql:CharSet", "utf8mb4"),
+                        .Annotation("MySQL:Charset", "utf8mb4"),
                     accesssecret = table.Column<string>(type: "varchar(50)", maxLength: 50, nullable: true)
-                        .Annotation("MySql:CharSet", "utf8mb4"),
+                        .Annotation("MySQL:Charset", "utf8mb4"),
                     lastupdatetime = table.Column<DateTime>(type: "datetime(6)", nullable: true),
                     status = table.Column<int>(type: "int", nullable: false),
                     priority = table.Column<int>(type: "int", nullable: false),
@@ -216,49 +217,49 @@ namespace Hos.ScheduleMaster.Core.Migrations
                 {
                     table.PrimaryKey("PK_servernodes", x => x.nodename);
                 })
-                .Annotation("MySql:CharSet", "utf8mb4");
+                .Annotation("MySQL:Charset", "utf8mb4");
 
             migrationBuilder.CreateTable(
                 name: "systemconfigs",
                 columns: table => new
                 {
                     key = table.Column<string>(type: "varchar(50)", maxLength: 50, nullable: false)
-                        .Annotation("MySql:CharSet", "utf8mb4"),
+                        .Annotation("MySQL:Charset", "utf8mb4"),
                     group = table.Column<string>(type: "varchar(50)", maxLength: 50, nullable: false)
-                        .Annotation("MySql:CharSet", "utf8mb4"),
+                        .Annotation("MySQL:Charset", "utf8mb4"),
                     name = table.Column<string>(type: "varchar(100)", maxLength: 100, nullable: false)
-                        .Annotation("MySql:CharSet", "utf8mb4"),
+                        .Annotation("MySQL:Charset", "utf8mb4"),
                     value = table.Column<string>(type: "varchar(1000)", maxLength: 1000, nullable: true)
-                        .Annotation("MySql:CharSet", "utf8mb4"),
+                        .Annotation("MySQL:Charset", "utf8mb4"),
                     sort = table.Column<int>(type: "int", nullable: false),
                     isreuired = table.Column<bool>(type: "tinyint(1)", nullable: false),
                     remark = table.Column<string>(type: "varchar(500)", maxLength: 500, nullable: true)
-                        .Annotation("MySql:CharSet", "utf8mb4"),
+                        .Annotation("MySQL:Charset", "utf8mb4"),
                     createtime = table.Column<DateTime>(type: "datetime(6)", nullable: false),
                     updatetime = table.Column<DateTime>(type: "datetime(6)", nullable: true),
                     updateusername = table.Column<string>(type: "varchar(50)", maxLength: 50, nullable: true)
-                        .Annotation("MySql:CharSet", "utf8mb4")
+                        .Annotation("MySQL:Charset", "utf8mb4")
                 },
                 constraints: table =>
                 {
                     table.PrimaryKey("PK_systemconfigs", x => x.key);
                 })
-                .Annotation("MySql:CharSet", "utf8mb4");
+                .Annotation("MySQL:Charset", "utf8mb4");
 
             migrationBuilder.CreateTable(
                 name: "systemlogs",
                 columns: table => new
                 {
                     id = table.Column<int>(type: "int", nullable: false)
-                        .Annotation("MySql:ValueGenerationStrategy", MySqlValueGenerationStrategy.IdentityColumn),
+                        .Annotation("MySQL:ValueGenerationStrategy", MySQLValueGenerationStrategy.IdentityColumn),
                     category = table.Column<int>(type: "int", nullable: false),
                     message = table.Column<string>(type: "longtext", nullable: false)
-                        .Annotation("MySql:CharSet", "utf8mb4"),
+                        .Annotation("MySQL:Charset", "utf8mb4"),
                     stacktrace = table.Column<string>(type: "longtext", nullable: true)
-                        .Annotation("MySql:CharSet", "utf8mb4"),
+                        .Annotation("MySQL:Charset", "utf8mb4"),
                     scheduleid = table.Column<Guid>(type: "char(36)", nullable: true, collation: "ascii_general_ci"),
                     node = table.Column<string>(type: "varchar(100)", maxLength: 100, nullable: true)
-                        .Annotation("MySql:CharSet", "utf8mb4"),
+                        .Annotation("MySQL:Charset", "utf8mb4"),
                     traceid = table.Column<Guid>(type: "char(36)", nullable: true, collation: "ascii_general_ci"),
                     createtime = table.Column<DateTime>(type: "datetime(6)", nullable: false)
                 },
@@ -266,24 +267,24 @@ namespace Hos.ScheduleMaster.Core.Migrations
                 {
                     table.PrimaryKey("PK_systemlogs", x => x.id);
                 })
-                .Annotation("MySql:CharSet", "utf8mb4");
+                .Annotation("MySQL:Charset", "utf8mb4");
 
             migrationBuilder.CreateTable(
                 name: "systemusers",
                 columns: table => new
                 {
                     id = table.Column<int>(type: "int", nullable: false)
-                        .Annotation("MySql:ValueGenerationStrategy", MySqlValueGenerationStrategy.IdentityColumn),
+                        .Annotation("MySQL:ValueGenerationStrategy", MySQLValueGenerationStrategy.IdentityColumn),
                     username = table.Column<string>(type: "varchar(50)", maxLength: 50, nullable: false)
-                        .Annotation("MySql:CharSet", "utf8mb4"),
+                        .Annotation("MySQL:Charset", "utf8mb4"),
                     password = table.Column<string>(type: "varchar(50)", maxLength: 50, nullable: false)
-                        .Annotation("MySql:CharSet", "utf8mb4"),
+                        .Annotation("MySQL:Charset", "utf8mb4"),
                     realname = table.Column<string>(type: "varchar(50)", maxLength: 50, nullable: false)
-                        .Annotation("MySql:CharSet", "utf8mb4"),
+                        .Annotation("MySQL:Charset", "utf8mb4"),
                     phone = table.Column<string>(type: "varchar(15)", maxLength: 15, nullable: true)
-                        .Annotation("MySql:CharSet", "utf8mb4"),
+                        .Annotation("MySQL:Charset", "utf8mb4"),
                     email = table.Column<string>(type: "varchar(500)", maxLength: 500, nullable: true)
-                        .Annotation("MySql:CharSet", "utf8mb4"),
+                        .Annotation("MySQL:Charset", "utf8mb4"),
                     status = table.Column<int>(type: "int", nullable: false),
                     createtime = table.Column<DateTime>(type: "datetime(6)", nullable: false),
                     lastlogintime = table.Column<DateTime>(type: "datetime(6)", nullable: true)
@@ -292,7 +293,7 @@ namespace Hos.ScheduleMaster.Core.Migrations
                 {
                     table.PrimaryKey("PK_systemusers", x => x.id);
                 })
-                .Annotation("MySql:CharSet", "utf8mb4");
+                .Annotation("MySQL:Charset", "utf8mb4");
 
             migrationBuilder.CreateTable(
                 name: "tracestatistics",
@@ -309,7 +310,7 @@ namespace Hos.ScheduleMaster.Core.Migrations
                 {
                     table.PrimaryKey("PK_tracestatistics", x => x.datenum);
                 })
-                .Annotation("MySql:CharSet", "utf8mb4");
+                .Annotation("MySQL:Charset", "utf8mb4");
 
             migrationBuilder.InsertData(
                 table: "systemconfigs",

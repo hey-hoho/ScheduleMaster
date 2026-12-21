@@ -164,14 +164,44 @@ namespace Hos.ScheduleMaster.Core.EntityFramework
                     builder.UseNpgsql(conn);
                     break;
                 case DbProvider.Oracle:
-                    builder.UseOracle(conn, b => b.UseOracleSQLCompatibility(ver)); ;
+                    builder.UseOracle(conn, b => b.UseOracleSQLCompatibility(GetOracleCompatibility(ver)));
                     break;
                 case DbProvider.MySQL:
                 default:
-                    builder.UseMySql(conn, new MySqlServerVersion(ver));
+                    builder.UseMySQL(NormalizeMySqlConnectionString(conn));
                     break;
             }
             return builder;
+        }
+
+        /// <summary>
+        /// 兼容旧版本（Pomelo驱动）的MySQL连接字符串：官方驱动不支持 SslMode=None，转换为等价的 SslMode=Disabled
+        /// </summary>
+        /// <param name="connectionString"></param>
+        /// <returns></returns>
+        public static string NormalizeMySqlConnectionString(string connectionString)
+        {
+            if (string.IsNullOrEmpty(connectionString)) return connectionString;
+            return System.Text.RegularExpressions.Regex.Replace(
+                connectionString,
+                @"(?i)(^|;)(\s*ssl\s*-?\s*mode\s*=\s*)none(\s*)(?=;|$)",
+                "$1$2Disabled$3");
+        }
+
+        /// <summary>
+        /// 将配置中的Oracle版本号转换为EF Provider的兼容级别，Oracle.EntityFrameworkCore 10.x 仅支持 19c 及以上
+        /// </summary>
+        /// <param name="version"></param>
+        /// <returns></returns>
+        private static OracleSQLCompatibility GetOracleCompatibility(string version)
+        {
+            var major = (version ?? string.Empty).Split('.')[0].Trim();
+            return major switch
+            {
+                "23" => OracleSQLCompatibility.DatabaseVersion23,
+                "21" => OracleSQLCompatibility.DatabaseVersion21,
+                _ => OracleSQLCompatibility.DatabaseVersion19,
+            };
         }
 
         /// <summary>

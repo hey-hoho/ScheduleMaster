@@ -12,7 +12,7 @@ namespace Hos.ScheduleMaster.xUnitTest.Utils
         {
             IServiceCollection services = new ServiceCollection();
             //EF数据库上下文
-            services.AddDbContext<SmDbContext>(option => option.UseMySql(Consts.MySqlConn, new MySqlServerVersion("8.0")), ServiceLifetime.Transient);
+            services.AddDbContext<SmDbContext>(option => option.UseMySQL(Consts.MySqlConn), ServiceLifetime.Transient);
             services.AddTransient<QuartzHost.HosLock.IHosLock, QuartzHost.HosLock.DatabaseLock>();
             var serviceProvider = services.BuildServiceProvider();
 
