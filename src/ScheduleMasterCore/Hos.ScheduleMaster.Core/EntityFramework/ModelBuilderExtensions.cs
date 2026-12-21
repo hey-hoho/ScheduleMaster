@@ -248,6 +248,32 @@ namespace Hos.ScheduleMaster.Core.EntityFramework
         }
 
         /// <summary>
+        /// 时间字段适配：系统统一使用本地时间（DateTime.Now），
+        /// PostgreSQL 驱动从 Npgsql 6.0 起默认把 DateTime 映射为 timestamp with time zone 并拒绝写入本地时间，
+        /// 这里改为 timestamp without time zone，与 MySQL 的 datetime、Oracle 的 TIMESTAMP 语义保持一致
+        /// </summary>
+        /// <param name="builder"></param>
+        /// <returns></returns>
+        public static ModelBuilder FixDateTimeColumns(this ModelBuilder builder)
+        {
+            if (ConfigurationCache.DbConnector.Provider != DbProvider.PostgreSQL)
+            {
+                return builder;
+            }
+            foreach (var entity in builder.Model.GetEntityTypes())
+            {
+                foreach (var property in entity.GetProperties())
+                {
+                    if (property.ClrType == typeof(DateTime) || property.ClrType == typeof(DateTime?))
+                    {
+                        property.SetColumnType("timestamp without time zone");
+                    }
+                }
+            }
+            return builder;
+        }
+
+        /// <summary>
         /// 创建索引
         /// </summary>
         /// <param name="builder"></param>

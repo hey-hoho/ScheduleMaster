@@ -43,6 +43,9 @@ namespace Hos.ScheduleMaster.Core.Models
             modelBuilder.FixColumnsDataType<SystemUserEntity>();
             modelBuilder.FixColumnsDataType<TraceStatisticsEntity>();
 
+            //时间字段适配
+            modelBuilder.FixDateTimeColumns();
+
 
             //创建索引
             modelBuilder.CreateIndexes();

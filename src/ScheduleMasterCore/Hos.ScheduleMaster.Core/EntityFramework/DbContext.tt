@@ -50,7 +50,9 @@ modelBuilder.FixColumnsDataType<<#=filename#>>();
 			<#
 			    }
 			#>
-            
+
+            //时间字段适配
+            modelBuilder.FixDateTimeColumns();
 
             //创建索引
             modelBuilder.CreateIndexes();
