@@ -15,6 +15,9 @@
 
         public void Execute(object state = null)
         {
+            //托管服务在Startup.Configure之前就启动了，这时根容器还没准备好，跳过这一次，
+            //应用启动完成后AppLifetimeHostedService会做一次完整的初始化
+            if (Core.ConfigurationCache.RootServiceProvider == null) return;
             try
             {
                 //Logger.LogInformation("Begin execute service");
