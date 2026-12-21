@@ -70,7 +70,9 @@ namespace Hos.ScheduleMaster.QuartzHost.Common
                 catch (RunConflictException conflict)
                 {
                     await _tracer.Complete(ScheduleRunResult.Conflict);
-                    throw conflict;
+                    LogHelper.Warn($"任务[{instance.Main.Title}]{conflict.Message}。", _sid);
+                    //交给JobListener处理，不能当作运行成功
+                    throw new JobExecutionException(conflict, false);
                 }
                 catch (Exception e)
                 {

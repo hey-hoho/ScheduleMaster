@@ -17,7 +17,10 @@ namespace Hos.ScheduleMaster.Base
         //任务线程写入、worker后台线程读取，必须使用线程安全的队列（#57）
         internal ConcurrentQueue<ScheduleLog> logger = new ConcurrentQueue<ScheduleLog>();
 
-        private bool _isRunning = false;
+        /// <summary>
+        /// 是否正在运行，0-否 1-是，使用Interlocked保证判断和设置是原子操作
+        /// </summary>
+        private int _isRunning = 0;
 
         /// <summary>
         /// 任务id，创建实例时赋值，方便写log或其他操作时跟踪
@@ -58,25 +61,18 @@ namespace Hos.ScheduleMaster.Base
         /// </summary>
         internal void InnerRun(TaskContext context)
         {
-            if (!_isRunning)
+            if (Interlocked.CompareExchange(ref _isRunning, 1, 0) != 0)
             {
-                _isRunning = true;
-                try
-                {
-                    Run(context);
-                }
-                //catch (Exception err)
-                //{
-                //    throw err;//这里不再抛一次，保留原始堆栈信息
-                //}
-                finally
-                {
-                    _isRunning = false;
-                }
+                //上一次还没运行完，通知调用方本次被跳过
+                throw new RunConflictException("上一次运行还没有结束，本次跳过");
             }
-            else
+            try
             {
-                new RunConflictException("互斥跳过");
+                Run(context);
+            }
+            finally
+            {
+                Interlocked.Exchange(ref _isRunning, 0);
             }
         }
 
