@@ -1,7 +1,7 @@
 
 ![schedulemaster](https://i.loli.net/2020/11/23/o34pijrvENnexkl.png)
 
-ScheduleMaster是一个开源的分布式任务调度系统，它基于.NET Core 3.1平台构建，支持跨平台多节点部署运行。
+ScheduleMaster是一个开源的分布式任务调度系统，它基于.NET 10平台构建，支持跨平台多节点部署运行。
 
 
 [![Build Status](https://dev.azure.com/591310381/ScheduleMasterCore/_apis/build/status/ScheduleMasterCore?branchName=master)](https://dev.azure.com/591310381/ScheduleMasterCore/_build/latest?definitionId=4&branchName=master)
@@ -42,7 +42,7 @@ ScheduleMaster是一个开源的分布式任务调度系统，它基于.NET Core
 <br />
 
 ## 技术栈
-ASP.NET Core3.1、EntityFramework Core3.0、Mysql5.7、Quartz.Net、BeyondAdmin、Jquery...
+ASP.NET Core 10、EntityFramework Core 10、MySQL/SQLServer/PostgreSQL/Oracle、Quartz.Net、BeyondAdmin、Jquery...
 
 <br />
 
@@ -52,7 +52,7 @@ ASP.NET Core3.1、EntityFramework Core3.0、Mysql5.7、Quartz.Net、BeyondAdmin�
 
 ## 如何使用
 
-> 使用前请准备好所需环境：`Visual Studio 2019`、`.NET Core3.1 SDK`、`Mysql 5.7(可选)`、`SQLServer(可选)`、`PostgreSQL(可选)`、`Centos(可选)`、`Docker(可选)`。
+> 使用前请准备好所需环境：`Visual Studio 2026`（或其他支持.NET 10的IDE）、`.NET 10 SDK`、`Mysql 8.0(可选)`、`SQLServer(可选)`、`PostgreSQL(可选)`、`Centos(可选)`、`Docker(可选)`。
 
 下面以Mysql作为数据库，用**配置文件方式**启动为例做介绍，其他方式参考详细文档。
 
@@ -73,7 +73,7 @@ ASP.NET Core3.1、EntityFramework Core3.0、Mysql5.7、Quartz.Net、BeyondAdmin�
 * 登录到master中，可以看到**节点管理**菜单下各节点的运行状态。
 
 ### 在Linux(Centos)中运行
-> 运行前请确保机器已经安装好`.NET Core3.1`运行时环境。
+> 运行前请确保机器已经安装好`.NET 10`（ASP.NET Core）运行时环境。
 
 把发布文件复制到Centos中，操作步骤同Windows。
 
