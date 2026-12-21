@@ -8,6 +8,22 @@ using System.Threading.Tasks;
 
 namespace Hos.ScheduleMaster.Core.Services.RemoteCaller
 {
+    public enum WorkerHealthStatus
+    {
+        /// <summary>
+        /// 正常
+        /// </summary>
+        Healthy,
+        /// <summary>
+        /// 无法访问
+        /// </summary>
+        Unreachable,
+        /// <summary>
+        /// 进程正常但已与master断开连接（比如手动注册的节点重启了）
+        /// </summary>
+        Disconnected
+    }
+
     [ServiceMapTo(typeof(ServerClient))]
     public class ServerClient
     {
@@ -62,6 +78,31 @@ namespace Hos.ScheduleMaster.Core.Services.RemoteCaller
             HttpClient client = CreateClient();
             var response = await client.PostAsync("/api/server/shutdown", null);
             return await ClientResponse(response);
+        }
+
+        /// <summary>
+        /// 检查worker状态：进程是否可访问，以及是否还保持着与master的连接
+        /// </summary>
+        public async Task<WorkerHealthStatus> CheckHealth()
+        {
+            HttpClient client = CreateClient();
+            try
+            {
+                var response = await client.GetAsync("/health");
+                if (!response.IsSuccessStatusCode)
+                {
+                    await ClientResponse(response);
+                    return WorkerHealthStatus.Unreachable;
+                }
+                var ping = await client.GetAsync("/api/server/ping");
+                //worker重启后内存中的访问密钥已丢失，会拒绝请求（旧版本worker没有这个接口会返回404，按正常处理）
+                return ping.StatusCode == System.Net.HttpStatusCode.Unauthorized ? WorkerHealthStatus.Disconnected : WorkerHealthStatus.Healthy;
+            }
+            catch (Exception ex)
+            {
+                Log.LogHelper.Warn($"请求地址：{client.BaseAddress.ToString()}health，响应消息：{(ex.InnerException ?? ex).Message}");
+                return WorkerHealthStatus.Unreachable;
+            }
         }
 
         public async Task<bool> HealthCheck()

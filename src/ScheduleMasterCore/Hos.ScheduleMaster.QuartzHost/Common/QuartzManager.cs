@@ -103,10 +103,19 @@ namespace Hos.ScheduleMaster.QuartzHost.Common
                 {
                     if (node != null)
                     {
-                        node.Status = isOnStop ? 0 : 1;
-                        node.AccessSecret = null;
+                        //只是停止调度（空闲）时保留连接密钥，master还需要用它来重新启动节点；进程退出时断开连接
+                        if (!isOnStop)
+                        {
+                            node.Status = 1;
+                        }
+                        else
+                        {
+                            node.AccessSecret = null;
+                            //手动注册的节点重启后不会自己注册，保留节点状态，由master健康检查发现后自动重新连接并恢复（#69）
+                            if (AppCommandResolver.IsAutoRegister()) node.Status = 0;
+                        }
                         db.ServerNodes.Update(node);
-                        if (db.SaveChanges() > 0) AccessSecret = string.Empty;
+                        if (db.SaveChanges() > 0 && isOnStop) AccessSecret = string.Empty;
                     }
                     //释放锁
                     ReleaseLocks(db, setting.IdentityName);

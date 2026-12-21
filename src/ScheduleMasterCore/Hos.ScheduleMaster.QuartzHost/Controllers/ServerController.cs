@@ -51,6 +51,15 @@ namespace Hos.ScheduleMaster.QuartzHost.Controllers
             }
         }
 
+        /// <summary>
+        /// 连接状态检查：需要携带有效的访问密钥，master据此判断worker是否需要重新连接
+        /// </summary>
+        [HttpGet]
+        public IActionResult Ping()
+        {
+            return Ok();
+        }
+
         [HttpPost, AllowAnonymous]
         public IActionResult Connect()
         {
