@@ -415,6 +415,13 @@ namespace Hos.ScheduleMaster.Core.Services
             {
                 //没有可用的worker或者请求失败，都交给后面的InnerStart处理
             }
+            //任务处于停止状态，重置任务锁，避免之前的节点异常时遗留的锁导致任务永远无法执行（#50）
+            _repositoryFactory.ScheduleLocks.UpdateBy(x => x.ScheduleId == model.Id && x.Status != 0, x => new ScheduleLockEntity
+            {
+                Status = 0,
+                LockedNode = null,
+                LockedTime = null
+            });
             return await InnerStart(model.Id);
         }
         private async Task<ServiceResponseMessage> InnerStart(Guid sid)

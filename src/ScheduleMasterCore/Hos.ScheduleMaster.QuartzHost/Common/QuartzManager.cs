@@ -96,6 +96,8 @@ namespace Hos.ScheduleMaster.QuartzHost.Common
                     if (isCreate) db.ServerNodes.Add(node);
                     else db.ServerNodes.Update(node);
                     if (db.SaveChanges() > 0) AccessSecret = secret;
+                    //刚启动的节点不可能持有任何锁，释放上次进程意外退出时遗留的锁（#50）
+                    ReleaseLocks(db, setting.IdentityName);
                 }
                 else
                 {
@@ -107,14 +109,22 @@ namespace Hos.ScheduleMaster.QuartzHost.Common
                         if (db.SaveChanges() > 0) AccessSecret = string.Empty;
                     }
                     //释放锁
-                    db.ScheduleLocks
-                        .Where(x => x.Status == 1 && x.LockedNode == setting.IdentityName)
-                        .ExecuteUpdate(s => s
-                            .SetProperty(x => x.Status, 0)
-                            .SetProperty(x => x.LockedTime, (DateTime?)null)
-                            .SetProperty(x => x.LockedNode, (string)null));
+                    ReleaseLocks(db, setting.IdentityName);
                 }
             }
+        }
+
+        /// <summary>
+        /// 释放指定节点持有的所有任务锁
+        /// </summary>
+        private static int ReleaseLocks(SmDbContext db, string nodeName)
+        {
+            return db.ScheduleLocks
+                .Where(x => x.Status == 1 && x.LockedNode == nodeName)
+                .ExecuteUpdate(s => s
+                    .SetProperty(x => x.Status, 0)
+                    .SetProperty(x => x.LockedTime, (DateTime?)null)
+                    .SetProperty(x => x.LockedNode, (string)null));
         }
 
         /// <summary>

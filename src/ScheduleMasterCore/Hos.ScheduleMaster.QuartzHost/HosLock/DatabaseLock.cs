@@ -34,13 +34,18 @@ namespace Hos.ScheduleMaster.QuartzHost.HosLock
             }
         }
 
+        /// <summary>
+        /// 获取任务锁。
+        /// RootJob标记了DisallowConcurrentExecution，同一节点上同一任务不会并发执行，
+        /// 所以锁如果被本节点持有，只可能是进程崩溃或释放失败遗留的僵尸锁，可以直接接管（#50）
+        /// </summary>
         public bool TryGetLock(string key)
         {
             _key = Guid.Parse(key);
             var node = ConfigurationCache.NodeSetting.IdentityName;
             DateTime? now = DateTime.Now;
             _isLocked = _dbContext.ScheduleLocks
-                .Where(x => x.ScheduleId == _key && x.Status == 0)
+                .Where(x => x.ScheduleId == _key && (x.Status == 0 || x.LockedNode == node))
                 .ExecuteUpdate(s => s
                     .SetProperty(x => x.Status, 1)
                     .SetProperty(x => x.LockedTime, now)
