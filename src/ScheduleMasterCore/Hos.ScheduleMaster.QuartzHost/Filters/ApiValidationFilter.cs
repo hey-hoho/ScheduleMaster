@@ -24,11 +24,25 @@ namespace Hos.ScheduleMaster.QuartzHost.Filters
                 return;
             }
             var secret = context.HttpContext.Request.Headers["sm_secret"].FirstOrDefault();
-            LogHelper.Info($"w:{Common.QuartzManager.AccessSecret} m:{secret}");
-            if (!string.Equals(Common.QuartzManager.AccessSecret, secret, StringComparison.Ordinal))
+            if (!IsValidSecret(Common.QuartzManager.AccessSecret, secret))
             {
-                context.Result = new UnauthorizedObjectResult();
+                LogHelper.Warn($"worker api unauthorized request: {context.HttpContext.Request.Path}");
+                context.Result = new UnauthorizedResult();
             }
+        }
+
+        /// <summary>
+        /// 校验访问密钥，未与master建立连接（密钥为空）时一律拒绝，使用定长比较避免时序攻击
+        /// </summary>
+        private static bool IsValidSecret(string expected, string actual)
+        {
+            if (string.IsNullOrEmpty(expected) || string.IsNullOrEmpty(actual))
+            {
+                return false;
+            }
+            return System.Security.Cryptography.CryptographicOperations.FixedTimeEquals(
+                System.Text.Encoding.UTF8.GetBytes(expected),
+                System.Text.Encoding.UTF8.GetBytes(actual));
         }
     }
 }
