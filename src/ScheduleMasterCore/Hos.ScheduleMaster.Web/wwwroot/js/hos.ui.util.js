@@ -278,7 +278,10 @@
     }
 
     Util.prototype.breadCrumb = function (value) {
-        window.parent.renderBreadcrumb(value);
+        //单独打开子页面（不在主框架iframe中）时没有面包屑容器，避免报错中断页面初始化
+        if (window.parent && window.parent !== window && typeof window.parent.renderBreadcrumb === 'function') {
+            window.parent.renderBreadcrumb(value);
+        }
     }
 
     hos.ui = hos.ui || {};
