@@ -107,8 +107,12 @@ namespace Hos.ScheduleMaster.QuartzHost.Common
                         if (db.SaveChanges() > 0) AccessSecret = string.Empty;
                     }
                     //释放锁
-                    db.Database.ExecuteSqlRaw(
-                        $"update schedulelocks set status=0,lockedtime=null,lockednode=null where status=1 and lockednode='{setting.IdentityName}'");
+                    db.ScheduleLocks
+                        .Where(x => x.Status == 1 && x.LockedNode == setting.IdentityName)
+                        .ExecuteUpdate(s => s
+                            .SetProperty(x => x.Status, 0)
+                            .SetProperty(x => x.LockedTime, (DateTime?)null)
+                            .SetProperty(x => x.LockedNode, (string)null));
                 }
             }
         }

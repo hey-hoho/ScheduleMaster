@@ -66,34 +66,33 @@ namespace Hos.ScheduleMaster.Core.Services
         /// <returns></returns>
         public async Task<int> DeleteLog(Guid? sid, int? category, DateTime? startdate, DateTime? enddate)
         {
-            IQueryable<SystemLogEntity> query = _repositoryFactory.SystemLogs.Table;
-            StringBuilder sqlBulder = new StringBuilder("delete from systemlogs where 1=1 ");
-            if (sid.HasValue)
+            IQueryable<SystemLogEntity> Filter(IQueryable<SystemLogEntity> query)
             {
-                query = query.Where(x => x.ScheduleId == sid.Value);
-                sqlBulder.Append($"and scheduleid='{sid.Value}' ");
+                if (sid.HasValue)
+                {
+                    query = query.Where(x => x.ScheduleId == sid.Value);
+                }
+                if (category.HasValue)
+                {
+                    query = query.Where(x => x.Category == category.Value);
+                }
+                if (startdate.HasValue)
+                {
+                    query = query.Where(x => x.CreateTime >= startdate.Value);
+                }
+                if (enddate.HasValue)
+                {
+                    query = query.Where(x => x.CreateTime < enddate.Value);
+                }
+                return query;
             }
-            if (category.HasValue)
-            {
-                query = query.Where(x => x.Category == category.Value);
-                sqlBulder.Append($"and category={category.Value} ");
-            }
-            if (startdate.HasValue)
-            {
-                query = query.Where(x => x.CreateTime >= startdate.Value);
-                sqlBulder.Append($"and createtime>='{startdate.Value.ToString("yyyy-MM-dd")}' ");
-            }
-            if (enddate.HasValue)
-            {
-                query = query.Where(x => x.CreateTime < enddate.Value);
-                sqlBulder.Append($"and createtime<'{enddate.Value.ToString("yyyy-MM-dd")}' ");
-            }
-            int rows = await query.CountAsync();
+            int rows = await Filter(_repositoryFactory.SystemLogs.Table).CountAsync();
             _ = Task.Run(() =>
             {
                 using (var scope = new Core.ScopeDbContext())
                 {
-                    scope.GetDbContext().Database.ExecuteSqlRaw(sqlBulder.ToString());
+                    //使用EF生成SQL，兼容各数据库的表名大小写、Guid存储格式差异
+                    Filter(scope.GetDbContext().SystemLogs).ExecuteDelete();
                 }
             });
             return rows;

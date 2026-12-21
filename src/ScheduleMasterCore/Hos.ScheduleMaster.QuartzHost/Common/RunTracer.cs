@@ -6,6 +6,10 @@ using System.Diagnostics;
 
 namespace Hos.ScheduleMaster.QuartzHost.Common
 {
+    /// <summary>
+    /// 运行轨迹记录。
+    /// 全部通过EF生成SQL，由各数据库驱动处理表名大小写、Guid存储格式等差异，保证MySQL/SQLServer/PostgreSQL/Oracle行为一致
+    /// </summary>
     public class RunTracer
     {
         private SmDbContext _dbContext;
@@ -14,7 +18,7 @@ namespace Hos.ScheduleMaster.QuartzHost.Common
 
         private Guid _traceId;
 
-        private readonly string _dateNum = DateTime.Today.ToString("yyyyMMdd");
+        private readonly int _dateNum = Convert.ToInt32(DateTime.Today.ToString("yyyyMMdd"));
 
         public RunTracer(SmDbContext dbContext)
         {
@@ -25,31 +29,56 @@ namespace Hos.ScheduleMaster.QuartzHost.Common
         public async Task Begin(Guid traceId, string sid)
         {
             _traceId = traceId;
+            var now = DateTime.Now;
 
-            await _dbContext.Database.ExecuteSqlRawAsync(
-                $"insert into scheduletraces values('{traceId.ToString()}','{sid}','{ConfigurationCache.NodeSetting.IdentityName}',{_dbContext.GetDbNowDateTime},'0001-01-01',0,0)");
+            var trace = new ScheduleTraceEntity
+            {
+                TraceId = traceId,
+                ScheduleId = Guid.Parse(sid),
+                Node = ConfigurationCache.NodeSetting.IdentityName,
+                StartTime = now,
+                EndTime = new DateTime(1, 1, 1),
+                ElapsedTime = 0,
+                Result = (int)ScheduleRunResult.Null
+            };
+            _dbContext.ScheduleTraces.Add(trace);
+            await _dbContext.SaveChangesAsync();
+            _dbContext.Entry(trace).State = EntityState.Detached;
 
-            bool isUpdate = false;
-            if (_dbContext.TraceStatisticss.Any(x => x.DateNum == Convert.ToInt32(_dateNum)))
+            bool isUpdate = true;
+            if (!await _dbContext.TraceStatisticss.AnyAsync(x => x.DateNum == _dateNum))
             {
-                isUpdate = true;
-            }
-            else
-            {
+                var stat = new TraceStatisticsEntity
+                {
+                    DateNum = _dateNum,
+                    DateStamp = DateTime.Today.ToTimeStamp(),
+                    Success = 0,
+                    Fail = 0,
+                    Other = 1,
+                    LastUpdateTime = now
+                };
+                _dbContext.TraceStatisticss.Add(stat);
                 try
                 {
-                    await _dbContext.Database.ExecuteSqlRawAsync(
-                        $"insert into tracestatistics values ({_dateNum},{DateTime.Today.ToTimeStamp().ToString()},0,0,1,{_dbContext.GetDbNowDateTime})");
+                    await _dbContext.SaveChangesAsync();
+                    isUpdate = false;
                 }
-                catch (Exception)
+                catch (DbUpdateException)
                 {
-                    isUpdate = true;
+                    //其他节点已经插入了当天的统计
+                }
+                finally
+                {
+                    _dbContext.Entry(stat).State = EntityState.Detached;
                 }
             }
             if (isUpdate)
             {
-                await _dbContext.Database.ExecuteSqlRawAsync(
-                    $"update tracestatistics set other=other+1,lastupdatetime={_dbContext.GetDbNowDateTime} where datenum={_dateNum}");
+                await _dbContext.TraceStatisticss
+                    .Where(x => x.DateNum == _dateNum)
+                    .ExecuteUpdateAsync(s => s
+                        .SetProperty(x => x.Other, x => x.Other + 1)
+                        .SetProperty(x => x.LastUpdateTime, now));
             }
 
             _stopwatch.Restart();
@@ -61,18 +90,33 @@ namespace Hos.ScheduleMaster.QuartzHost.Common
 
             _stopwatch.Stop();
 
-            await _dbContext.Database.ExecuteSqlRawAsync(
-                $"update scheduletraces set result={result.GetHashCode().ToString()},elapsedtime={Math.Round(_stopwatch.Elapsed.TotalSeconds, 3).ToString()},endtime={_dbContext.GetDbNowDateTime} where traceid='{_traceId.ToString()}'");
+            var now = DateTime.Now;
+            var resultValue = (int)result;
+            var elapsedSeconds = Math.Round(_stopwatch.Elapsed.TotalSeconds, 3);
+            await _dbContext.ScheduleTraces
+                .Where(x => x.TraceId == _traceId)
+                .ExecuteUpdateAsync(s => s
+                    .SetProperty(x => x.Result, resultValue)
+                    .SetProperty(x => x.ElapsedTime, elapsedSeconds)
+                    .SetProperty(x => x.EndTime, now));
 
             if (result == ScheduleRunResult.Success)
             {
-                await _dbContext.Database.ExecuteSqlRawAsync(
-                    $"update tracestatistics set success=success+1,other=other-1,lastupdatetime={_dbContext.GetDbNowDateTime} where datenum={_dateNum}");
+                await _dbContext.TraceStatisticss
+                    .Where(x => x.DateNum == _dateNum)
+                    .ExecuteUpdateAsync(s => s
+                        .SetProperty(x => x.Success, x => x.Success + 1)
+                        .SetProperty(x => x.Other, x => x.Other - 1)
+                        .SetProperty(x => x.LastUpdateTime, now));
             }
             else if (result == ScheduleRunResult.Failed)
             {
-                await _dbContext.Database.ExecuteSqlRawAsync(
-                    $"update tracestatistics set fail=fail+1,other=other-1,lastupdatetime={_dbContext.GetDbNowDateTime} where datenum={_dateNum}");
+                await _dbContext.TraceStatisticss
+                    .Where(x => x.DateNum == _dateNum)
+                    .ExecuteUpdateAsync(s => s
+                        .SetProperty(x => x.Fail, x => x.Fail + 1)
+                        .SetProperty(x => x.Other, x => x.Other - 1)
+                        .SetProperty(x => x.LastUpdateTime, now));
             }
 
             return Math.Round(_stopwatch.Elapsed.TotalMilliseconds, 3);
