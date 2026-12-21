@@ -376,24 +376,35 @@ namespace Hos.ScheduleMaster.QuartzHost.Common
 
             _ = Task.Run(async () =>
               {
+                  //把任务实例中的日志转到系统日志队列，异常时不能让这个循环退出，否则任务日志会一直堆积（#57）
                   while (true)
                   {
-                      if (schedule.RunnableInstance == null) break;
-                      var log = schedule.RunnableInstance.ReadLog();
-                      if (log != null)
+                      var instance = schedule.RunnableInstance;
+                      if (instance == null) break;
+                      Base.Dto.ScheduleLog log = null;
+                      try
                       {
-                          LogManager.Queue.Write(new SystemLogEntity
+                          log = instance.ReadLog();
+                          if (log != null)
                           {
-                              Category = log.Category,
-                              Message = log.Message,
-                              ScheduleId = log.ScheduleId,
-                              Node = log.Node,
-                              StackTrace = log.StackTrace,
-                              TraceId = log.TraceId,
-                              CreateTime = log.CreateTime
-                          });
+                              LogManager.Queue.Write(new SystemLogEntity
+                              {
+                                  Category = log.Category,
+                                  Message = log.Message,
+                                  ScheduleId = log.ScheduleId,
+                                  Node = log.Node,
+                                  StackTrace = log.StackTrace,
+                                  TraceId = log.TraceId,
+                                  CreateTime = log.CreateTime
+                              });
+                          }
                       }
-                      else
+                      catch (Exception ex)
+                      {
+                          Console.Error.WriteLine($"[ScheduleMaster] failed to read logs of task {schedule.Main.Id}: {ex.Message}");
+                          log = null;
+                      }
+                      if (log == null)
                       {
                           await Task.Delay(3000);
                       }

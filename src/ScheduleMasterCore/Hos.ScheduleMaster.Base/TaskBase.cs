@@ -1,6 +1,7 @@
 ﻿using Hos.ScheduleMaster.Base.Dto;
 using Microsoft.Extensions.Configuration;
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
 using System.Threading;
@@ -13,7 +14,8 @@ namespace Hos.ScheduleMaster.Base
     /// </summary>
     public abstract class TaskBase : MarshalByRefObject, IDisposable
     {
-        internal Queue<ScheduleLog> logger = new Queue<ScheduleLog>();
+        //任务线程写入、worker后台线程读取，必须使用线程安全的队列（#57）
+        internal ConcurrentQueue<ScheduleLog> logger = new ConcurrentQueue<ScheduleLog>();
 
         private bool _isRunning = false;
 
@@ -94,12 +96,7 @@ namespace Hos.ScheduleMaster.Base
 
         public ScheduleLog ReadLog()
         {
-            ScheduleLog q = null;
-            if (logger.Count > 0)
-            {
-                q = logger.Dequeue();
-            }
-            return q;
+            return logger.TryDequeue(out ScheduleLog q) ? q : null;
         }
     }
 }
