@@ -8,7 +8,6 @@ ScheduleMaster is an open-source distributed job scheduling system. It is built 
 
 [![Build Status](https://dev.azure.com/591310381/ScheduleMasterCore/_apis/build/status/ScheduleMasterCore?branchName=master)](https://dev.azure.com/591310381/ScheduleMasterCore/_build/latest?definitionId=4&branchName=master)
 ![Nuget](https://img.shields.io/nuget/dt/ScheduleMaster)
-![PowerShell Gallery](https://img.shields.io/powershellgallery/p/DNS.1.1.1.1)
 ![GitHub last commit](https://img.shields.io/github/last-commit/hey-hoho/ScheduleMasterCore)
 ![.NET Core](https://github.com/hey-hoho/ScheduleMasterCore/workflows/.NET%20Core/badge.svg)
 
@@ -18,13 +17,16 @@ ScheduleMaster is an open-source distributed job scheduling system. It is built 
 - [x] Dynamic task management: create, start, stop, pause, resume, delete and more;
 - [x] High availability, cross-platform multi-node deployment;
 - [x] Data safety: a task is never scheduled by several instances at once;
+- [x] Automatic recovery from node failures: task locks left by a crashed node are reclaimed, and manually registered workers reconnect after a restart;
 - [x] Custom parameters;
-- [x] Supports .NET Core and .NET Framework (4.6.1+);
+- [x] Task plugins are written on .NET 10 by referencing the `ScheduleMaster` NuGet package;
 - [x] Custom configuration files with hot reload;
 - [x] Task keepers get email alerts when a run fails;
 - [x] Task dependencies: automatic triggering and shared task results;
-- [x] Plugin-based development with isolated task environments;
+- [x] Plugin-based development with isolated task environments; updated packages are picked up without restarting the worker;
+- [x] Visual cron expression builder with a preview of the next run times;
 - [x] End-to-end logging, so every run can be traced;
+- [x] System logs and run records can be cleaned automatically after a retention period;
 - [x] User access control;
 - [x] Open REST API for seamless integration with business systems;
 - [x] Scheduling reports and statistics;
@@ -35,9 +37,10 @@ ScheduleMaster is an open-source distributed job scheduling system. It is built 
 - [x] Delayed tasks;
 - [ ] Task monitoring;
 - [ ] Resource monitoring;
-- [x] Configurable failure policies (retries, timeouts, etc.);
+- [x] Configurable HTTP task request timeout, and retry count and interval for failed delayed-task callbacks;
+- [ ] Automatic retry of failed task runs;
 - [ ] Redis cache;
-- [x] Multiple database types;
+- [x] Multiple databases: MySQL, SQL Server, PostgreSQL, Oracle;
 - [ ] Finer-grained user permissions;
 - [ ] Richer reports and statistics;
 
@@ -54,36 +57,54 @@ ASP.NET Core 10, Entity Framework Core 10, MySQL/SQL Server/PostgreSQL/Oracle, Q
 
 ## Getting started
 
-> Prerequisites: `Visual Studio 2026` (or another IDE that supports .NET 10), `.NET 10 SDK`, `MySQL 8.0 (optional)`, `SQL Server (optional)`, `PostgreSQL (optional)`, `CentOS (optional)`, `Docker (optional)`.
+> Prerequisites: `Visual Studio 2026` (or another IDE that supports .NET 10), `.NET 10 SDK`, and one database: `MySQL 8.0+`, `SQL Server`, `PostgreSQL` or `Oracle 19c+`; `Linux (optional)`, `Docker (optional)`.
 
 The steps below use MySQL as the database and start the system **with configuration files**. See the documentation for the other ways.
 
 Download the source code, open the solution in Visual Studio and build it.
 
-Open `appsettings.json` in the root of the Hos.ScheduleMaster.Web project. First set the MySQL connection string so the database can be reached. Then, in the `NodeSetting` section, set `IP` to the IP address the master will be deployed on (the master port is 30000 and does not need to change). Right-click the project, choose Publish... and publish it to a local folder.
+Open `appsettings.json` in the root of the Hos.ScheduleMaster.Web project. First configure the database in the `DbConnector` section: `Provider` is the database type (`mysql`, `sqlserver`, `postgresql`, `oracle`) and `ConnectionString` the connection string (the comment in the file has an example for each database); for Oracle, also set `Version` to the database's major version (such as `19`, `21`, `23`). Then, in the `NodeSetting` section, set `IP` to the IP address the master will be deployed on (the master port is 30000 and does not need to change). Right-click the project, choose Publish... and publish it to a local folder.
 
-Open `appsettings.json` in the root of the Hos.ScheduleMaster.QuartzHost project. Set the MySQL connection string here too, then, in the `NodeSetting` section, set the worker name `IdentityName`, set `IP` to the IP address it will be deployed on and `Port` to the port it listens on (30001 recommended). Right-click the project, choose Publish... and publish it to a local folder. To add more workers, configure `IdentityName`, `IP` and `Port` the same way. A worker writes its own information to the database when it starts, and it then shows up in the master.
+Open `appsettings.json` in the root of the Hos.ScheduleMaster.QuartzHost project. Configure `DbConnector` here too, then, in the `NodeSetting` section, set the worker name `IdentityName`, set `IP` to the IP address it will be deployed on and `Port` to the port it listens on (30001 recommended). Right-click the project, choose Publish... and publish it to a local folder. To add more workers, configure `IdentityName`, `IP` and `Port` the same way, or override them with the startup arguments below. A worker writes its own information to the database when it starts, and it then shows up in the master.
 
 > Quick publish tip: on Windows, run `publish.ps1` in PowerShell to publish to `d:/sm-publish`; on Linux, run `sh publish.sh` to publish to `/home/sm-publish`.
 
 Any other way of publishing works too. The example below runs 2 worker nodes:
 
 ### Run on Windows
-* In the master's publish folder, run `dotnet Hos.ScheduleMaster.Web.dll`. **On first start it creates the database schema and seed data automatically.** Open the IP and port in a browser (initial user name `admin`, password `111111`).
+* In the master's publish folder, run `dotnet Hos.ScheduleMaster.Web.dll`. **On first start it creates the database tables and seed data automatically.** Open the IP and port in a browser (initial user name `admin`, password `111111`).
 * In the worker's publish folder, run `dotnet Hos.ScheduleMaster.QuartzHost.dll --urls http://*:30001`. Opening the IP and port in a browser shows a welcome page, which means the worker has started.
-* Change the worker's `appsettings.json` to the worker2 settings (skip this if you already did before publishing) and run `dotnet Hos.ScheduleMaster.QuartzHost.dll --urls http://*:30002`.
+* Make a copy of the worker's publish folder (each worker needs its own folder, because task packages are extracted to its `wwwroot/plugins`), and in the copy run `dotnet Hos.ScheduleMaster.QuartzHost.dll --urls http://*:30002 --identity=worker2 --port=30002` to start a second worker.
 * Log in to the master; the **节点管理** (Nodes) menu shows the status of each node. The web UI is in Chinese.
 
-### Run on Linux (CentOS)
+### Run on Linux
 > Make sure the `.NET 10` (ASP.NET Core) runtime is installed first.
 
-Copy the published files to CentOS; the steps are the same as on Windows.
+Copy the published files to Linux; the steps are the same as on Windows.
 
 ### Run in Docker
+> Inside a container, `localhost` is the container itself, not the host. Use the host's IP for the database in the connection string (with Docker Desktop, `host.docker.internal` also works). Change `appsettings.json` before publishing, or override it at run time with an environment variable such as `-e "DbConnector__ConnectionString=..."`.
+
 * In the master's publish folder, run `docker build -t ms_master .` to build the master image, then `docker run -d -p 30000:30000 --name="mymaster" ms_master` to start the container.
-* In the worker's publish folder, run `docker build -t ms_worker .` to build the worker image, then `docker run -d -p 30001:80 --name="myworker1" ms_worker bash --identity=docker-worker1 --ip=<your host IP> --port=30001` to start worker1.
-* Then run `docker run -d -p 30002:80 --name="myworker2" ms_worker bash --identity=docker-worker2 --ip=<your host IP> --port=30002` to start worker2.
+* In the worker's publish folder, run `docker build -t ms_worker .` to build the worker image, then `docker run -d -p 30001:8080 --name="myworker1" ms_worker --identity=docker-worker1 --ip=<your host IP> --port=30001` to start worker1 (in .NET 10 containers the app listens on port 8080 by default).
+* Then run `docker run -d -p 30002:8080 --name="myworker2" ms_worker --identity=docker-worker2 --ip=<your host IP> --port=30002` to start worker2.
 * Run `docker ps` to check the containers. If one does not start, check its log.
+
+### Startup arguments
+The master and workers accept these arguments, which override `NodeSetting` in `appsettings.json`:
+
+| Argument | Description |
+| --- | --- |
+| `--identity=<name>` | Node name (`IdentityName`) |
+| `--ip=<address>` | Address other nodes use to reach this node (`IP`) |
+| `--port=<port>` | Port other nodes use to reach this node (`Port`); in a container, the host port it is mapped to |
+| `--protocol=http` | Protocol (`Protocol`) |
+| `--priority=<number>` | Worker weight (`Priority`) |
+| `--maxc=<number>` | Maximum number of concurrent tasks on a worker (`MaxConcurrency`) |
+| `--autor=false` | The worker does not register itself; it is added and connected manually in the master. The environment variable `SMCORE_AUTOR=false` does the same |
+| `--workerof=<name>` | In manual registration mode, the name of the master the worker belongs to; or set the environment variable `SMCORE_WORKEROF` |
+
+A worker's listening address is set with the .NET `--urls` argument. Any other setting can be overridden with .NET environment variables, for example `DbConnector__Provider` and `DbConnector__ConnectionString`.
 
 <br />
 

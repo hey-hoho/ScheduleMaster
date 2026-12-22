@@ -8,7 +8,6 @@ ScheduleMaster是一个开源的分布式任务调度系统，它基于.NET 10�
 
 [![Build Status](https://dev.azure.com/591310381/ScheduleMasterCore/_apis/build/status/ScheduleMasterCore?branchName=master)](https://dev.azure.com/591310381/ScheduleMasterCore/_build/latest?definitionId=4&branchName=master)
 ![Nuget](https://img.shields.io/nuget/dt/ScheduleMaster)
-![PowerShell Gallery](https://img.shields.io/powershellgallery/p/DNS.1.1.1.1)
 ![GitHub last commit](https://img.shields.io/github/last-commit/hey-hoho/ScheduleMasterCore)
 ![.NET Core](https://github.com/hey-hoho/ScheduleMasterCore/workflows/.NET%20Core/badge.svg)
 
@@ -16,15 +15,18 @@ ScheduleMaster是一个开源的分布式任务调度系统，它基于.NET 10�
 ## 主要特性
 - [x] 简易的Web UI操作；
 - [x] 任务动态管理:创建、启动、停止、暂停、恢复、删除等；
-- [x] 高可用支持，跨平台多节点部署。
-- [x] 数据安全性，不会出现多实例并发调度。
+- [x] 高可用支持，跨平台多节点部署；
+- [x] 数据安全性，不会出现多实例并发调度；
+- [x] 节点故障自动恢复：崩溃节点遗留的任务锁自动回收，手动注册的worker重启后自动重新连接；
 - [x] 支持自定义参数设置；
-- [x] 支持.NET Core和.NET Framework（4.6.1+）；
+- [x] 任务插件基于.NET 10开发，引用NuGet包`ScheduleMaster`即可；
 - [x] 支持自定义配置文件和热更新；
 - [x] 支持设置监护人，运行异常时邮件告警；
 - [x] 支持设置任务依赖，自动触发，共享任务结果；
-- [x] 插件式开发，任务运行环境隔离；
+- [x] 插件式开发，任务运行环境隔离，更新程序包后无需重启worker；
+- [x] Cron表达式可视化生成，并预览最近的运行时间；
 - [x] 全链路日志系统，运行轨迹轻松掌控；
+- [x] 系统日志和运行记录可按保留天数自动清理；
 - [x] 用户访问控制；
 - [x] 提供开放REST API，业务系统可以无缝集成；
 - [x] 调度报表统计；
@@ -35,16 +37,17 @@ ScheduleMaster是一个开源的分布式任务调度系统，它基于.NET 10�
 - [x] 支持延时任务；
 - [ ] 任务监控；
 - [ ] 资源监控；
-- [x] 支持异常策略配置（失败重试、超时控制等）；
+- [x] 可配置HTTP任务的请求超时时间、延时任务回调失败的重试次数和间隔；
+- [ ] 任务失败自动重试；
 - [ ] 接入redis缓存；
-- [x] 多数据库类型支持；
+- [x] 多数据库支持：MySQL、SQL Server、PostgreSQL、Oracle；
 - [ ] 用户权限更加精细化；
 - [ ] 报表统计完善；
 
 <br />
 
 ## 技术栈
-ASP.NET Core 10、EntityFramework Core 10、MySQL/SQLServer/PostgreSQL/Oracle、Quartz.Net、BeyondAdmin、Jquery...
+ASP.NET Core 10、EntityFramework Core 10、MySQL/SQL Server/PostgreSQL/Oracle、Quartz.Net、BeyondAdmin、Jquery...
 
 <br />
 
@@ -54,36 +57,54 @@ ASP.NET Core 10、EntityFramework Core 10、MySQL/SQLServer/PostgreSQL/Oracle、
 
 ## 如何使用
 
-> 使用前请准备好所需环境：`Visual Studio 2026`（或其他支持.NET 10的IDE）、`.NET 10 SDK`、`Mysql 8.0(可选)`、`SQLServer(可选)`、`PostgreSQL(可选)`、`Centos(可选)`、`Docker(可选)`。
+> 使用前请准备好所需环境：`Visual Studio 2026`（或其他支持.NET 10的IDE）、`.NET 10 SDK`，以及一种数据库：`MySQL 8.0+`、`SQL Server`、`PostgreSQL`或`Oracle 19c+`；`Linux(可选)`、`Docker(可选)`。
 
-下面以Mysql作为数据库，用**配置文件方式**启动为例做介绍，其他方式参考详细文档。
+下面以MySQL作为数据库，用**配置文件方式**启动为例做介绍，其他方式参考详细文档。
 
 下载源码到本地，然后用Visual Studio打开解决方案并编译通过。
 
-打开项目Hos.ScheduleMaster.Web根目录下的`appsettings.json`文件，先修改Mysql数据库连接字符串以保证数据库正常访问，再找到`NodeSetting`节点，修改`IP`字段为master将要部署的ip地址（master端口为30000不用修改），在项目上右击选择发布...，发布到本地文件夹。
+打开项目Hos.ScheduleMaster.Web根目录下的`appsettings.json`文件，先在`DbConnector`节点中配置数据库：`Provider`为数据库类型（`mysql`、`sqlserver`、`postgresql`、`oracle`），`ConnectionString`为连接字符串（文件中的注释有各数据库的示例），使用Oracle时还要把`Version`设置为数据库的主版本号（如`19`、`21`、`23`）。再找到`NodeSetting`节点，修改`IP`字段为master将要部署的ip地址（master端口为30000不用修改），在项目上右击选择发布...，发布到本地文件夹。
 
-打开项目Hos.ScheduleMaster.QuartzHost根目录下的`appsettings.json`文件，同样先修改Mysql连接字符串，再找到`NodeSetting`节点，设置worker的名称`IdentityName`，修改`IP`字段为将要部署的ip地址，`Port`字段为要监听的地址（推荐为30001），在项目上右击选择发布...，发布到本地文件夹。如果要新增worker，按同样方式配置`IdentityName、IP、Port`即可，worker在启动后会把自己的信息注入到数据库中，在master中可以看到。
+打开项目Hos.ScheduleMaster.QuartzHost根目录下的`appsettings.json`文件，同样先配置`DbConnector`，再找到`NodeSetting`节点，设置worker的名称`IdentityName`，修改`IP`字段为将要部署的ip地址，`Port`字段为要监听的端口（推荐为30001），在项目上右击选择发布...，发布到本地文件夹。如果要新增worker，按同样方式配置`IdentityName、IP、Port`即可，也可以用下面的启动参数覆盖。worker在启动后会把自己的信息注入到数据库中，在master中可以看到。
 
 > 快速发布小贴士：windows平台下用powershell执行脚本`publish.ps1`快速发布到`d:/sm-publish`目录，linux平台下执行脚本`sh publish.sh`快速发布到`/home/sm-publish`目录。
 
 其他发布方式亦可。下面以运行2个worker节点为例：
 
 ### 在Windows中运行
-* 找到master的发布目录，执行命令`dotnet Hos.ScheduleMaster.Web.dll`启动程序，**首次启动会自动迁移生成数据库结构并初始化种子数据**，打开浏览器输入ip和端口访问即可（初始用户名`admin`，密码`111111`）。
+* 找到master的发布目录，执行命令`dotnet Hos.ScheduleMaster.Web.dll`启动程序，**首次启动会自动创建数据库表结构并初始化种子数据**，打开浏览器输入ip和端口访问即可（初始用户名`admin`，密码`111111`）。
 * 找到worker的发布目录，执行命令`dotnet Hos.ScheduleMaster.QuartzHost.dll --urls http://*:30001`启动程序，打开浏览器输入ip和端口会看到一个欢迎页面，表示worker已启动成功。
-* 修改worker下的`appsettings.json`文件为worker2的配置（如果发布前已经修改可跳过），执行命令`dotnet Hos.ScheduleMaster.QuartzHost.dll --urls http://*:30002`启动程序.
+* 把worker的发布目录复制一份（每个worker要有自己的目录，程序包会解压到目录下的`wwwroot/plugins`中），在新目录中执行命令`dotnet Hos.ScheduleMaster.QuartzHost.dll --urls http://*:30002 --identity=worker2 --port=30002`启动第二个worker。
 * 登录到master中，可以看到**节点管理**菜单下各节点的运行状态。
 
-### 在Linux(Centos)中运行
+### 在Linux中运行
 > 运行前请确保机器已经安装好`.NET 10`（ASP.NET Core）运行时环境。
 
-把发布文件复制到Centos中，操作步骤同Windows。
+把发布文件复制到Linux中，操作步骤同Windows。
 
 ### 在Docker中运行
+> 容器中的程序访问不到宿主机的`localhost`，连接字符串中的数据库地址请使用宿主机IP（Docker Desktop中也可以用`host.docker.internal`）。可以在发布前修改`appsettings.json`，也可以运行时用环境变量覆盖，例如`-e "DbConnector__ConnectionString=..."`。
+
 * 在master的发布目录中执行`docker build -t ms_master .`命令生成master镜像，再执行`docker run -d -p 30000:30000 --name="mymaster" ms_master`运行容器。
-* 在worker的发布目录中执行`docker build -t ms_worker .`命令生成worker镜像，再执行`docker run -d -p 30001:80 --name="myworker1" ms_worker bash --identity=docker-worker1 --ip=你的宿主机IP --port=30001`运行容器启动worker1。
-* 继续执行`docker run -d -p 30002:80 --name="myworker2" ms_worker bash --identity=docker-worker2 --ip=你的宿主机IP --port=30002`运行容器启动worker2。
+* 在worker的发布目录中执行`docker build -t ms_worker .`命令生成worker镜像，再执行`docker run -d -p 30001:8080 --name="myworker1" ms_worker --identity=docker-worker1 --ip=你的宿主机IP --port=30001`运行容器启动worker1（.NET 10容器中程序默认监听8080端口）。
+* 继续执行`docker run -d -p 30002:8080 --name="myworker2" ms_worker --identity=docker-worker2 --ip=你的宿主机IP --port=30002`运行容器启动worker2。
 * 执行`docker ps`查看各容器运行状态，如果运行不起来请检查容器log。
+
+### 启动参数
+master和worker都可以用命令行参数覆盖`appsettings.json`中的`NodeSetting`：
+
+| 参数 | 说明 |
+| --- | --- |
+| `--identity=名称` | 节点名称（`IdentityName`） |
+| `--ip=地址` | 其他节点访问本节点使用的地址（`IP`） |
+| `--port=端口` | 其他节点访问本节点使用的端口（`Port`），在容器中是宿主机映射的端口 |
+| `--protocol=http` | 访问协议（`Protocol`） |
+| `--priority=数字` | worker的权重（`Priority`） |
+| `--maxc=数字` | worker的最大并发任务数（`MaxConcurrency`） |
+| `--autor=false` | worker不自动注册，由master手动添加和连接，也可以设置环境变量`SMCORE_AUTOR=false` |
+| `--workerof=名称` | 手动注册模式下所属master的名称，也可以设置环境变量`SMCORE_WORKEROF` |
+
+worker的监听地址用.NET的`--urls`参数设置。其他配置项都可以用.NET的环境变量方式覆盖，例如`DbConnector__Provider`、`DbConnector__ConnectionString`。
 
 <br />
 
