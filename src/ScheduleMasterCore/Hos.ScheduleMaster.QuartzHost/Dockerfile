@@ -8,8 +8,8 @@ WORKDIR /app
 #Copy the files in the current folder to the container's working directory
 COPY . /app
  
-#Port the Docker container exposes
-EXPOSE 80 5000
+#Port the Docker container exposes (ASP.NET Core images listen on 8080 by default since .NET 8)
+EXPOSE 8080
 
 #Set the default time zone
 ENV TZ="Asia/Shanghai"
