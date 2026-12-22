@@ -18,6 +18,6 @@ jobs:
       with:
         dotnet-version: 10.0.x
     - name: Install dependencies
-      run: dotnet restore src/ScheduleMasterCore/ScheduleMasterCore.sln
+      run: dotnet restore backend/ScheduleMasterCore.sln
     - name: Build
-      run: dotnet build src/ScheduleMasterCore/ScheduleMasterCore.sln --configuration Release --no-restore
+      run: dotnet build backend/ScheduleMasterCore.sln --configuration Release --no-restore

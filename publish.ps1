@@ -1,5 +1,5 @@
-$masterdir="src/ScheduleMasterCore/Hos.ScheduleMaster.Web/Hos.ScheduleMaster.Web.csproj"
-$workerdir="src/ScheduleMasterCore/Hos.ScheduleMaster.QuartzHost/Hos.ScheduleMaster.QuartzHost.csproj"
+$masterdir="backend/Hos.ScheduleMaster.Web/Hos.ScheduleMaster.Web.csproj"
+$workerdir="backend/Hos.ScheduleMaster.QuartzHost/Hos.ScheduleMaster.QuartzHost.csproj"
 
 dotnet restore "$masterdir"
 dotnet build "$masterdir"

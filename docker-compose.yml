@@ -33,7 +33,7 @@ services:
 
   master:
     build:
-      context: ./src/ScheduleMasterCore
+      context: ./backend
       target: master
     image: schedulemaster-master
     restart: unless-stopped
@@ -63,7 +63,7 @@ services:
 
   worker:
     build:
-      context: ./src/ScheduleMasterCore
+      context: ./backend
       target: worker
     image: schedulemaster-worker
     restart: unless-stopped
