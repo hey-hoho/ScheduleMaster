@@ -34,4 +34,26 @@
 		<None Include="wwwroot\plugins\Hos.ScheduleMaster.Demo.zip" />
 	</ItemGroup>
 
+	<!--
+		The console pages. Publishing builds them with npm and puts them into wwwroot. Where npm is not available, build them
+		elsewhere, put the result into frontend/dist and publish with BuildFrontend=false.
+	-->
+	<PropertyGroup>
+		<FrontendDir>$(MSBuildProjectDirectory)/../../frontend/</FrontendDir>
+		<BuildFrontend Condition="'$(BuildFrontend)' == ''">true</BuildFrontend>
+	</PropertyGroup>
+
+	<Target Name="PublishFrontend" AfterTargets="ComputeFilesToPublish">
+		<Exec Condition="'$(BuildFrontend)' == 'true'" WorkingDirectory="$(FrontendDir)" Command="npm ci --no-audit --no-fund" />
+		<Exec Condition="'$(BuildFrontend)' == 'true'" WorkingDirectory="$(FrontendDir)" Command="npm run build" />
+		<Error Condition="!Exists('$(FrontendDir)dist/index.html')" Text="The console pages were not built: $(FrontendDir)dist/index.html is missing. Run npm ci and npm run build in the frontend directory." />
+		<ItemGroup>
+			<FrontendFile Include="$(FrontendDir)dist/**" />
+			<ResolvedFileToPublish Include="@(FrontendFile->'%(FullPath)')">
+				<RelativePath>wwwroot/%(RecursiveDir)%(Filename)%(Extension)</RelativePath>
+				<CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+			</ResolvedFileToPublish>
+		</ItemGroup>
+	</Target>
+
 </Project>

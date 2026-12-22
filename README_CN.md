@@ -49,7 +49,7 @@ ScheduleMaster是一个开源的分布式任务调度系统，它基于.NET 10�
 <br />
 
 ## 技术栈
-ASP.NET Core 10、EntityFramework Core 10、MySQL/SQL Server/PostgreSQL/Oracle、Quartz.Net、BeyondAdmin、Jquery...
+ASP.NET Core 10、EntityFramework Core 10、MySQL/SQL Server/PostgreSQL/Oracle、Quartz.Net、Vue 3、TypeScript、Vite
 
 <br />
 
@@ -59,11 +59,13 @@ ASP.NET Core 10、EntityFramework Core 10、MySQL/SQL Server/PostgreSQL/Oracle�
 
 ## 如何使用
 
-> 使用前请准备好所需环境：`Visual Studio 2026`（或其他支持.NET 10的IDE）、`.NET 10 SDK`，以及一种数据库：`MySQL 8.0+`、`SQL Server`、`PostgreSQL`或`Oracle 19c+`；`Linux(可选)`、`Docker(可选)`。
+> 使用前请准备好所需环境：`Visual Studio 2026`（或其他支持.NET 10的IDE）、`.NET 10 SDK`、`Node.js 22+`（发布master时会构建前端页面），以及一种数据库：`MySQL 8.0+`、`SQL Server`、`PostgreSQL`或`Oracle 19c+`；`Linux(可选)`、`Docker(可选)`。
 
 下面以MySQL作为数据库，用**配置文件方式**启动为例做介绍，其他方式参考详细文档。
 
-下载源码到本地，然后用Visual Studio打开解决方案并编译通过。
+源码分为三部分：`backend/`是.NET解决方案（master、worker、插件基础库和测试），`frontend/`是Web控制台，`db/`是SQL脚本。
+
+下载源码到本地，然后用Visual Studio打开`backend/ScheduleMasterCore.sln`并编译通过。
 
 打开项目Hos.ScheduleMaster.Web根目录下的`appsettings.json`文件，先在`DbConnector`节点中配置数据库：`Provider`为数据库类型（`mysql`、`sqlserver`、`postgresql`、`oracle`），`ConnectionString`为连接字符串（文件中的注释有各数据库的示例），使用Oracle时还要把`Version`设置为数据库的主版本号（如`19`、`21`、`23`）。再找到`NodeSetting`节点，修改`IP`字段为master将要部署的ip地址（master端口为30000不用修改），在项目上右击选择发布...，发布到本地文件夹。
 
@@ -105,6 +107,22 @@ docker compose up -d --build
 * 继续执行`docker run -d -p 30002:8080 --name="myworker2" ms_worker --identity=docker-worker2 --ip=你的宿主机IP --port=30002`运行容器启动worker2。
 * 执行`docker ps`查看各容器运行状态，如果运行不起来请检查容器log。
 
+### 开发Web控制台
+控制台是`frontend/`目录下的Vue 3应用，通过`/console-api`访问master。发布master时会自动在该目录执行`npm ci`和`npm run build`，并把结果放进master的`wwwroot`，所以部署后仍然只有一个进程。从Visual Studio或用`dotnet run`启动的master不带页面，开发时请配合前端开发服务器使用：
+
+```shell
+cd frontend
+npm ci
+npm run dev
+```
+
+然后打开 http://localhost:5173 。如果master不在`http://localhost:30000`，用环境变量`SM_MASTER`指定它的地址。
+
+* `npm test`运行单元测试，`npm run build`检查类型并把页面构建到`frontend/dist`。
+* `npm run e2e`对一个运行中的master和两个worker做端到端测试，见[frontend/e2e/README.md](frontend/e2e/README.md)。
+* 要在没有Node.js的机器上发布master，先在别处构建好`frontend/dist`并复制过来，再给`dotnet publish`加上`-p:BuildFrontend=false`。
+* 要用nginx等其他Web服务器提供页面，把`frontend/dist`作为站点目录、`index.html`作为找不到文件时的默认页，并把`/console-api`、`/api`和`/static`转发到master。
+
 ### 启动参数
 master和worker都可以用命令行参数覆盖`appsettings.json`中的`NodeSetting`：
 
@@ -124,17 +142,17 @@ worker的监听地址用.NET的`--urls`参数设置。其他配置项都可以�
 <br />
 
 ## 效果图
-![image.png](https://i.loli.net/2020/11/23/GHgZONf3MADIX1x.png)
+![仪表盘](docs/images/dashboard.png)
 
-![image.png](https://i.loli.net/2020/11/23/rx9ncZX6Bhv75tH.png)
+![任务列表](docs/images/tasks.png)
 
-![image.png](https://i.loli.net/2020/11/23/sFOyZQX8C31Pu7V.png)
+![创建任务](docs/images/task-form.png)
 
-![image.png](https://i.loli.net/2020/11/23/A3HZ7kTQymL6tud.png)
+![任务的运行日志](docs/images/task-log.png)
 
-![image.png](https://i.loli.net/2020/11/23/vjYHG3KLtFiWEmO.png)
+![延时任务](docs/images/delayed.png)
 
-![image.png](https://i.loli.net/2020/11/23/MAEt1Hdeyz3NOXl.png)
+![节点管理](docs/images/nodes.png)
 
 <br />
 

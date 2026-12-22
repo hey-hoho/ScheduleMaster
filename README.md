@@ -49,7 +49,7 @@ ScheduleMaster is an open-source distributed job scheduling system. It is built 
 <br />
 
 ## Tech stack
-ASP.NET Core 10, Entity Framework Core 10, MySQL/SQL Server/PostgreSQL/Oracle, Quartz.NET, BeyondAdmin, jQuery...
+ASP.NET Core 10, Entity Framework Core 10, MySQL/SQL Server/PostgreSQL/Oracle, Quartz.NET, Vue 3, TypeScript, Vite
 
 <br />
 
@@ -59,11 +59,13 @@ ASP.NET Core 10, Entity Framework Core 10, MySQL/SQL Server/PostgreSQL/Oracle, Q
 
 ## Getting started
 
-> Prerequisites: `Visual Studio 2026` (or another IDE that supports .NET 10), `.NET 10 SDK`, and one database: `MySQL 8.0+`, `SQL Server`, `PostgreSQL` or `Oracle 19c+`; `Linux (optional)`, `Docker (optional)`.
+> Prerequisites: `Visual Studio 2026` (or another IDE that supports .NET 10), `.NET 10 SDK`, `Node.js 22+` (publishing the master builds its web pages), and one database: `MySQL 8.0+`, `SQL Server`, `PostgreSQL` or `Oracle 19c+`; `Linux (optional)`, `Docker (optional)`.
 
 The steps below use MySQL as the database and start the system **with configuration files**. See the documentation for the other ways.
 
-Download the source code, open the solution in Visual Studio and build it.
+The source code has three parts: `backend/` holds the .NET solution (master, worker, plugin base and tests), `frontend/` the web console, and `db/` the SQL scripts.
+
+Download the source code, open `backend/ScheduleMasterCore.sln` in Visual Studio and build it.
 
 Open `appsettings.json` in the root of the Hos.ScheduleMaster.Web project. First configure the database in the `DbConnector` section: `Provider` is the database type (`mysql`, `sqlserver`, `postgresql`, `oracle`) and `ConnectionString` the connection string (the comment in the file has an example for each database); for Oracle, also set `Version` to the database's major version (such as `19`, `21`, `23`). Then, in the `NodeSetting` section, set `IP` to the IP address the master will be deployed on (the master port is 30000 and does not need to change). Right-click the project, choose Publish... and publish it to a local folder.
 
@@ -105,6 +107,22 @@ To add another worker, copy the `worker` service with a different `NodeSetting__
 * Then run `docker run -d -p 30002:8080 --name="myworker2" ms_worker --identity=docker-worker2 --ip=<your host IP> --port=30002` to start worker2.
 * Run `docker ps` to check the containers. If one does not start, check its log.
 
+### Developing the web console
+The console is a Vue 3 application in `frontend/` that talks to the master through `/console-api`. Publishing the master runs `npm ci` and `npm run build` there and puts the result into the master's `wwwroot`, so one process serves both. A master started from Visual Studio or with `dotnet run` has no pages of its own; use the development server with it:
+
+```shell
+cd frontend
+npm ci
+npm run dev
+```
+
+Then open http://localhost:5173. Set the environment variable `SM_MASTER` if the master is not at `http://localhost:30000`.
+
+* `npm test` runs the unit tests, and `npm run build` checks the types and builds the pages into `frontend/dist`.
+* `npm run e2e` runs the end-to-end tests against a running master and two workers; see [frontend/e2e/README.md](frontend/e2e/README.md).
+* To publish the master on a machine without Node.js, build `frontend/dist` elsewhere, copy it over and add `-p:BuildFrontend=false` to `dotnet publish`.
+* To serve the pages from another web server such as nginx, serve `frontend/dist` with `index.html` as the fallback, and forward `/console-api`, `/api` and `/static` to the master.
+
 ### Startup arguments
 The master and workers accept these arguments, which override `NodeSetting` in `appsettings.json`:
 
@@ -124,17 +142,17 @@ A worker's listening address is set with the .NET `--urls` argument. Any other s
 <br />
 
 ## Screenshots
-![image.png](https://i.loli.net/2020/11/23/GHgZONf3MADIX1x.png)
+![Dashboard](docs/images/dashboard.png)
 
-![image.png](https://i.loli.net/2020/11/23/rx9ncZX6Bhv75tH.png)
+![Tasks](docs/images/tasks.png)
 
-![image.png](https://i.loli.net/2020/11/23/sFOyZQX8C31Pu7V.png)
+![Creating a task](docs/images/task-form.png)
 
-![image.png](https://i.loli.net/2020/11/23/A3HZ7kTQymL6tud.png)
+![Run log of a task](docs/images/task-log.png)
 
-![image.png](https://i.loli.net/2020/11/23/vjYHG3KLtFiWEmO.png)
+![Delayed tasks](docs/images/delayed.png)
 
-![image.png](https://i.loli.net/2020/11/23/MAEt1Hdeyz3NOXl.png)
+![Nodes](docs/images/nodes.png)
 
 <br />
 

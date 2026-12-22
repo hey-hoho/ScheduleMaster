@@ -33,7 +33,8 @@ services:
 
   master:
     build:
-      context: ./backend
+      context: .
+      dockerfile: backend/Dockerfile
       target: master
     image: schedulemaster-master
     restart: unless-stopped
@@ -63,7 +64,8 @@ services:
 
   worker:
     build:
-      context: ./backend
+      context: .
+      dockerfile: backend/Dockerfile
       target: worker
     image: schedulemaster-worker
     restart: unless-stopped

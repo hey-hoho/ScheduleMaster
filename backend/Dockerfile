@@ -1,24 +1,33 @@
-# Builds the master and the worker from source; used by docker-compose.yml in the repository root.
-#   docker build --target master -t schedulemaster-master .
-#   docker build --target worker -t schedulemaster-worker .
+# Builds the master and the worker from source; used by docker-compose.yml. Run it in the repository root:
+#   docker build -f backend/Dockerfile --target master -t schedulemaster-master .
+#   docker build -f backend/Dockerfile --target worker -t schedulemaster-worker .
 # The Dockerfiles in Hos.ScheduleMaster.Web and Hos.ScheduleMaster.QuartzHost package an already published folder instead.
 
+# The pages of the console, which the master serves
+FROM node:24-alpine AS frontend
+WORKDIR /frontend
+COPY frontend/package.json frontend/package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY frontend/ .
+RUN npm run build
+
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS restore
-WORKDIR /src
+WORKDIR /src/backend
 # Restore first, so that code changes do not download the packages again
-COPY Hos.ScheduleMaster.Base/Hos.ScheduleMaster.Base.csproj Hos.ScheduleMaster.Base/
-COPY Hos.ScheduleMaster.Core/Hos.ScheduleMaster.Core.csproj Hos.ScheduleMaster.Core/
-COPY Hos.ScheduleMaster.Web/Hos.ScheduleMaster.Web.csproj Hos.ScheduleMaster.Web/
-COPY Hos.ScheduleMaster.QuartzHost/Hos.ScheduleMaster.QuartzHost.csproj Hos.ScheduleMaster.QuartzHost/
+COPY backend/Hos.ScheduleMaster.Base/Hos.ScheduleMaster.Base.csproj Hos.ScheduleMaster.Base/
+COPY backend/Hos.ScheduleMaster.Core/Hos.ScheduleMaster.Core.csproj Hos.ScheduleMaster.Core/
+COPY backend/Hos.ScheduleMaster.Web/Hos.ScheduleMaster.Web.csproj Hos.ScheduleMaster.Web/
+COPY backend/Hos.ScheduleMaster.QuartzHost/Hos.ScheduleMaster.QuartzHost.csproj Hos.ScheduleMaster.QuartzHost/
 RUN dotnet restore Hos.ScheduleMaster.Web/Hos.ScheduleMaster.Web.csproj \
  && dotnet restore Hos.ScheduleMaster.QuartzHost/Hos.ScheduleMaster.QuartzHost.csproj
-COPY Hos.ScheduleMaster.Base/ Hos.ScheduleMaster.Base/
-COPY Hos.ScheduleMaster.Core/ Hos.ScheduleMaster.Core/
-COPY Hos.ScheduleMaster.Web/ Hos.ScheduleMaster.Web/
-COPY Hos.ScheduleMaster.QuartzHost/ Hos.ScheduleMaster.QuartzHost/
+COPY backend/Hos.ScheduleMaster.Base/ Hos.ScheduleMaster.Base/
+COPY backend/Hos.ScheduleMaster.Core/ Hos.ScheduleMaster.Core/
+COPY backend/Hos.ScheduleMaster.Web/ Hos.ScheduleMaster.Web/
+COPY backend/Hos.ScheduleMaster.QuartzHost/ Hos.ScheduleMaster.QuartzHost/
 
 FROM restore AS publish-master
-RUN dotnet publish Hos.ScheduleMaster.Web/Hos.ScheduleMaster.Web.csproj -c Release --no-restore -o /out
+COPY --from=frontend /frontend/dist /src/frontend/dist
+RUN dotnet publish Hos.ScheduleMaster.Web/Hos.ScheduleMaster.Web.csproj -c Release --no-restore -p:BuildFrontend=false -o /out
 
 FROM restore AS publish-worker
 RUN dotnet publish Hos.ScheduleMaster.QuartzHost/Hos.ScheduleMaster.QuartzHost.csproj -c Release --no-restore -o /out

@@ -15,9 +15,14 @@ This release moves the platform to .NET 10, fixes the long-standing package relo
 - Inside a .NET 10 container the worker listens on port 8080, so map the host port to 8080 instead of 80.
 - The worker API rejects requests without the access secret it got from the master, including while it is not connected.
 - New settings are added to existing databases when the master starts.
+- Publishing the master needs Node.js 22 or later, because it builds the web console; `-p:BuildFrontend=false` publishes a console that was built elsewhere. Running the published master does not need Node.js.
+- The .NET solution moved from `src/` to `backend/`, and the SQL scripts from `src/db/` to `db/`.
 
 ### Added
 
+- A new web console, written in Vue 3 in `frontend/`, that replaces all the old pages and also works on phones. The dashboard lists what needs attention and what runs today; the run log of a task shows each run with its result, duration and error; lists keep their filters in the address, and the addresses of the old pages lead to the new ones.
+- A page to change your own password. The password also signs calls to the open API, so programs that use the account need the new one.
+- End-to-end tests of the console, which run against a real master and two workers.
 - A cron expression builder on the task create and edit pages, with presets, parsing of an existing expression and a preview of the next run times; invalid expressions are rejected when the task is saved (#76).
 - Automatic cleanup of old system logs and run traces, set with `System_LogRetentionDays` and `System_TraceRetentionDays` (0, the default, keeps everything) (#66).
 - Manually registered workers are reconnected by the master after they restart, and started again if they were running (#69).
@@ -30,6 +35,7 @@ This release moves the platform to .NET 10, fixes the long-standing package relo
 
 ### Changed
 
+- The master serves the console as static files and answers it with JSON under `/console-api`; the Razor pages, jQuery and the theme skins are gone. The open API under `/api` is unchanged.
 - Upgraded to .NET 10, EF Core 10, Quartz 3.22, Npgsql 10 and Oracle.EntityFrameworkCore 10.23 (earlier upgraded from .NET Core 3.1 to .NET 6 in #84).
 - Updated MailKit to 4.16.0 and Newtonsoft.Json to 13.0.4.
 - The worker downloads a task package only when it changed, extracts it to a staging folder and swaps it in, so files removed from the package do not linger.
@@ -51,7 +57,10 @@ This release moves the platform to .NET 10, fixes the long-standing package relo
 - The delayed task detail page showed an empty task instead of "not found" for an unknown id.
 - AES decryption cut off long strings.
 - The worker's configuration refresh could fail when it ran before the app had started.
-- Pages opened outside the admin frame stopped running their scripts.
+- An HTTP task or a delayed task callback was recorded as failed when the response had no `Content-Type`, although it had succeeded.
+- A task started right at the turn of a minute could be removed from its worker again while the console showed it as running.
+- Deleted users still got the alert mails of the tasks they had been watching.
+- On Oracle, creating the first user after installation failed, and logs with a message or stack trace over 2000 characters were lost, together with the others written at the same time; such texts are now shortened.
 
 ### Security
 
