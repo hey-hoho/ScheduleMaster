@@ -28,6 +28,61 @@ test.describe('没有登录时', () => {
     await expect(page).toHaveURL(/\/login/)
   })
 
+  test('螃蟹在刻度尺上来回爬，系统设置了减少动画时停住', async ({ page }) => {
+    await page.goto('/login')
+    const crab = page.locator('.walker')
+    // Jump to moments of the walk instead of waiting for them
+    const at = async (ms: number) => {
+      await page.evaluate((t) => document.getAnimations().forEach((a) => { a.pause(); a.currentTime = t }), ms)
+      return (await crab.boundingBox())!
+    }
+    const beach = (await page.locator('.beach').boundingBox())!
+    const [start, middle, end, back] = [await at(0), await at(4500), await at(9000), await at(18_000)]
+    expect(start.x).toBeCloseTo(beach.x + 12, 0)
+    expect(middle.x).toBeGreaterThan(start.x + 50)
+    expect(end.x + end.width).toBeCloseTo(beach.x + beach.width - 12, 0)
+    expect(back.x).toBeCloseTo(start.x, 0)
+
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    expect(await page.evaluate(() => document.getAnimations().length)).toBe(0)
+  })
+
+  test('螃蟹不时吐出气泡框，里面是任务名称', async ({ page }) => {
+    await page.goto('/login')
+    const said = page.locator('.said')
+    await expect(said).toHaveText(/^[一-龥]{4,8}$/)
+    const first = await said.textContent()
+    // On the whole way the box stays on the beach
+    const outside = await page.evaluate(() => [0, 2000, 4500, 7000, 9000].filter((t) => {
+      for (const a of document.getAnimations()) if (['walk', 'lean'].includes((a as CSSAnimation).animationName)) a.currentTime = t
+      const [box, beach] = ['.said', '.beach'].map((x) => document.querySelector(x)!.getBoundingClientRect())
+      return box!.left < beach!.left || box!.right > beach!.right
+    }))
+    expect(outside).toEqual([])
+    await expect(said).toHaveCount(0)
+    await expect(said).toBeVisible()
+    expect(await said.textContent()).not.toBe(first)
+
+    // It stands still for a second while it says something, then walks on
+    await expect(said).toHaveCount(0)
+    const [appeared, soon, later] = await page.evaluate(async () => {
+      const x = () => document.querySelector('.walker')!.getBoundingClientRect().x
+      const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
+      while (!document.querySelector('.said')) await wait(10)
+      for (const a of document.getAnimations()) if (['walk', 'lean', 'pass'].some((n) => (a as CSSAnimation).animationName.startsWith(n))) a.currentTime = 3000
+      const places = [x()]
+      await wait(700)
+      places.push(x())
+      await wait(1100)
+      return [...places, x()]
+    })
+    expect(soon).toBe(appeared)
+    expect(later!).toBeGreaterThan(soon! + 10)
+
+    await page.emulateMedia({ reducedMotion: 'reduce' })
+    await expect(said).toBeHidden()
+  })
+
   test('登录后不会跳到别的网站', async ({ page }) => {
     await page.goto('/login?from=//example.com/')
     await page.getByLabel('用户名').fill(USER)
