@@ -77,14 +77,19 @@ namespace Hos.ScheduleMaster.Core.Services
         /// <param name="category"></param>
         /// <param name="startdate"></param>
         /// <param name="enddate"></param>
+        /// <param name="systemOnly">Only the logs that belong to no task</param>
         /// <returns></returns>
-        public async Task<int> DeleteLog(Guid? sid, int? category, DateTime? startdate, DateTime? enddate)
+        public async Task<int> DeleteLog(Guid? sid, int? category, DateTime? startdate, DateTime? enddate, bool systemOnly = false)
         {
             IQueryable<SystemLogEntity> Filter(IQueryable<SystemLogEntity> query)
             {
                 if (sid.HasValue)
                 {
                     query = query.Where(x => x.ScheduleId == sid.Value);
+                }
+                if (systemOnly)
+                {
+                    query = query.Where(x => x.ScheduleId == null);
                 }
                 if (category.HasValue)
                 {

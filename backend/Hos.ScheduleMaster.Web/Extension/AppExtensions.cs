@@ -94,21 +94,5 @@ namespace Hos.ScheduleMaster.Web.Extension
                 }
             }
         }
-
-        /// <summary>
-        /// Check whether this is an AJAX request
-        /// </summary>
-        /// <param name="request"></param>
-        /// <returns></returns>
-        public static bool IsAjaxRequest(this Microsoft.AspNetCore.Http.HttpRequest request)
-        {
-            bool isAjax = false;
-            var xreq = request.Headers.ContainsKey("x-requested-with");
-            if (xreq)
-            {
-                isAjax = request.Headers["x-requested-with"] == "XMLHttpRequest";
-            }
-            return isAjax;
-        }
     }
 }

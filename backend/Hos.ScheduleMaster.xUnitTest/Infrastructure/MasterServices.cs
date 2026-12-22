@@ -31,6 +31,8 @@ namespace Hos.ScheduleMaster.xUnitTest.Infrastructure
 
         public SystemService System { get; }
 
+        public ConsoleQueryService Queries { get; }
+
         public MasterServices()
         {
             var httpFactory = new FakeHttpClientFactory(Http);
@@ -51,6 +53,7 @@ namespace Hos.ScheduleMaster.xUnitTest.Infrastructure
             DelayedTasks = Init(new DelayedTaskService { _nodeService = Nodes, _workerDispatcher = Dispatcher });
             Accounts = Init(new AccountService());
             System = Init(new SystemService());
+            Queries = Init(new ConsoleQueryService());
         }
 
         /// <summary>

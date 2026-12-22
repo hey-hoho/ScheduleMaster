@@ -28,13 +28,14 @@ namespace Hos.ScheduleMaster.xUnitTest.Services
         {
             _m.AddWorker("w1", status: 2, secret: "keep");
 
-            var ok = _m.Nodes.EditNode(new ServerNodeEntity { NodeName = "w1", NodeType = "master", AccessProtocol = "https", Host = "new:2", MachineName = "m2", Priority = 5, Status = 0, AccessSecret = "x" });
+            var ok = _m.Nodes.EditNode(new ServerNodeEntity { NodeName = "w1", NodeType = "master", AccessProtocol = "https", Host = "new:2", MachineName = "m2", Priority = 5, MaxConcurrency = 8, Status = 0, AccessSecret = "x" });
 
             Assert.True(ok);
             var saved = _m.Database.Query(db => db.ServerNodes.Single(x => x.NodeName == "w1"));
             Assert.Equal("https", saved.AccessProtocol);
             Assert.Equal("new:2", saved.Host);
             Assert.Equal(5, saved.Priority);
+            Assert.Equal(8, saved.MaxConcurrency);
             Assert.Equal("worker", saved.NodeType);
             Assert.Equal(2, saved.Status);
             Assert.Equal("keep", saved.AccessSecret);

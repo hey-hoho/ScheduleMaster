@@ -38,7 +38,7 @@ namespace Hos.ScheduleMaster.Core.Interface
         /// <param name="startdate"></param>
         /// <param name="enddate"></param>
         /// <returns></returns>
-        Task<int> DeleteLog(Guid? sid, int? category, DateTime? startdate, DateTime? enddate);
+        Task<int> DeleteLog(Guid? sid, int? category, DateTime? startdate, DateTime? enddate, bool systemOnly = false);
 
         /// <summary>
         /// Delete system logs and run records older than the configured retention days

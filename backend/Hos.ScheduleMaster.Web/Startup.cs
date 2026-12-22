@@ -34,7 +34,7 @@ namespace Hos.ScheduleMaster.Web
             services.AddOptions();
             services.AddHttpContextAccessor();
             services.AddHosControllers(this);
-            services.AddMvc(options =>
+            services.AddControllers(options =>
             {
                 options.Filters.Add(typeof(GlobalExceptionFilter));
                 options.Conventions.Add(new ApiControllerAuthorizeConvention());
@@ -54,7 +54,6 @@ namespace Hos.ScheduleMaster.Web
                 b.DefaultSignInScheme = CookieAuthenticationDefaults.AuthenticationScheme;
             }).AddCookie(b =>
             {
-                b.LoginPath = "/login";
                 b.Cookie.Name = "smc_auth_name";
                 b.Cookie.Path = "/";
                 b.Cookie.HttpOnly = true;
@@ -81,13 +80,12 @@ namespace Hos.ScheduleMaster.Web
             }
             else
             {
-                app.UseExceptionHandler("/Home/Error");
                 // The default HSTS value is 30 days. You may want to change this for production scenarios, see https://aka.ms/aspnetcore-hsts.
                 app.UseHsts();
             }
             app.UseCookiePolicy();
             //app.UseHttpsRedirection();
-            app.UseStaticFiles();
+            app.UseFrontendFiles();
 
             app.UseRouting();
 
@@ -96,10 +94,8 @@ namespace Hos.ScheduleMaster.Web
 
             app.UseEndpoints(endpoints =>
             {
-                //endpoints.MapControllers();
-                endpoints.MapControllerRoute(
-                     name: "default",
-                     pattern: "{controller=Console}/{action=Index}/{id?}");
+                endpoints.MapControllers();
+                endpoints.MapFrontend();
             });
 
             ConfigurationCache.RootServiceProvider = app.ApplicationServices;

@@ -73,7 +73,8 @@ namespace Hos.ScheduleMaster.Core.Services
                 entity.LastUpdateTime,
                 entity.MachineName,
                 //entity.NodeType,
-                entity.Priority
+                entity.Priority,
+                entity.MaxConcurrency
             });
             return _unitOfWork.Commit() > 0;
         }

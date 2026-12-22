@@ -1,9 +1,7 @@
-using Hos.ScheduleMaster.Web.Controllers;
-using Hos.ScheduleMaster.Web.Extension;
+using Hos.ScheduleMaster.Web.ConsoleApi;
 using Hos.ScheduleMaster.xUnitTest.Infrastructure;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
-using Newtonsoft.Json.Linq;
 using Xunit;
 
 namespace Hos.ScheduleMaster.xUnitTest.Mail
@@ -17,20 +15,19 @@ namespace Hos.ScheduleMaster.xUnitTest.Mail
 
         public void Dispose() => _smtp.Dispose();
 
-        private static SystemController Controller() => new SystemController
+        private static SettingsController Controller() => new SettingsController
         {
-            //Not signed in, so there is no current admin to look up
             ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() }
         };
 
         private static (bool Success, string Message) Result(ActionResult result)
         {
-            var data = JObject.FromObject(Assert.IsType<JsonNetResult>(result).Data);
-            return (data.Value<bool>("Success"), data.Value<string>("Message"));
+            var data = Assert.IsType<ConsoleResult>(Assert.IsType<JsonResult>(result).Value);
+            return (data.Success, data.Message);
         }
 
         private Task<ActionResult> Send(string port = null, string password = "secret", string to = "ops@example.com", string server = "127.0.0.1", string account = "sender@example.com") =>
-            Controller().TestEmail(server, port ?? _smtp.Port.ToString(), account, password, to);
+            Controller().TestEmail(new TestEmailForm { Server = server, Port = port ?? _smtp.Port.ToString(), Account = account, Password = password, To = to });
 
         [Fact]
         public async Task TestEmail_GoodSettings_SendsATestMail()
@@ -38,7 +35,6 @@ namespace Hos.ScheduleMaster.xUnitTest.Mail
             var (success, message) = Result(await Send(to: " ops@example.com "));
 
             Assert.True(success, message);
-            Assert.Contains("ops@example.com", message);
             var mail = Assert.Single(_smtp.Received);
             Assert.Equal(new[] { "ops@example.com" }, mail.To);
         }

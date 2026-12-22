@@ -1,45 +1,24 @@
-﻿using Hos.ScheduleMaster.Core;
 using Hos.ScheduleMaster.Core.Log;
-using Hos.ScheduleMaster.Web.Extension;
-using Microsoft.AspNetCore.Hosting;
+using Hos.ScheduleMaster.Web.ConsoleApi;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Threading.Tasks;
 
 namespace Hos.ScheduleMaster.Web.Filters
 {
     public class GlobalExceptionFilter : IExceptionFilter
     {
-        private readonly IWebHostEnvironment _env;
-        public GlobalExceptionFilter(IWebHostEnvironment env)
-        {
-            _env = env;
-        }
+        private const string Message = "服务出现异常请稍后再试！";
 
         public void OnException(ExceptionContext context)
         {
             LogHelper.Error(context.HttpContext.Request.Path, context.Exception);
-            if (context.HttpContext.Request.IsAjaxRequest())
+            if (context.HttpContext.Request.Path.StartsWithSegments("/" + ConsoleApiController.Prefix))
             {
-                var accept = context.HttpContext.Request.Headers["Accept"].FirstOrDefault();
-                if (accept.Contains("application/json"))
-                {
-                    context.Result = new JsonNetResult()
-                    {
-                        Data = new { Success = false, Message = "服务出现异常请稍后再试！" }
-                    };
-                }
-                else
-                {
-                    context.Result = new JavaScriptResult("alert('服务出现异常请稍后再试！')");
-                }
+                context.Result = ConsoleJson.Result(new ConsoleResult { Success = false, Message = "服务出现异常，请稍后再试。原因可以在系统日志里查看" }, StatusCodes.Status500InternalServerError);
             }
             else
             {
-                context.Result = new RedirectResult("/Static/Page404");
+                context.Result = new ObjectResult(new { Success = false, Message }) { StatusCode = StatusCodes.Status500InternalServerError };
             }
             context.ExceptionHandled = true;
         }

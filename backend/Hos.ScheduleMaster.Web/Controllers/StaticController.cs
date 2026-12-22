@@ -1,8 +1,3 @@
-﻿using System;
-using System.Collections.Generic;
-using System.IO;
-using System.Linq;
-using System.Threading.Tasks;
 using Hos.ScheduleMaster.Core;
 using Hos.ScheduleMaster.Core.Common;
 using Microsoft.AspNetCore.Mvc;
@@ -10,24 +5,17 @@ using Microsoft.AspNetCore.Mvc;
 namespace Hos.ScheduleMaster.Web.Controllers
 {
     /// <summary>
-    /// Some common static pages
+    /// Files that the workers download
     /// </summary>
-    public class StaticController : Controller
+    [Route("static")]
+    public class StaticController : ControllerBase
     {
-        /// <summary>
-        /// 404 page
-        /// </summary>
-        /// <returns></returns>
-        public ActionResult Page404()
-        {
-            return View();
-        }
-
         /// <summary>
         /// Download the plugin package
         /// </summary>
         /// <param name="pluginName"></param>
         /// <returns></returns>
+        [HttpGet("downloadpluginfile"), HttpHead("downloadpluginfile")]
         public IActionResult DownloadPluginFile(string pluginName)
         {
             if (!PluginPackage.IsValidName(pluginName))
