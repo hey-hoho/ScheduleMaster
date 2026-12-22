@@ -1,6 +1,8 @@
 
 ![schedulemaster](https://i.loli.net/2020/11/23/o34pijrvENnexkl.png)
 
+[English](README.md) | 简体中文
+
 ScheduleMaster是一个开源的分布式任务调度系统，它基于.NET 10平台构建，支持跨平台多节点部署运行。
 
 
@@ -56,7 +58,7 @@ ASP.NET Core 10、EntityFramework Core 10、MySQL/SQLServer/PostgreSQL/Oracle、
 
 下面以Mysql作为数据库，用**配置文件方式**启动为例做介绍，其他方式参考详细文档。
 
-下载源码到本地，然后用VS2019打开解决方案并编译通过。
+下载源码到本地，然后用Visual Studio打开解决方案并编译通过。
 
 打开项目Hos.ScheduleMaster.Web根目录下的`appsettings.json`文件，先修改Mysql数据库连接字符串以保证数据库正常访问，再找到`NodeSetting`节点，修改`IP`字段为master将要部署的ip地址（master端口为30000不用修改），在项目上右击选择发布...，发布到本地文件夹。
 
