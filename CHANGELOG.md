@@ -22,6 +22,7 @@ This release moves the platform to .NET 10, fixes the long-standing package relo
 - Automatic cleanup of old system logs and run traces, set with `System_LogRetentionDays` and `System_TraceRetentionDays` (0, the default, keeps everything) (#66).
 - Manually registered workers are reconnected by the master after they restart, and started again if they were running (#69).
 - Oracle support, and the `DbConnector:Version` setting (#84).
+- A "send test email" button on the email settings page. It sends with the settings as they are in the form, before they are saved, and explains a failure: the server cannot be reached, the account or password is wrong, or the server refused the mail.
 - Redis as an alternative to the database for the lock that keeps a task from running on two workers at once, chosen with `LockSetting:Provider` (`default` or `redis`) in the worker's `appsettings.json`. A Redis lock is renewed while the task runs and expires on its own if the worker crashes.
 - A `docker-compose.yml` that builds the images from source and starts MySQL, a master and a worker that registers itself, with one command.
 - An English README; the Chinese one is now README_CN.md.

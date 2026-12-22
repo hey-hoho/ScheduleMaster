@@ -40,6 +40,22 @@
                                             </div>
                                         </div>
                                     }
+                                    if (items.Any(x => x.Key.StartsWith("Email_")))
+                                    {
+                                        //Not part of the saved settings: no name, so saving the form leaves it out
+                                        <div class="form-group">
+                                            <label for="testEmailTo" class="col-sm-2 control-label no-padding-right">测试发送</label>
+                                            <div class="col-sm-6">
+                                                <div class="input-group">
+                                                    <input type="email" class="form-control ignore" id="testEmailTo" placeholder="收件人邮箱" value="@ViewBag.AdminEmail">
+                                                    <span class="input-group-btn">
+                                                        <button type="button" class="btn btn-default" id="btnTestEmail">发送测试邮件</button>
+                                                    </span>
+                                                </div>
+                                                <p class="help-block">用上面填写的配置（不必先保存）发一封测试邮件，确认告警邮件能正常发出</p>
+                                            </div>
+                                        </div>
+                                    }
                                 }
                             </div>
                         }
@@ -59,6 +75,49 @@
         hos.ui.util.breadCrumb("系统设置-参数配置");
         $(function () {
             hos.ui.util.formValidate("form1");
+
+            //Enter in the recipient box sends the test email instead of saving the settings
+            $("#testEmailTo").keydown(function (e) {
+                if (e.which === 13) {
+                    e.preventDefault();
+                    $("#btnTestEmail").click();
+                }
+            });
+
+            $("#btnTestEmail").click(function () {
+                var $btn = $(this);
+                var data = { to: $.trim($("#testEmailTo").val()) };
+                if (!data.to) {
+                    hos.ui.util.warningTip("请填写收件人邮箱");
+                    $("#testEmailTo").focus();
+                    return;
+                }
+                $("#form1 [name^='Email_']").each(function () { data[this.name] = $(this).val(); });
+                $btn.prop("disabled", true).text("发送中...");
+                $.ajax({
+                    url: "@Url.Action("TestEmail", "System")",
+                    type: "POST",
+                    dataType: "json",
+                    data: data,
+                    //Connecting, signing in and sending may each take up to 10 seconds
+                    timeout: 40000,
+                    success: function (result) {
+                        //The message can carry the mail server's reply, so show it as text
+                        var text = $("<div>").text(result.Message).html();
+                        if (result.Success === true) {
+                            hos.ui.util.successTip(text);
+                        } else {
+                            hos.ui.util.alert(text);
+                        }
+                    },
+                    error: function (xhr, errorType, error) {
+                        hos.ui.util.errorTip("测试发送请求失败：" + (error || errorType));
+                    },
+                    complete: function () {
+                        $btn.prop("disabled", false).text("发送测试邮件");
+                    }
+                });
+            });
         })
     </script>
 }

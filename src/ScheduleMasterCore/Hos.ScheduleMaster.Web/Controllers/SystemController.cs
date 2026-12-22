@@ -181,7 +181,54 @@ namespace Hos.ScheduleMaster.Web.Controllers
         public ActionResult Config()
         {
             var data = _systemService.GetConfigList();
+            //Default recipient of the test email
+            ViewBag.AdminEmail = CurrentAdmin?.Email;
             return View(data);
+        }
+
+        /// <summary>
+        /// Send a test email with the email settings as they are in the form, saved or not
+        /// </summary>
+        [HttpPost]
+        public async Task<ActionResult> TestEmail(
+            [FromForm(Name = ConfigurationCache.Email_SmtpServer)] string server,
+            [FromForm(Name = ConfigurationCache.Email_SmtpPort)] string port,
+            [FromForm(Name = ConfigurationCache.Email_FromAccount)] string account,
+            [FromForm(Name = ConfigurationCache.Email_FromAccountPwd)] string password,
+            string to)
+        {
+            var setting = new MailServerSetting
+            {
+                Server = server?.Trim(),
+                Port = int.TryParse(port?.Trim(), out int p) ? p : 0,
+                Account = account?.Trim(),
+                Password = password
+            };
+            string invalid = setting.Validate();
+            if (invalid != null)
+            {
+                return this.JsonNet(false, invalid);
+            }
+            to = to?.Trim();
+            var admin = CurrentAdmin;
+            if (string.IsNullOrEmpty(to) || !MailServerSetting.IsEmailAddress(to))
+            {
+                return this.JsonNet(false, "请填写有效的收件人邮箱");
+            }
+
+            string content = $"<p>这是一封来自ScheduleMaster的测试邮件，收到说明告警邮件配置正确。</p>"
+                + $"<p>发送时间：{DateTime.Now:yyyy-MM-dd HH:mm:ss}<br/>发送节点：{System.Net.WebUtility.HtmlEncode(ConfigurationCache.NodeSetting?.IdentityName)}<br/>操作人：{System.Net.WebUtility.HtmlEncode(admin?.UserName)}</p>";
+            try
+            {
+                await Task.Run(() => MailKitHelper.SendMail(setting,
+                    new List<KeyValuePair<string, string>> { new KeyValuePair<string, string>(to, to) },
+                    "ScheduleMaster 测试邮件", content));
+            }
+            catch (Exception ex)
+            {
+                return this.JsonNet(false, MailKitHelper.DescribeError(ex));
+            }
+            return this.JsonNet(true, $"测试邮件已发送到{to}，请查收。");
         }
 
         /// <summary>
