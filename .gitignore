@@ -334,3 +334,6 @@ ASALocalRun/
 /src/ScheduleMasterCore/Hos.ScheduleMaster.QuartzHost/wwwroot/plugins/a56ae485-c90f-48bb-8c13-164157d29883/myconfig.json
 /src/ScheduleMasterCore/Hos.ScheduleMaster.QuartzHost/wwwroot/plugins/a56ae485-c90f-48bb-8c13-164157d29883/Hos.ScheduleMaster.Demo.dll
 /src/ScheduleMasterCore/Hos.ScheduleMaster.QuartzHost/wwwroot/plugins/a56ae485-c90f-48bb-8c13-164157d29883
+
+# Local settings for docker compose (database password)
+.env

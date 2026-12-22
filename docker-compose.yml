@@ -1,0 +1,93 @@
+# Starts MySQL, a master and a worker that registers itself with the master:
+#   docker compose up -d --build
+# Then open http://localhost:30000 (user admin, password 111111).
+#
+# Optional settings, in a .env file next to this file or in the environment:
+#   MYSQL_ROOT_PASSWORD  password of the MySQL root user (default: ScheduleMaster@2026)
+#   MASTER_PORT          host port for the master's web console (default: 30000)
+
+name: schedulemaster
+
+x-database: &database
+  DbConnector__Provider: mysql
+  DbConnector__ConnectionString: "Server=mysql;Port=3306;Database=schedule_master;User ID=root;Password=${MYSQL_ROOT_PASSWORD:-ScheduleMaster@2026};CharSet=utf8mb4;SslMode=Disabled;AllowPublicKeyRetrieval=true;TreatTinyAsBoolean=true"
+  TZ: Asia/Shanghai
+
+services:
+  mysql:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-ScheduleMaster@2026}
+      MYSQL_DATABASE: schedule_master
+      TZ: Asia/Shanghai
+    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_general_ci"]
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p\"$$MYSQL_ROOT_PASSWORD\" --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 20s
+
+  master:
+    build:
+      context: ./src/ScheduleMasterCore
+      target: master
+    image: schedulemaster-master
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      <<: *database
+      NodeSetting__IdentityName: master-node
+      # Address the workers use to reach the master (they download task packages from it)
+      NodeSetting__IP: master
+      NodeSetting__Port: "30000"
+    ports:
+      - "${MASTER_PORT:-30000}:30000"
+    volumes:
+      # Uploaded task packages
+      - master-plugins:/app/wwwroot/plugins
+      # Keys that sign the login cookie, so that recreating the container does not log users out
+      - master-keys:/root/.aspnet/DataProtection-Keys
+    healthcheck:
+      # The master creates the tables before it starts listening, so an open port means the database is ready
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/30000"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+      start_period: 10s
+
+  worker:
+    build:
+      context: ./src/ScheduleMasterCore
+      target: worker
+    image: schedulemaster-worker
+    restart: unless-stopped
+    depends_on:
+      # Wait for the master: both create the tables on first start, and the worker registers itself in them
+      master:
+        condition: service_healthy
+    environment:
+      <<: *database
+      NodeSetting__IdentityName: worker1
+      # Address the master uses to reach the worker: the service name and the port the container listens on
+      NodeSetting__IP: worker
+      NodeSetting__Port: "8080"
+      NodeSetting__Priority: "1"
+      NodeSetting__MaxConcurrency: "20"
+      # Register with the master automatically, and accept connections only from master-node
+      SMCORE_AUTOR: "true"
+      SMCORE_WORKEROF: master-node
+    volumes:
+      # Task packages extracted on the worker
+      - worker-plugins:/app/wwwroot/plugins
+
+volumes:
+  mysql-data:
+  master-plugins:
+  master-keys:
+  worker-plugins:

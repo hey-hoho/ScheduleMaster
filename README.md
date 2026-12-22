@@ -84,6 +84,17 @@ Any other way of publishing works too. The example below runs 2 worker nodes:
 
 Copy the published files to Linux; the steps are the same as on Windows.
 
+### Quick start with Docker Compose
+`docker-compose.yml` in the repository root builds the images from source and starts MySQL, a master and a worker. The worker registers itself with the master, so no other setup is needed:
+
+```shell
+docker compose up -d --build
+```
+
+Then open http://localhost:30000 and sign in as `admin` with the password `111111`; the node list shows the master and `worker1`, and you can create a task with the bundled `Hos.ScheduleMaster.Demo` package. Set `MYSQL_ROOT_PASSWORD` or `MASTER_PORT` in a `.env` file to change the database password or the console port. `docker compose down` stops everything; add `-v` to delete the database and packages too.
+
+To add another worker, copy the `worker` service with a different `NodeSetting__IdentityName` and `NodeSetting__IP` (its service name).
+
 ### Run in Docker
 > Inside a container, `localhost` is the container itself, not the host. Use the host's IP for the database in the connection string (with Docker Desktop, `host.docker.internal` also works). Change `appsettings.json` before publishing, or override it at run time with an environment variable such as `-e "DbConnector__ConnectionString=..."`.
 

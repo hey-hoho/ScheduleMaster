@@ -22,6 +22,7 @@ This release moves the platform to .NET 10, fixes the long-standing package relo
 - Automatic cleanup of old system logs and run traces, set with `System_LogRetentionDays` and `System_TraceRetentionDays` (0, the default, keeps everything) (#66).
 - Manually registered workers are reconnected by the master after they restart, and started again if they were running (#69).
 - Oracle support, and the `DbConnector:Version` setting (#84).
+- A `docker-compose.yml` that builds the images from source and starts MySQL, a master and a worker that registers itself, with one command.
 - An English README; the Chinese one is now README_CN.md.
 - Unit tests for the services, the worker's lock, run tracer, delay queue and API validation, and the common helpers. They run on an in-memory SQLite database and need no database server.
 

@@ -84,6 +84,17 @@ ASP.NET Core 10、EntityFramework Core 10、MySQL/SQL Server/PostgreSQL/Oracle�
 
 把发布文件复制到Linux中，操作步骤同Windows。
 
+### 用Docker Compose快速体验
+仓库根目录的`docker-compose.yml`会从源码构建镜像，并启动MySQL、一个master和一个worker。worker会自动注册到master，不需要其他配置：
+
+```shell
+docker compose up -d --build
+```
+
+启动后打开 http://localhost:30000 ，用`admin`和密码`111111`登录，节点列表中能看到master和`worker1`，可以用自带的`Hos.ScheduleMaster.Demo`程序包创建任务试运行。在`.env`文件中设置`MYSQL_ROOT_PASSWORD`或`MASTER_PORT`可以修改数据库密码或控制台端口。`docker compose down`停止所有容器，加上`-v`会同时删除数据库和程序包。
+
+要再加一个worker，复制`worker`服务，改用不同的`NodeSetting__IdentityName`和`NodeSetting__IP`（即新服务的名称）。
+
 ### 在Docker中运行
 > 容器中的程序访问不到宿主机的`localhost`，连接字符串中的数据库地址请使用宿主机IP（Docker Desktop中也可以用`host.docker.internal`）。可以在发布前修改`appsettings.json`，也可以运行时用环境变量覆盖，例如`-e "DbConnector__ConnectionString=..."`。
 
