@@ -3,6 +3,8 @@
 
 [English](README.md) | 简体中文
 
+各版本的改动见[更新日志](CHANGELOG.md)（英文）。
+
 ScheduleMaster是一个开源的分布式任务调度系统，它基于.NET 10平台构建，支持跨平台多节点部署运行。
 
 

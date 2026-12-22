@@ -3,6 +3,8 @@
 
 English | [简体中文](README_CN.md)
 
+See the [changelog](CHANGELOG.md) for what changed in each version.
+
 ScheduleMaster is an open-source distributed job scheduling system. It is built on .NET 10 and runs cross-platform on multiple nodes.
 
 
