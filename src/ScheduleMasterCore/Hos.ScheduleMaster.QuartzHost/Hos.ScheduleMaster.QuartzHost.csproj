@@ -17,6 +17,7 @@
 		</PackageReference>
 		<PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
 		<PackageReference Include="Quartz" Version="3.22.14" />
+		<PackageReference Include="StackExchange.Redis" Version="3.6.0" />
 	</ItemGroup>
 
 	<ItemGroup>

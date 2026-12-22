@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 using Hos.ScheduleMaster.Core;
 using Hos.ScheduleMaster.Core.Models;
 using Hos.ScheduleMaster.QuartzHost.Filters;
+using Hos.ScheduleMaster.QuartzHost.HosLock;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.HttpsPolicy;
@@ -40,7 +41,8 @@ namespace Hos.ScheduleMaster.QuartzHost
             services.AddHttpClient();
 
             services.AddScheduleMasterDb(Configuration);
-            services.AddTransient<HosLock.IHosLock, HosLock.DatabaseLock>();
+            //Task lock: database or Redis, from LockSetting
+            services.AddHosLock(Configuration);
             services.AddTransient<Core.Interface.IScheduleService, Core.Services.ScheduleService>();
             services.AddScoped<Common.RunTracer>();
 

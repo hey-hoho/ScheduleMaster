@@ -22,9 +22,10 @@ This release moves the platform to .NET 10, fixes the long-standing package relo
 - Automatic cleanup of old system logs and run traces, set with `System_LogRetentionDays` and `System_TraceRetentionDays` (0, the default, keeps everything) (#66).
 - Manually registered workers are reconnected by the master after they restart, and started again if they were running (#69).
 - Oracle support, and the `DbConnector:Version` setting (#84).
+- Redis as an alternative to the database for the lock that keeps a task from running on two workers at once, chosen with `LockSetting:Provider` (`default` or `redis`) in the worker's `appsettings.json`. A Redis lock is renewed while the task runs and expires on its own if the worker crashes.
 - A `docker-compose.yml` that builds the images from source and starts MySQL, a master and a worker that registers itself, with one command.
 - An English README; the Chinese one is now README_CN.md.
-- Unit tests for the services, the worker's lock, run tracer, delay queue and API validation, and the common helpers. They run on an in-memory SQLite database and need no database server.
+- Unit tests for the services, the worker's lock, run tracer, delay queue and API validation, and the common helpers. They run on an in-memory SQLite database and need no database server; the Redis lock tests use the Redis in `SM_TEST_REDIS` (default `localhost:6379`) and are skipped when it is not running.
 
 ### Changed
 

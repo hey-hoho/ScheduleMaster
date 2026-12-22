@@ -82,6 +82,10 @@ services:
       # Register with the master automatically, and accept connections only from master-node
       SMCORE_AUTOR: "true"
       SMCORE_WORKEROF: master-node
+      # Workers agree on which one runs a task through lock rows in the database. To use Redis instead,
+      # set these on every worker (and add a redis service, or point to an existing Redis):
+      # LockSetting__Provider: redis
+      # LockSetting__Redis__ConnectionString: redis:6379
     volumes:
       # Task packages extracted on the worker
       - worker-plugins:/app/wwwroot/plugins

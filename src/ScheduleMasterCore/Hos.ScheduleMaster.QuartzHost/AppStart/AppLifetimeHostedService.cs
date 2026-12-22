@@ -37,6 +37,7 @@ namespace Hos.ScheduleMaster.QuartzHost.AppStart
         private void OnStarted()
         {
             _logger.LogInformation("Hosted service OnStarted");
+            _logger.LogInformation("task lock provider: {0}", _serviceProvider.GetRequiredService<HosLock.LockSetting>().GetProvider());
 
             string pluginBasePath = ConfigurationCache.PluginPathPrefix.ToPhysicalPath();
             if (!System.IO.Directory.Exists(pluginBasePath))

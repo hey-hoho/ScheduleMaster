@@ -11,26 +11,30 @@ namespace Hos.ScheduleMaster.xUnitTest.Infrastructure
     /// </summary>
     public class SqliteSmDbContext : SmDbContext
     {
-        private readonly SqliteConnection _connection;
+        private readonly string _connectionString;
 
-        public SqliteSmDbContext(SqliteConnection connection)
+        public SqliteSmDbContext(string connectionString)
         {
-            _connection = connection;
+            _connectionString = connectionString;
         }
 
         protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
         {
-            optionsBuilder.UseSqlite(_connection);
+            optionsBuilder.UseSqlite(_connectionString);
         }
     }
 
     /// <summary>
     /// An isolated in-memory database with the full schema and seed data.
-    /// It lives as long as its connection, so every test gets an empty database of its own.
+    /// It lives as long as the connection kept open here, so every test gets an empty database of its own.
+    /// Each context opens a connection of its own to it: one connection used from several threads at once
+    /// (a test polling while code under test works in the background) fails with "database is locked".
     /// </summary>
     public sealed class TestDatabase : IDisposable
     {
-        private readonly SqliteConnection _connection;
+        private readonly string _connectionString = $"Data Source=sm-test-{Guid.NewGuid():N};Mode=Memory;Cache=Shared";
+
+        private readonly SqliteConnection _keepAlive;
 
         static TestDatabase()
         {
@@ -40,8 +44,8 @@ namespace Hos.ScheduleMaster.xUnitTest.Infrastructure
 
         public TestDatabase()
         {
-            _connection = new SqliteConnection("Data Source=:memory:");
-            _connection.Open();
+            _keepAlive = new SqliteConnection(_connectionString);
+            _keepAlive.Open();
             using var db = CreateContext();
             db.Database.EnsureCreated();
         }
@@ -49,7 +53,7 @@ namespace Hos.ScheduleMaster.xUnitTest.Infrastructure
         /// <summary>
         /// A new context on this database; use a fresh one to check what was really saved
         /// </summary>
-        public SmDbContext CreateContext() => new SqliteSmDbContext(_connection);
+        public SmDbContext CreateContext() => new SqliteSmDbContext(_connectionString);
 
         /// <summary>
         /// A service provider that resolves SmDbContext on this database, for code that uses ScopeDbContext
@@ -80,6 +84,6 @@ namespace Hos.ScheduleMaster.xUnitTest.Infrastructure
             return query(db);
         }
 
-        public void Dispose() => _connection.Dispose();
+        public void Dispose() => _keepAlive.Dispose();
     }
 }

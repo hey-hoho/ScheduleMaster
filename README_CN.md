@@ -69,6 +69,8 @@ ASP.NET Core 10、EntityFramework Core 10、MySQL/SQL Server/PostgreSQL/Oracle�
 
 打开项目Hos.ScheduleMaster.QuartzHost根目录下的`appsettings.json`文件，同样先配置`DbConnector`，再找到`NodeSetting`节点，设置worker的名称`IdentityName`，修改`IP`字段为将要部署的ip地址，`Port`字段为要监听的端口（推荐为30001），在项目上右击选择发布...，发布到本地文件夹。如果要新增worker，按同样方式配置`IdentityName、IP、Port`即可，也可以用下面的启动参数覆盖。worker在启动后会把自己的信息注入到数据库中，在master中可以看到。
 
+任务在多个worker上运行时，worker之间通过抢锁保证每次只有一个worker运行。worker的`appsettings.json`中的`LockSetting`节点设置锁的实现方式：`Provider`为`default`（数据库中的锁记录）或`redis`。使用Redis时要设置`Redis:ConnectionString`（如`localhost:6379`、`redis:6379,password=xxx`）；`Redis:ExpirySeconds`（默认30）是锁在不续期时的有效时间，任务运行期间会自动续期，worker崩溃后它持有的锁在这个时间后自动失效。同一个master下的所有worker必须使用相同的实现方式。连不上Redis时所有worker都不运行该任务，并在任务日志中记录警告。
+
 > 快速发布小贴士：windows平台下用powershell执行脚本`publish.ps1`快速发布到`d:/sm-publish`目录，linux平台下执行脚本`sh publish.sh`快速发布到`/home/sm-publish`目录。
 
 其他发布方式亦可。下面以运行2个worker节点为例：

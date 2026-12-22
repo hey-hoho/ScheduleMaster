@@ -69,6 +69,8 @@ Open `appsettings.json` in the root of the Hos.ScheduleMaster.Web project. First
 
 Open `appsettings.json` in the root of the Hos.ScheduleMaster.QuartzHost project. Configure `DbConnector` here too, then, in the `NodeSetting` section, set the worker name `IdentityName`, set `IP` to the IP address it will be deployed on and `Port` to the port it listens on (30001 recommended). Right-click the project, choose Publish... and publish it to a local folder. To add more workers, configure `IdentityName`, `IP` and `Port` the same way, or override them with the startup arguments below. A worker writes its own information to the database when it starts, and it then shows up in the master.
 
+When a task runs on several workers, they take a lock so that each run happens on only one of them. The `LockSetting` section of the worker's `appsettings.json` chooses where the lock lives: `Provider` is `default` (lock rows in the database) or `redis`. For Redis, set `Redis:ConnectionString` (such as `localhost:6379` or `redis:6379,password=xxx`); `Redis:ExpirySeconds` (30 by default) is how long a lock lasts without renewal: a running task keeps renewing it, and the locks of a worker that crashes expire after that time. Every worker of a master must use the same provider. If Redis cannot be reached, no worker runs the task, and a warning is written to the task's log.
+
 > Quick publish tip: on Windows, run `publish.ps1` in PowerShell to publish to `d:/sm-publish`; on Linux, run `sh publish.sh` to publish to `/home/sm-publish`.
 
 Any other way of publishing works too. The example below runs 2 worker nodes:
