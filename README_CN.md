@@ -79,7 +79,7 @@ ASP.NET Core 10、EntityFramework Core 10、MySQL/SQL Server/PostgreSQL/Oracle�
 
 ### 在Windows中运行
 * 找到master的发布目录，执行命令`dotnet Hos.ScheduleMaster.Web.dll`启动程序，**首次启动会自动创建数据库表结构并初始化种子数据**，打开浏览器输入ip和端口访问即可（初始用户名`admin`，密码`111111`）。
-* 找到worker的发布目录，执行命令`dotnet Hos.ScheduleMaster.QuartzHost.dll --urls http://*:30001`启动程序，打开浏览器输入ip和端口会看到一个欢迎页面，表示worker已启动成功。
+* 找到worker的发布目录，执行命令`dotnet Hos.ScheduleMaster.QuartzHost.dll --urls http://*:30001`启动程序，打开浏览器输入ip和端口会看到它的主页，上面有worker的连接状态和正在运行的任务数。
 * 把worker的发布目录复制一份（每个worker要有自己的目录，程序包会解压到目录下的`wwwroot/plugins`中），在新目录中执行命令`dotnet Hos.ScheduleMaster.QuartzHost.dll --urls http://*:30002 --identity=worker2 --port=30002`启动第二个worker。
 * 登录到master中，可以看到**节点管理**菜单下各节点的运行状态。
 

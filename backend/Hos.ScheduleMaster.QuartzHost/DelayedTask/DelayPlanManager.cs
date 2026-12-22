@@ -16,6 +16,11 @@ namespace Hos.ScheduleMaster.QuartzHost.DelayedTask
         public static bool IsEnabled => _queue != null;
 
         /// <summary>
+        /// Number of delayed tasks waiting for their time
+        /// </summary>
+        public static int Count => _queue?.Count ?? 0;
+
+        /// <summary>
         /// Initialize the queue
         /// </summary>
         public static void Init()

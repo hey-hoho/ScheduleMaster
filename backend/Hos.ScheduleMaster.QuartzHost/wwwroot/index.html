@@ -1,14 +1,139 @@
-﻿<!DOCTYPE html>
-<html>
+<!DOCTYPE html>
+<html lang="zh-CN">
 <head>
-    <meta charset="utf-8" />
-    <title>schedulemaster</title>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>工作节点 - ScheduleMaster</title>
+<link rel="icon" type="image/png" href="crab.png" />
+<style>
+/* The look follows the console in frontend/. This page stands alone, so that a worker needs nothing but this folder. */
+:root { --navy: #14224f; --yellow: #ffcb2e; --sea: #a9d3de; --sand: #ffe7a3; --muted: #56607c; --danger: #a32a10; --crab: 190px; --pad: 48px; --day: 0.5; }
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; display: flex; flex-direction: column; background: var(--sea); color: var(--navy); font: 14px/1.5 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif; }
+h1, p, dl, dd { margin: 0; }
+header { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; padding: 32px var(--pad) 0; }
+header img { display: block; height: 48px; width: auto; max-width: 100%; }
+#version { background: var(--navy); color: #fff; border-radius: 4px; padding: 1px 8px; font-weight: 700; font-size: 13px; }
+#clock { margin-left: auto; font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; }
+main { flex: 1; padding: 40px var(--pad) 32px; }
+.kind { font-weight: 700; }
+h1 { font-size: 44px; line-height: 1.25; overflow-wrap: anywhere; }
+#text { margin-top: 8px; font-size: 18px; max-width: 40em; }
+.bad #text { color: var(--danger); font-weight: 700; }
+dl { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-top: 32px; max-width: 1080px; }
+dl div { background: #fff; border-radius: 10px; padding: 18px 20px; }
+dt, dd small { color: var(--muted); font-size: 13px; }
+dd { font-size: 26px; line-height: 1.4; font-weight: 700; font-variant-numeric: tabular-nums; }
+dd small { display: block; font-weight: 400; }
+.beach { container-type: inline-size; padding-top: 48px; }
+/* The crab stands at the present on the ruler of the day */
+.crab { position: relative; width: var(--crab); height: var(--crab); margin-bottom: calc(var(--crab) * -0.11); transform: translateX(clamp(12px, var(--pad) + var(--day) * (100cqw - 2 * var(--pad)) - var(--crab) / 2, 100cqw - var(--crab) - 12px)); }
+.crab img { display: block; width: 100%; height: 100%; opacity: 0.8; transform-origin: 50% 90%; }
+.busy .crab img { opacity: 1; animation: step 0.36s ease-in-out infinite alternate; }
+.idle .crab img { opacity: 0.45; }
+.bad .crab img { opacity: 1; transform: rotate(180deg); transform-origin: 50% 50%; filter: grayscale(1); }
+#said { position: absolute; bottom: calc(100% + 2px); left: calc(var(--day) * 100%); transform: translateX(calc(var(--day) * -100%)); background: #fff; border-radius: 18px; padding: 6px 16px; font-size: 16px; font-weight: 700; white-space: nowrap; }
+.crab i { position: absolute; left: 50%; border-radius: 50%; background: #fff; width: 8px; height: 8px; top: 19%; margin-left: -5px; }
+.crab i + i { width: 13px; height: 13px; top: 6%; margin-left: -2px; }
+body:not(.busy) :is(#said, .crab i) { display: none; }
+.sand { background: var(--sand); padding: 18px var(--pad) 28px; }
+.ruler { position: relative; height: 40px; }
+.ruler svg { position: absolute; inset: 0; width: 100%; height: 100%; stroke: #b39a4e; }
+.ruler svg + svg { stroke: var(--navy); clip-path: inset(0 calc((1 - var(--day)) * 100%) 0 0); }
+.hours { display: flex; justify-content: space-between; margin-top: 6px; font-weight: 700; font-variant-numeric: tabular-nums; }
+@keyframes step { from { transform: rotate(-2.5deg); } to { transform: translateY(-3px) rotate(2.5deg); } }
+@media (max-width: 899px) {
+  :root { --crab: 120px; --pad: 24px; }
+  header { padding-top: 20px; }
+  header img { height: 38px; }
+  main { padding-block: 24px 16px; }
+  h1 { font-size: 30px; }
+  #text { font-size: 16px; }
+  dl { grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 20px; }
+  dl div { padding: 12px 14px; }
+  dd { font-size: 22px; }
+  #said { font-size: 14px; padding: 5px 14px; }
+}
+@media (prefers-reduced-motion: reduce) { .busy .crab img { animation: none; } }
+</style>
 </head>
 <body>
-    <div style="width:100%;display:block;text-align:center;line-height:7;font-family:'Georgia';font-size:30px;font-weight:600">
-        welcome to schedulemaster...
-    </div>
-    <hr />
-    <p style="width:100%;text-align:center">schedulemaster @copyright by hoho</p>
+<header><img src="logo.png" alt="ScheduleMaster" /><span id="version" hidden></span><span id="clock"></span></header>
+<main>
+  <p class="kind">工作节点</p>
+  <h1 id="name">worker</h1>
+  <p id="text" role="status">程序已经启动。</p>
+  <dl>
+    <div><dt>正在运行</dt><dd id="running">-</dd></div>
+    <div><dt>本节点上的任务</dt><dd id="tasks">-</dd></div>
+    <div><dt>等待中的延时任务</dt><dd id="delayed">-</dd></div>
+    <div><dt>已连续运行</dt><dd><span id="uptime">-</span><small id="started"></small></dd></div>
+  </dl>
+</main>
+<div class="beach" aria-hidden="true">
+  <div class="crab"><img src="crab.png" alt="" /><i></i><i></i><span id="said"></span></div>
+  <div class="sand">
+    <div class="ruler"><svg viewBox="0 0 1440 40" preserveAspectRatio="none"><path stroke-width="2" vector-effect="non-scaling-stroke" /></svg><svg viewBox="0 0 1440 40" preserveAspectRatio="none"><path stroke-width="2" vector-effect="non-scaling-stroke" /></svg></div>
+    <div class="hours"><span>00:00</span><span>06:00</span><span>12:00</span><span>18:00</span><span>24:00</span></div>
+  </div>
+</div>
+<script>
+(function () {
+  var EVERY = 5000
+  var $ = function (id) { return document.getElementById(id) }
+  // Screen readers announce the status, so touch it only when it changes
+  var write = function (id, text) { if ($(id).textContent !== String(text)) $(id).textContent = text }
+  // Times are the wall clock of the worker, whatever the time zone of the browser
+  var parse = function (text) { return Date.parse(text.replace(' ', 'T') + 'Z') }
+
+  var marks = ''
+  for (var i = 0; i < 48; i++) marks += 'M' + (i * 30 + 15) + ' ' + (i % 4 ? 16 : 6) + 'V40'
+  document.querySelectorAll('.ruler path').forEach(function (path) { path.setAttribute('d', marks) })
+
+  function duration(ms) {
+    var minutes = Math.max(0, Math.floor(ms / 60000)), hours = Math.floor(minutes / 60), days = Math.floor(hours / 24)
+    if (days) return days + ' 天 ' + hours % 24 + ' 小时'
+    if (hours) return hours + ' 小时 ' + minutes % 60 + ' 分'
+    return minutes ? minutes + ' 分钟' : '不到 1 分钟'
+  }
+
+  function describe(s) {
+    if (s.state === 'running') return s.running ? ['busy', '在忙，正在运行 ' + s.running + ' 个任务。'] : ['', '待命，没有任务在运行。']
+    if (s.state === 'idle') return ['idle', '空闲，不接收任务。在控制台的“节点管理”里启用后恢复。']
+    return ['bad', s.autoRegister ? '还没有连上主节点。如果一直这样，请查看这个程序的日志。' : '还没有连接主节点。请在控制台的“节点管理”里添加并连接它。']
+  }
+
+  function show(s) {
+    var look = describe(s), now = parse(s.now)
+    document.body.className = look[0]
+    document.body.style.setProperty('--day', (now % 86400000) / 86400000)
+    if (s.name) { write('name', s.name); document.title = s.name + ' - ScheduleMaster' }
+    write('text', look[1])
+    write('said', '正在运行 ' + s.running + ' 个任务')
+    write('running', s.running)
+    write('tasks', s.tasks)
+    write('delayed', s.delayed)
+    write('uptime', duration(now - parse(s.startTime)))
+    write('started', s.startTime.slice(0, 16) + ' 启动')
+    write('clock', s.now.slice(11, 16))
+    write('version', 'v' + s.version)
+    $('version').hidden = !s.version
+  }
+
+  function load() {
+    fetch('api/server/status', { cache: 'no-store' })
+      .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json() })
+      .then(show)
+      .catch(function () {
+        document.body.className = 'bad'
+        write('text', '连不上这个程序，它可能已经停止。恢复后这里会自动更新。')
+        ;['running', 'tasks', 'delayed', 'uptime'].forEach(function (id) { write(id, '-') })
+        write('started', '')
+      })
+      .then(function () { setTimeout(load, EVERY) })
+  }
+  load()
+})()
+</script>
 </body>
 </html>

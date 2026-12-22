@@ -5,7 +5,7 @@ import { SHOTS, STATE, TARGET_PORT } from './env'
 
 export interface Call { method: string; url: string; body: string; headers: IncomingMessage['headers'] }
 
-/** What the tasks call: /ok answers success, /fail a server error, /broken closes the connection */
+/** What the tasks call: /ok answers success, /fail a server error, /broken closes the connection, /slow takes its time */
 export interface Target { calls: Call[]; ok: boolean; mails: string[]; smtpPort: number }
 
 function smtp(mails: string[]) {
@@ -53,7 +53,7 @@ export const test = base.extend<{ errors: string[] }, { target: Target }>({
         target.calls.push({ method: request.method!, url: request.url!, body, headers: request.headers })
         if (request.url!.startsWith('/broken') && !target.ok) return void request.socket.destroy()
         const fail = request.url!.startsWith('/fail') && !target.ok
-        response.writeHead(fail ? 500 : 200).end(fail ? 'error' : 'success')
+        setTimeout(() => response.writeHead(fail ? 500 : 200).end(fail ? 'error' : 'success'), request.url!.startsWith('/slow') ? 8000 : 0)
       })
     })
     const mail = smtp(target.mails)

@@ -28,6 +28,23 @@ namespace Hos.ScheduleMaster.QuartzHost.Common
         private static IScheduler _scheduler = null;
 
         /// <summary>
+        /// Name of the system job, which is not one of the user's tasks
+        /// </summary>
+        private const string ClearJobName = "task-clear";
+
+        /// <summary>
+        /// Whether the scheduler is running, and how many tasks it is running and holds
+        /// </summary>
+        public static async Task<(bool Started, int Running, int Tasks)> GetSummary()
+        {
+            var scheduler = _scheduler;
+            if (scheduler == null || !scheduler.IsStarted || scheduler.IsShutdown) return (false, 0, 0);
+            var running = await scheduler.GetCurrentlyExecutingJobs();
+            var tasks = await scheduler.GetJobKeys(GroupMatcher<JobKey>.AnyGroup());
+            return (true, running.Count(x => x.JobDetail.Key.Name != ClearJobName), tasks.Count(x => x.Name != ClearJobName));
+        }
+
+        /// <summary>
         /// Initialize the scheduler
         /// </summary>
         public static async Task InitScheduler()
@@ -52,7 +69,7 @@ namespace Hos.ScheduleMaster.QuartzHost.Common
                 MarkNode(true);
                 LogHelper.Info("任务调度平台初始化成功！");
                 //Start system tasks
-                await Start<AppStart.TaskClearJob>("task-clear", "0 0/1 * * * ? *");
+                await Start<AppStart.TaskClearJob>(ClearJobName, "0 0/1 * * * ? *");
                 //Restore tasks
                 RunningRecovery();
             }

@@ -79,7 +79,7 @@ Any other way of publishing works too. The example below runs 2 worker nodes:
 
 ### Run on Windows
 * In the master's publish folder, run `dotnet Hos.ScheduleMaster.Web.dll`. **On first start it creates the database tables and seed data automatically.** Open the IP and port in a browser (initial user name `admin`, password `111111`).
-* In the worker's publish folder, run `dotnet Hos.ScheduleMaster.QuartzHost.dll --urls http://*:30001`. Opening the IP and port in a browser shows a welcome page, which means the worker has started.
+* In the worker's publish folder, run `dotnet Hos.ScheduleMaster.QuartzHost.dll --urls http://*:30001`. Opening the IP and port in a browser shows its home page with the state of the worker and how many tasks it is running.
 * Make a copy of the worker's publish folder (each worker needs its own folder, because task packages are extracted to its `wwwroot/plugins`), and in the copy run `dotnet Hos.ScheduleMaster.QuartzHost.dll --urls http://*:30002 --identity=worker2 --port=30002` to start a second worker.
 * Log in to the master; the **节点管理** (Nodes) menu shows the status of each node. The web UI is in Chinese.
 

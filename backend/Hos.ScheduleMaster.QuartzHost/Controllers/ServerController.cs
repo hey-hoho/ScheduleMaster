@@ -60,6 +60,31 @@ namespace Hos.ScheduleMaster.QuartzHost.Controllers
             return Ok();
         }
 
+        private static readonly DateTime StartTime = System.Diagnostics.Process.GetCurrentProcess().StartTime;
+
+        /// <summary>
+        /// What the home page shows. Anyone who can reach the worker can read it, so it has no addresses, task names or settings,
+        /// and it is answered from memory without asking the database.
+        /// </summary>
+        [HttpGet, AllowAnonymous]
+        public async Task<IActionResult> Status()
+        {
+            var (started, running, tasks) = await QuartzManager.GetSummary();
+            return Ok(new
+            {
+                Name = Core.ConfigurationCache.NodeSetting?.IdentityName,
+                //Without a secret master has no connection to this worker; with one but no scheduler, master has told it to rest
+                State = string.IsNullOrEmpty(QuartzManager.AccessSecret) ? "offline" : started ? "running" : "idle",
+                AutoRegister = AppCommandResolver.IsAutoRegister(),
+                Running = running,
+                Tasks = tasks,
+                Delayed = DelayedTask.DelayPlanManager.Count,
+                StartTime = StartTime.ToString("yyyy-MM-dd HH:mm:ss"),
+                Now = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"),
+                Version = typeof(Base.TaskBase).Assembly.GetName().Version?.ToString(3)
+            });
+        }
+
         [HttpPost, AllowAnonymous]
         public IActionResult Connect()
         {
