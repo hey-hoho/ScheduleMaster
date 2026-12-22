@@ -48,14 +48,14 @@ namespace Hos.ScheduleMaster.QuartzHost.Common
         }
 
         /// <summary>
-        /// 记录本地程序包版本（master返回的ETag）的文件名，存放在任务的程序包目录中
+        /// Name of the file that records the local package version (the ETag returned by master), kept in the task's package folder
         /// </summary>
         private const string PackageVersionFileName = ".sm_package_version";
 
         private static async Task LoadPluginFile(ScheduleEntity model)
         {
             var pluginPath = $"{ConfigurationCache.PluginPathPrefix}\\{model.Id}".ToPhysicalPath();
-            //看一下拉取策略
+            //Check the pull strategy
             string policy = ConfigurationCache.GetField<string>("Assembly_ImagePullPolicy");
             if (policy == "IfNotPresent" && Directory.Exists(pluginPath))
             {
@@ -71,7 +71,7 @@ namespace Hos.ScheduleMaster.QuartzHost.Common
                 var sourcePath = $"{master.AccessProtocol}://{master.Host}/static/downloadpluginfile?pluginname={Uri.EscapeDataString(model.AssemblyName ?? string.Empty)}";
 
                 using var request = new HttpRequestMessage(HttpMethod.Get, sourcePath);
-                //本地已有程序包时带上版本号，master上的程序包没有变化会返回304，避免重复下载
+                //If a local package exists, send its version; master returns 304 when the package has not changed, which avoids downloading it again
                 var localVersion = ReadLocalPackageVersion(pluginPath);
                 if (localVersion != null)
                 {
@@ -112,7 +112,7 @@ namespace Hos.ScheduleMaster.QuartzHost.Common
                         {
                             await response.Content.CopyToAsync(fs);
                         }
-                        //先解压到临时目录，确认程序包完整后再整体替换旧目录，避免旧版本残留的依赖文件引起冲突
+                        //Extract to a temp folder first and replace the old folder only once the package is complete, so leftover dependencies from the old version cannot cause conflicts
                         ZipFile.ExtractToDirectory(zipPath, stagingPath);
                         if (response.Headers.ETag != null)
                         {
@@ -141,7 +141,7 @@ namespace Hos.ScheduleMaster.QuartzHost.Common
         }
 
         /// <summary>
-        /// 用新目录替换旧目录，旧目录中的文件全部清除
+        /// Replace the old folder with the new one, removing every file in the old folder
         /// </summary>
         internal static async Task ReplaceDirectory(string source, string target)
         {
@@ -157,7 +157,7 @@ namespace Hos.ScheduleMaster.QuartzHost.Common
                     }
                     catch (IOException) when (i < 3)
                     {
-                        //之前卸载的程序集上下文可能还没有被回收，文件仍被占用，等待GC后重试
+                        //A previously unloaded assembly context may not be collected yet and still hold the files; wait for GC and retry
                         GC.Collect();
                         GC.WaitForPendingFinalizers();
                         await Task.Delay(500 * i);
@@ -175,7 +175,7 @@ namespace Hos.ScheduleMaster.QuartzHost.Common
                 }
                 catch
                 {
-                    //新目录替换失败时还原旧目录
+                    //Restore the old folder if replacing it with the new one fails
                     Directory.Move(backup, target);
                     throw;
                 }

@@ -7,7 +7,7 @@ using System.Threading;
 namespace Hos.ScheduleMaster.Base
 {
     /// <summary>
-    /// 任务运行时的上下文
+    /// Context of a running task
     /// </summary>
     public class TaskContext
     {
@@ -19,32 +19,32 @@ namespace Hos.ScheduleMaster.Base
         }
 
         /// <summary>
-        /// 所在节点
+        /// The node it runs on
         /// </summary>
         public string Node { private get; set; }
 
         /// <summary>
-        /// 运行轨迹
+        /// Run trace
         /// </summary>
         public Guid TraceId { private get; set; }
 
         /// <summary>
-        /// 自定义参数
+        /// Custom parameters
         /// </summary>
         public Dictionary<string, object> ParamsDict { private get; set; }
 
         /// <summary>
-        /// 前置任务的运行结果
+        /// Result of the preceding task
         /// </summary>
         public object PreviousResult { get; set; }
 
         /// <summary>
-        /// 本次运行的返回结果
+        /// Result returned by this run
         /// </summary>
         public object Result { get; set; }
 
         /// <summary>
-        /// 获取自定义参数字段
+        /// Get a custom parameter field
         /// </summary>
         /// <typeparam name="T"></typeparam>
         /// <param name="name"></param>
@@ -68,7 +68,7 @@ namespace Hos.ScheduleMaster.Base
         }
 
         /// <summary>
-        /// 执行任务
+        /// Run the task
         /// </summary>
         public void InstanceRun()
         {
@@ -76,7 +76,7 @@ namespace Hos.ScheduleMaster.Base
         }
 
         /// <summary>
-        /// 记录日志
+        /// Write a log entry
         /// </summary>
         /// <param name="message"></param>
         /// <param name="type"></param>
@@ -94,7 +94,7 @@ namespace Hos.ScheduleMaster.Base
         }
 
         /// <summary>
-        /// 记录异常
+        /// Log an exception
         /// </summary>
         /// <param name="ex"></param>
         public void WriteError(Exception ex)

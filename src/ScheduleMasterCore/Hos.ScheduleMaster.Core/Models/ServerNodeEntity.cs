@@ -10,7 +10,7 @@ namespace Hos.ScheduleMaster.Core.Models
     public class ServerNodeEntity : IEntity
     {
         /// <summary>
-        /// 节点标识
+        /// Node name
         /// </summary>
         [Key]
         [MaxLength(100)]
@@ -18,7 +18,7 @@ namespace Hos.ScheduleMaster.Core.Models
         public string NodeName { get; set; }
 
         /// <summary>
-        /// 节点类型 master/worker
+        /// Node type master/worker
         /// </summary>
         [Required]
         [Column("nodetype")]
@@ -26,14 +26,14 @@ namespace Hos.ScheduleMaster.Core.Models
         public string NodeType { get; set; }
 
         /// <summary>
-        /// 所在机器
+        /// Machine name
         /// </summary>
         [Column("machinename")]
         [MaxLength(100)]
         public string MachineName { get; set; }
 
         /// <summary>
-        /// 访问协议，http/https
+        /// Access protocol, http/https
         /// </summary>
         [Required]
         [Column("accessprotocol")]
@@ -41,7 +41,7 @@ namespace Hos.ScheduleMaster.Core.Models
         public string AccessProtocol { get; set; }
 
         /// <summary>
-        /// 节点主机(IP+端口)
+        /// Node host (IP + port)
         /// </summary>
         [Required]
         [Column("host")]
@@ -49,32 +49,32 @@ namespace Hos.ScheduleMaster.Core.Models
         public string Host { get; set; }
 
         /// <summary>
-        /// 访问秘钥，每次节点激活时会更新，用来验证访问权限
+        /// Access secret, renewed each time the node is activated, used to authorize requests
         /// </summary>
         [Column("accesssecret")]
         [MaxLength(50)]
         public string AccessSecret { get; set; }
 
         /// <summary>
-        /// 最后更新时间
+        /// Last update time
         /// </summary>
         [Column("lastupdatetime")]
         public DateTime? LastUpdateTime { get; set; }
 
         /// <summary>
-        /// 节点状态，0-下线，1-空闲，2-运行
+        /// Node status, 0-offline, 1-idle, 2-running
         /// </summary>
         [Column("status")]
         public int Status { get; set; }
 
         /// <summary>
-        /// 权重
+        /// Weight
         /// </summary>
         [Column("priority")]
         public int Priority { get; set; }
 
         /// <summary>
-        /// 当节点类型为worker时，Quartz最大并发执行数量
+        /// For a worker node, the maximum number of concurrent Quartz jobs
         /// </summary>
         [Column("maxconcurrency")]
         public int MaxConcurrency { get; set; }

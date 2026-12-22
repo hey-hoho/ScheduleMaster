@@ -4,28 +4,28 @@ using System.Collections.Concurrent;
 namespace Hos.ScheduleMaster.Core.Common
 {
     /// <summary>
-    /// 线程安全的批量读取缓冲队列：多个线程并发写入，由后台线程分批读出
+    /// Thread-safe buffer queue read in batches: many threads write concurrently, a background thread reads in batches
     /// by hoho
     /// </summary>
     /// <typeparam name="T"></typeparam>
     public class BufferQueue<T> where T : class
     {
-        //ConcurrentQueue按段分配存储、出队后段即被回收，不需要再用两个队列交替读写。
-        //原来的Switch会在写入线程拿到队列引用后把它换成读队列，高并发下可能造成消息积压（#57）
+        //ConcurrentQueue allocates storage in segments and reclaims a segment once dequeued, so two alternating read/write queues are no longer needed.
+        //The old Switch could turn a queue into the read queue after a writer thread had taken a reference to it, which could leave messages stuck under high concurrency (#57)
         private readonly ConcurrentQueue<T> _queue = new ConcurrentQueue<T>();
 
         /// <summary>
-        /// 每次批量读出的数量，默认为1000
+        /// Number of messages read per batch, 1000 by default
         /// </summary>
         public int UnitReadCount = 1000;
 
         /// <summary>
-        /// 当前队列中的消息数量
+        /// Number of messages currently in the queue
         /// </summary>
         public int Count => _queue.Count;
 
         /// <summary>
-        /// 写入消息
+        /// Write a message
         /// </summary>
         /// <param name="message"></param>
         public void Write(T message)
@@ -35,10 +35,10 @@ namespace Hos.ScheduleMaster.Core.Common
         }
 
         /// <summary>
-        /// 读取一批消息（最多UnitReadCount条），在Action中会传入消息对象和索引
+        /// Read a batch of messages (at most UnitReadCount); the Action receives the message and its index
         /// </summary>
         /// <param name="action"></param>
-        /// <returns>本次读出的数量</returns>
+        /// <returns>Number of messages read</returns>
         public int Read(Action<T, int> action)
         {
             int cnt = 0;
@@ -51,7 +51,7 @@ namespace Hos.ScheduleMaster.Core.Common
         }
 
         /// <summary>
-        /// 清空队列
+        /// Clear the queue
         /// </summary>
         public void Clear()
         {

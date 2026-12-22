@@ -24,17 +24,17 @@ namespace Hos.ScheduleMaster.Base.Dto
     public enum LogCategory
     {
         /// <summary>
-        /// 普通信息
+        /// Info
         /// </summary>
         Info = 1,
 
         /// <summary>
-        /// 警告
+        /// Warning
         /// </summary>
         Warn = 2,
 
         /// <summary>
-        /// 异常
+        /// Error
         /// </summary>
         Error = 3
     }

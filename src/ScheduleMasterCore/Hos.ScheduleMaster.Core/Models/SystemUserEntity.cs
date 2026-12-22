@@ -48,19 +48,19 @@ namespace Hos.ScheduleMaster.Core.Models
     public enum SystemUserStatus
     {
         /// <summary>
-        /// 已删除
+        /// Deleted
         /// </summary>
         [Description("已删除")]
         Deleted = -1,
 
         /// <summary>
-        /// 已锁定
+        /// Locked
         /// </summary>
         [Description("已锁定")]
         Disabled = 0,
 
         /// <summary>
-        /// 有效
+        /// Active
         /// </summary>
         [Description("有效")]
         Available = 1

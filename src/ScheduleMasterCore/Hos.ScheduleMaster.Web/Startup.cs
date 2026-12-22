@@ -1,4 +1,4 @@
-using System;
+锘縰sing System;
 using System.Linq;
 using Hos.ScheduleMaster.Core;
 using Hos.ScheduleMaster.Core.Models;
@@ -46,7 +46,7 @@ namespace Hos.ScheduleMaster.Web
 
             services.AddHttpClient("workercaller", options => { options.Timeout = TimeSpan.FromSeconds(30); });
 
-            //配置authorrize
+            //Configure authorization
             services.AddAuthentication(b =>
             {
                 b.DefaultAuthenticateScheme = CookieAuthenticationDefaults.AuthenticationScheme;
@@ -63,9 +63,9 @@ namespace Hos.ScheduleMaster.Web
 
             services.AddScheduleMasterDb(Configuration);
 
-            //注入Uow依赖
+            //Inject the UoW dependency
             services.AddScoped<IUnitOfWork, UnitOfWork<SmDbContext>>();
-            //自动注册所有业务service
+            //Register all business services automatically
             services.AddAppServices();
             services.AddScoped<AccessControlFilter>();
 

@@ -11,15 +11,15 @@ namespace Hos.ScheduleMaster.Core.Services.RemoteCaller
     public enum WorkerHealthStatus
     {
         /// <summary>
-        /// 正常
+        /// Healthy
         /// </summary>
         Healthy,
         /// <summary>
-        /// 无法访问
+        /// Unreachable
         /// </summary>
         Unreachable,
         /// <summary>
-        /// 进程正常但已与master断开连接（比如手动注册的节点重启了）
+        /// Process is running but has lost its connection to the master (e.g. a manually registered node restarted)
         /// </summary>
         Disconnected
     }
@@ -81,7 +81,7 @@ namespace Hos.ScheduleMaster.Core.Services.RemoteCaller
         }
 
         /// <summary>
-        /// 检查worker状态：进程是否可访问，以及是否还保持着与master的连接
+        /// Check a worker: whether its process is reachable and whether it is still connected to the master
         /// </summary>
         public async Task<WorkerHealthStatus> CheckHealth()
         {
@@ -95,7 +95,7 @@ namespace Hos.ScheduleMaster.Core.Services.RemoteCaller
                     return WorkerHealthStatus.Unreachable;
                 }
                 var ping = await client.GetAsync("/api/server/ping");
-                //worker重启后内存中的访问密钥已丢失，会拒绝请求（旧版本worker没有这个接口会返回404，按正常处理）
+                //After a restart the worker has lost its in-memory access secret and rejects requests (older workers lack this endpoint and return 404, which counts as healthy)
                 return ping.StatusCode == System.Net.HttpStatusCode.Unauthorized ? WorkerHealthStatus.Disconnected : WorkerHealthStatus.Healthy;
             }
             catch (Exception ex)

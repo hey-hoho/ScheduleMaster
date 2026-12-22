@@ -24,7 +24,7 @@ namespace Hos.ScheduleMaster.Web.Controllers
         //}
 
         /// <summary>
-        /// 用户列表页 
+        /// User list page 
         /// </summary>
         /// <returns></returns>
         public ActionResult Index()
@@ -33,7 +33,7 @@ namespace Hos.ScheduleMaster.Web.Controllers
         }
 
         /// <summary>
-        /// 异步查询用户分页数据
+        /// Query paged user data asynchronously
         /// </summary>
         /// <param name="name"></param>
         /// <returns></returns>
@@ -60,7 +60,7 @@ namespace Hos.ScheduleMaster.Web.Controllers
         }
 
         /// <summary>
-        /// 编辑页面
+        /// Edit page
         /// </summary>
         /// <param name="id"></param>
         /// <returns></returns>
@@ -79,7 +79,7 @@ namespace Hos.ScheduleMaster.Web.Controllers
         }
 
         /// <summary>
-        /// 保存页面的编辑信息
+        /// Save the edits from the page
         /// </summary>
         /// <param name="model"></param>
         /// <returns></returns>
@@ -115,7 +115,7 @@ namespace Hos.ScheduleMaster.Web.Controllers
         }
 
         /// <summary>
-        /// 账号启用
+        /// Enable an account
         /// </summary>
         /// <param name="id"></param>
         /// <returns></returns>
@@ -131,7 +131,7 @@ namespace Hos.ScheduleMaster.Web.Controllers
         }
 
         /// <summary>
-        /// 账号禁用
+        /// Disable an account
         /// </summary>
         /// <param name="id"></param>
         /// <returns></returns>
@@ -147,7 +147,7 @@ namespace Hos.ScheduleMaster.Web.Controllers
         }
 
         /// <summary>
-        /// 删除账号
+        /// Delete an account
         /// </summary>
         /// <param name="id"></param>
         /// <returns></returns>
@@ -163,7 +163,7 @@ namespace Hos.ScheduleMaster.Web.Controllers
         }
 
         /// <summary>
-        /// 重置密码
+        /// Reset password
         /// </summary>
         /// <param name="id"></param>
         /// <returns></returns>

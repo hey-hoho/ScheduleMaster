@@ -17,119 +17,119 @@ namespace Hos.ScheduleMaster.Core.Models
         }
 
         /// <summary>
-        /// 任务id
+        /// Task id
         /// </summary>
         [Key]
         [Column("id")]
         public Guid Id { get; set; }
 
         /// <summary>
-        /// 任务名称
+        /// Task name
         /// </summary>
         [Required, MaxLength(100)]
         [Column("title")]
         public string Title { get; set; }
 
         /// <summary>
-        /// 任务类型
+        /// Task type
         /// </summary>
         [Required]
         [Column("metatype")]
         public int MetaType { get; set; }
 
         /// <summary>
-        /// 任务描述
+        /// Task description
         /// </summary>
         [MaxLength(500)]
         [Column("remark")]
         public string Remark { get; set; }
 
         /// <summary>
-        /// 是否周期运行
+        /// Whether the task runs on a schedule
         /// </summary>
         [Required]
         [Column("runloop")]
         public bool RunLoop { get; set; }
 
         /// <summary>
-        /// cron表达式
+        /// Cron expression
         /// </summary>
         [MaxLength(50)]
         [Column("cronexpression")]
         public string CronExpression { get; set; }
 
         /// <summary>
-        /// 任务所在程序集
+        /// Assembly that contains the task
         /// </summary>
         [MaxLength(200)]
         [Column("assemblyname")]
         public string AssemblyName { get; set; }
 
         /// <summary>
-        /// 任务的类型
+        /// Class of the task
         /// </summary>
         [MaxLength(200)]
         [Column("classname")]
         public string ClassName { get; set; }
 
         /// <summary>
-        /// 自定义参数（json格式）
+        /// Custom parameters (JSON)
         /// </summary>
         [Column("customparamsjson")]
         public string CustomParamsJson { get; set; }
 
         /// <summary>
-        /// 任务状态
+        /// Task status
         /// </summary>
         [Required]
         [Column("status")]
         public int Status { get; set; }
 
         /// <summary>
-        /// 生效日期
+        /// Start date
         /// </summary>
         [Column("startdate")]
         public DateTime? StartDate { get; set; }
 
         /// <summary>
-        /// 失效日期
+        /// End date
         /// </summary>
         [Column("enddate")]
         public DateTime? EndDate { get; set; }
 
         /// <summary>
-        /// 创建时间
+        /// Creation time
         /// </summary>
         [Column("createtime")]
         public DateTime CreateTime { get; set; }
 
         /// <summary>
-        /// 创建人id
+        /// Creator id
         /// </summary>
         [Column("createuserid")]
         public int CreateUserId { get; set; }
 
         /// <summary>
-        /// 创建人账号
+        /// Creator user name
         /// </summary>
         [Column("createusername")]
         [MaxLength(50)]
         public string CreateUserName { get; set; }
 
         /// <summary>
-        /// 上次运行时间
+        /// Last run time
         /// </summary>
         [Column("lastruntime")]
         public DateTime? LastRunTime { get; set; }
 
         /// <summary>
-        /// 下次运行时间
+        /// Next run time
         /// </summary>
         [Column("nextruntime")]
         public DateTime? NextRunTime { get; set; }
 
         /// <summary>
-        /// 总运行成功次数
+        /// Total number of successful runs
         /// </summary>
         [Column("totalruncount")]
         public int TotalRunCount { get; set; }
@@ -139,30 +139,30 @@ namespace Hos.ScheduleMaster.Core.Models
 
 
     /// <summary>
-    /// 任务状态
+    /// Task status
     /// </summary>
     public enum ScheduleStatus
     {
         /// <summary>
-        /// 已删除
+        /// Deleted
         /// </summary>
         [Description("已删除")]
         Deleted = -1,
 
         /// <summary>
-        /// 已停止
+        /// Stopped
         /// </summary>
         [Description("已停止")]
         Stop = 0,
 
         /// <summary>
-        /// 运行中
+        /// Running
         /// </summary>
         [Description("运行中")]
         Running = 1,
 
         /// <summary>
-        /// 已暂停
+        /// Paused
         /// </summary>
         [Description("已暂停")]
         Paused = 2
@@ -170,18 +170,18 @@ namespace Hos.ScheduleMaster.Core.Models
     }
 
     /// <summary>
-    /// 任务类型
+    /// Task type
     /// </summary>
     public enum ScheduleMetaType
     {
         /// <summary>
-        /// 程序集任务
+        /// Assembly task
         /// </summary>
         [Description("程序集任务")]
         Assembly =1,
 
         /// <summary>
-        /// HTTP任务
+        /// HTTP task
         /// </summary>
         [Description("HTTP任务")]
         Http =2

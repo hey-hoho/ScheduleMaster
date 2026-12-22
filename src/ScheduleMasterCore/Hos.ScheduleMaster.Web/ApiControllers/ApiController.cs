@@ -47,9 +47,9 @@ namespace Hos.ScheduleMaster.Web.ApiControllers
         public string CurrentUserName => HttpContext.Request.Headers["ms_auth_user"].FirstOrDefault();
 
         /// <summary>
-        /// 接口统一的返回消息
+        /// Unified response message for the API
         /// </summary>
-        /// <param name="result">返回内容</param>
+        /// <param name="result">Response content</param>
         /// <returns></returns>
         protected ServiceResponseMessage ApiResponse(ResultStatus status, string message, object data = null)
         {

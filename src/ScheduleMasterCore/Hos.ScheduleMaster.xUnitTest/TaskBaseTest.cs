@@ -32,7 +32,7 @@ namespace Hos.ScheduleMaster.xUnitTest
 
             task.Release.Set();
             Assert.True(first.Wait(5000));
-            //上一次结束后可以再次运行
+            //Can run again after the previous run ends
             new TaskContext(task).InstanceRun();
             Assert.Equal(2, task.Runs);
         }

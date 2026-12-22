@@ -7,7 +7,7 @@ namespace Hos.ScheduleMaster.Core
         public ServiceResponseMessage() { }
 
         /// <summary>
-        /// 构造函数
+        /// Constructor
         /// </summary>
         /// <param name="status"></param>
         /// <param name="msg"></param>
@@ -20,22 +20,22 @@ namespace Hos.ScheduleMaster.Core
         }
 
         /// <summary>
-        /// 成功标记
+        /// Whether the call succeeded
         /// </summary>
         public bool Success { get => (int)Status == 1; set { } }
 
         /// <summary>
-        /// 返回状态码
+        /// Status code
         /// </summary>
         public ResultStatus Status { get; set; }
 
         /// <summary>
-        /// 返回消息
+        /// Message
         /// </summary>
         public string Message { get; set; }
 
         /// <summary>
-        /// 返回的数据
+        /// Returned data
         /// </summary>
         public object Data { get; set; }
     }
@@ -43,49 +43,49 @@ namespace Hos.ScheduleMaster.Core
     public enum ResultStatus
     {
         /// <summary>
-        /// 服务异常
+        /// Service error
         /// </summary>
         [Description("服务异常")]
         ServiceError = -2,
 
         /// <summary>
-        /// 非法请求
+        /// Illegal request
         /// </summary>
         [Description("非法请求")]
         Illegal = -1,
 
         /// <summary>
-        /// 请求失败
+        /// Request failed
         /// </summary>
         [Description("请求失败")]
         Failed = 0,
 
         /// <summary>
-        /// 请求成功
+        /// Request succeeded
         /// </summary>
         [Description("请求成功")]
         Success = 1,
 
         /// <summary>
-        /// 登录失败
+        /// Login failed
         /// </summary>
         [Description("登录失败")]
         UnAuthorize = 2,
 
         /// <summary>
-        /// 参数异常
+        /// Invalid parameters
         /// </summary>
         [Description("参数异常")]
         ParamError = 3,
 
         /// <summary>
-        /// 数据异常
+        /// Invalid data
         /// </summary>
         [Description("数据异常")]
         DataException = 4,
 
         /// <summary>
-        /// 验证失败
+        /// Validation failed
         /// </summary>
         [Description("验证失败")]
         ValidateError = 5

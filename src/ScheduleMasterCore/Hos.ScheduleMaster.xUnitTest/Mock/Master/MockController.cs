@@ -39,9 +39,9 @@ namespace Hos.ScheduleMaster.xUnitTest.Mock.Master
 
 
             IServiceCollection services = new ServiceCollection();
-            //EF数据库上下文
+            //EF database context
             services.AddDbContext<SmDbContext>(option => option.UseMySQL(Consts.MySqlConn));
-            //注入Uow依赖
+            //Register the Uow dependency
             services.AddScoped<IUnitOfWork, UnitOfWork<SmDbContext>>();
             services.AddAppServices();
 
@@ -65,13 +65,13 @@ namespace Hos.ScheduleMaster.xUnitTest.Mock.Master
                 var autowiredAttr = property.GetCustomAttribute<AutowiredAttribute>();
                 if (autowiredAttr != null)
                 {
-                    //从DI容器获取实例
+                    //Get the instance from the DI container
                     var innerService = provider.GetService(property.PropertyType);
                     if (innerService != null)
                     {
-                        //递归解决服务嵌套问题
+                        //Recurse to resolve nested services
                         PropertyActivate(innerService, provider);
-                        //属性赋值
+                        //Set the property
                         property.SetValue(service, innerService);
                     }
                 }

@@ -11,7 +11,7 @@ namespace Hos.ScheduleMaster.Core.Common
     public static class Extensions
     {
         /// <summary>
-        /// 转换成完整的物理路径
+        /// Convert to a full physical path
         /// </summary>
         /// <param name="path"></param>
         /// <returns></returns>
@@ -21,7 +21,7 @@ namespace Hos.ScheduleMaster.Core.Common
         }
 
         /// <summary>
-        /// 格式化为yyyy-MM-dd HH:mm:ss
+        /// Format as yyyy-MM-dd HH:mm:ss
         /// </summary>
         /// <param name="obj"></param>
         /// <returns></returns>
@@ -35,7 +35,7 @@ namespace Hos.ScheduleMaster.Core.Common
         }
 
         /// <summary>
-        /// 格式化为yyyy-MM-dd HH:mm:ss
+        /// Format as yyyy-MM-dd HH:mm:ss
         /// </summary>
         /// <param name="obj"></param>
         /// <returns></returns>
@@ -45,7 +45,7 @@ namespace Hos.ScheduleMaster.Core.Common
         }
 
         /// <summary>
-        /// 格式化为yyyy-MM-dd
+        /// Format as yyyy-MM-dd
         /// </summary>
         /// <param name="obj"></param>
         /// <returns></returns>
@@ -59,7 +59,7 @@ namespace Hos.ScheduleMaster.Core.Common
         }
 
         /// <summary>
-        /// 格式化为yyyy-MM-dd
+        /// Format as yyyy-MM-dd
         /// </summary>
         /// <param name="obj"></param>
         /// <returns></returns>
@@ -69,7 +69,7 @@ namespace Hos.ScheduleMaster.Core.Common
         }
 
         /// <summary>
-        /// 毫秒时间戳
+        /// Timestamp in milliseconds
         /// </summary>
         /// <param name="obj"></param>
         /// <returns></returns>

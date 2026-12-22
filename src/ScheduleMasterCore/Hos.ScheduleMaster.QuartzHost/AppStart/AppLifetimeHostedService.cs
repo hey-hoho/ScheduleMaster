@@ -44,19 +44,19 @@ namespace Hos.ScheduleMaster.QuartzHost.AppStart
                 System.IO.Directory.CreateDirectory(pluginBasePath);
             }
 
-            //加载全局缓存
+            //Load the global cache
             ConfigurationCache.Reload();
-            //初始化日志管理器
+            //Initialize the log manager
             Core.Log.LogManager.Init();
-            //判断是否要自动根据配置文件注册节点信息
+            //Check whether to register the node automatically from the config file
             if (AppCommandResolver.IsAutoRegister())
             {
                 _logger.LogInformation("enabled auto register...");
-                //设置节点信息
+                //Set the node info
                 ConfigurationCache.SetNode(_configuration);
-                //初始化Quartz
+                //Initialize Quartz
                 Common.QuartzManager.InitScheduler().Wait();
-                //初始化延时队列容器
+                //Initialize the delay queue container
                 DelayedTask.DelayPlanManager.Init();
             }
         }

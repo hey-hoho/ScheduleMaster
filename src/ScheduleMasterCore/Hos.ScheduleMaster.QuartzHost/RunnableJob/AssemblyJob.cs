@@ -8,13 +8,13 @@ using System.Threading.Tasks;
 namespace Hos.ScheduleMaster.QuartzHost.RunnableJob
 {
     /// <summary>
-    /// 程序集任务的入口
+    /// Entry point for assembly tasks
     /// by hoho
     /// </summary>
     public class AssemblyJob : RootJob
     {
         /// <summary>
-        /// 执行任务ing
+        /// Running the task
         /// </summary>
         /// <param name="context"></param>
         public override void OnExecuting(TaskContext context)
@@ -23,7 +23,7 @@ namespace Hos.ScheduleMaster.QuartzHost.RunnableJob
         }
 
         /// <summary>
-        /// 执行完成
+        /// Run finished
         /// </summary>
         /// <param name="context"></param>
         public override void OnExecuted(TaskContext context)

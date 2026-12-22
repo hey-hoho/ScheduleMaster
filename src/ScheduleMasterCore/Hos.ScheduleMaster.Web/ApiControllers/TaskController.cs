@@ -19,7 +19,7 @@ namespace Hos.ScheduleMaster.Web.ApiControllers
         public IScheduleService _scheduleService { get; set; }
 
         /// <summary>
-        /// 查询分页数据
+        /// Query paged data
         /// </summary>
         /// <param name="name"></param>
         /// <returns></returns>
@@ -41,7 +41,7 @@ namespace Hos.ScheduleMaster.Web.ApiControllers
         }
 
         /// <summary>
-        /// 查询详细信息
+        /// Query details
         /// </summary>
         /// <param name="id"></param>
         /// <returns></returns>
@@ -54,7 +54,7 @@ namespace Hos.ScheduleMaster.Web.ApiControllers
 
 
         /// <summary>
-        /// 创建任务并启动
+        /// Create a task and start it
         /// </summary>
         /// <param name="task"></param>
         /// <returns></returns>
@@ -110,7 +110,7 @@ namespace Hos.ScheduleMaster.Web.ApiControllers
         }
 
         /// <summary>
-        /// 编辑任务信息
+        /// Edit task information
         /// </summary>
         /// <param name="task"></param>
         /// <returns></returns>
@@ -123,7 +123,7 @@ namespace Hos.ScheduleMaster.Web.ApiControllers
         }
 
         /// <summary>
-        /// 启动一个任务
+        /// Start a task
         /// </summary>
         /// <param name="id"></param>
         /// <returns></returns>
@@ -135,7 +135,7 @@ namespace Hos.ScheduleMaster.Web.ApiControllers
         }
 
         /// <summary>
-        /// 暂停一个任务
+        /// Pause a task
         /// </summary>
         /// <param name="id"></param>
         /// <returns></returns>
@@ -146,7 +146,7 @@ namespace Hos.ScheduleMaster.Web.ApiControllers
         }
 
         /// <summary>
-        /// 立即运行一次
+        /// Run once now
         /// </summary>
         /// <param name="id"></param>
         /// <returns></returns>
@@ -157,7 +157,7 @@ namespace Hos.ScheduleMaster.Web.ApiControllers
         }
 
         /// <summary>
-        /// 恢复一个任务
+        /// Resume a task
         /// </summary>
         /// <param name="id"></param>
         /// <returns></returns>
@@ -168,7 +168,7 @@ namespace Hos.ScheduleMaster.Web.ApiControllers
         }
 
         /// <summary>
-        /// 停止一个任务
+        /// Stop a task
         /// </summary>
         /// <param name="id"></param>
         /// <returns></returns>

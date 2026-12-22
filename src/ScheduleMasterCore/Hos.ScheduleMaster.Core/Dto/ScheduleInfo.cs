@@ -33,22 +33,22 @@ namespace Hos.ScheduleMaster.Core.Dto
         public string HttpBody { get; set; }
 
         /// <summary>
-        /// 报警联系人id
+        /// IDs of alert contacts
         /// </summary>
         public List<int> Keepers { get; set; }
 
         /// <summary>
-        /// 后置任务id
+        /// IDs of follow-up tasks
         /// </summary>
         public List<Guid> Nexts { get; set; }
 
         /// <summary>
-        /// 执行worker
+        /// Workers that run the task
         /// </summary>
         public List<string> Executors { get; set; }
 
         /// <summary>
-        /// 自定义参数
+        /// Custom parameters
         /// </summary>
         public List<ScheduleParam> Params
         {

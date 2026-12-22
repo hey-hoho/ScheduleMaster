@@ -9,12 +9,12 @@ namespace Hos.ScheduleMaster.Core.Common
     public class MailKitHelper
     {
         /// <summary>
-        ///发送邮件
+        ///Send an email
         /// </summary>
-        /// <param name="toAddressList">接收人</param>
-        /// <param name="title">标题</param>
-        /// <param name="content">内容</param>
-        /// <param name="attachments">附件</param>
+        /// <param name="toAddressList">Recipients</param>
+        /// <param name="title">Subject</param>
+        /// <param name="content">Body</param>
+        /// <param name="attachments">Attachments</param>
         /// <returns></returns>
         public static void SendMail(List<KeyValuePair<string, string>> toAddressList, string title, string content, List<KeyValuePair<string, byte[]>> attachments = null)
         {
@@ -41,10 +41,10 @@ namespace Hos.ScheduleMaster.Core.Common
             mailMessage.Subject = title;
             using (var smtpClient = new MailKit.Net.Smtp.SmtpClient())
             {
-                smtpClient.Timeout = 10 * 1000;   //设置超时时间
-                smtpClient.Connect(server, port, MailKit.Security.SecureSocketOptions.Auto);//连接到远程smtp服务器
+                smtpClient.Timeout = 10 * 1000;   //Set the timeout
+                smtpClient.Connect(server, port, MailKit.Security.SecureSocketOptions.Auto);//Connect to the remote SMTP server
                 smtpClient.Authenticate(account, pwd);
-                smtpClient.Send(mailMessage);//发送邮件
+                smtpClient.Send(mailMessage);//Send the email
                 smtpClient.Disconnect(true);
             }
         }

@@ -26,7 +26,7 @@ namespace Hos.ScheduleMaster.xUnitTest
                 args.Add(new KeyValuePair<string, string>("CronExpression", "33 0/8 * * * ?"));
                 args.Add(new KeyValuePair<string, string>("Remark", "By Xunit Tester Created"));
                 args.Add(new KeyValuePair<string, string>("StartDate", DateTime.Today.ToString("yyyy-MM-dd HH:mm:ss")));
-                args.Add(new KeyValuePair<string, string>("Title", $"程序集接口测试任务-{i}"));
+                args.Add(new KeyValuePair<string, string>("Title", $"Assembly API test task-{i}"));
                 args.Add(new KeyValuePair<string, string>("AssemblyName", "Hos.ScheduleMaster.Demo"));
                 args.Add(new KeyValuePair<string, string>("ClassName", "Hos.ScheduleMaster.Demo.Simple"));
                 args.Add(new KeyValuePair<string, string>("CustomParamsJson", "[{\"ParamKey\":\"k1\",\"ParamValue\":\"1111\",\"ParamRemark\":\"r1\"},{\"ParamKey\":\"k2\",\"ParamValue\":\"2222\",\"ParamRemark\":\"r2\"}]"));
@@ -56,7 +56,7 @@ namespace Hos.ScheduleMaster.xUnitTest
                 args.Add(new KeyValuePair<string, string>("CronExpression", "22 0/8 * * * ?"));
                 args.Add(new KeyValuePair<string, string>("Remark", "By Xunit Tester Created"));
                 args.Add(new KeyValuePair<string, string>("StartDate", DateTime.Today.ToString("yyyy-MM-dd HH:mm:ss")));
-                args.Add(new KeyValuePair<string, string>("Title", $"Http接口测试任务-{i}"));
+                args.Add(new KeyValuePair<string, string>("Title", $"Http API test task-{i}"));
                 args.Add(new KeyValuePair<string, string>("HttpRequestUrl", "http://localhost:56655/api/1.0/value/jsonpost"));
                 args.Add(new KeyValuePair<string, string>("HttpMethod", "POST"));
                 args.Add(new KeyValuePair<string, string>("HttpContentType", "application/json"));

@@ -11,7 +11,7 @@ namespace Hos.ScheduleMaster.xUnitTest.Utils
         public void DatabaseLock()
         {
             IServiceCollection services = new ServiceCollection();
-            //EF数据库上下文
+            //EF database context
             services.AddDbContext<SmDbContext>(option => option.UseMySQL(Consts.MySqlConn), ServiceLifetime.Transient);
             services.AddTransient<QuartzHost.HosLock.IHosLock, QuartzHost.HosLock.DatabaseLock>();
             var serviceProvider = services.BuildServiceProvider();

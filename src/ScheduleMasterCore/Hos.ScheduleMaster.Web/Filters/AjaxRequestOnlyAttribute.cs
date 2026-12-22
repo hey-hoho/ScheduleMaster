@@ -9,7 +9,7 @@ using System.Web;
 namespace Hos.ScheduleMaster.Web.Filters
 {
     /// <summary>
-    /// 异步请求特性
+    /// AJAX request only attribute
     /// by hoho
     /// </summary>
     [AttributeUsage(AttributeTargets.Method | AttributeTargets.Class, AllowMultiple = false)]
@@ -20,8 +20,8 @@ namespace Hos.ScheduleMaster.Web.Filters
             this.Order = 1;
         }
 
-        /// <summary>在执行操作方法之前由 ASP.NET MVC 框架调用。</summary>
-        /// <param name="filterContext">筛选器上下文。</param>
+        /// <summary>Called by the ASP.NET MVC framework before the action method executes.</summary>
+        /// <param name="filterContext">The filter context.</param>
         public override void OnActionExecuting(ActionExecutingContext filterContext)
         {
             var request = filterContext.HttpContext.Request;

@@ -29,36 +29,36 @@ namespace Hos.ScheduleMaster.Core.Common
         public void Demo()
         {
             ClassA a = new ClassA { A = "1", B = "2", C = 3 };
-            //方式一，返回新对象：
+            //Option 1, returns a new object:
             ClassB b = ObjectMapper<ClassA, ClassB>.Convert(a);
-            //b.D为False
+            //b.D is False
 
             ClassB b1 = new ClassB { D = true };
-            //方式二，保留目标对象的字段值：
+            //Option 2, keeps the field values of the target object:
             ObjectMapper<ClassA, ClassB>.Convert(a, b1);
-            //b.D为True
+            //b.D is True
         }
     }
 
     /// <summary>
-    /// 映射配置标签
+    /// Mapping settings attribute
     /// </summary>
     [AttributeUsage(AttributeTargets.Property)]
     public class MapperSettingAttribute : Attribute
     {
         /// <summary>
-        /// 指定映射字段名称
+        /// Name of the field to map to
         /// </summary>
         public string BindField;
 
         /// <summary>
-        /// 映射时是否忽略该字段
+        /// Whether to skip this field when mapping
         /// </summary>
         public bool Ignore;
     }
 
     /// <summary>
-    /// 对象映射
+    /// Object mapper
     /// </summary>
     /// <typeparam name="T1"></typeparam>
     /// <typeparam name="T2"></typeparam>
@@ -102,7 +102,7 @@ namespace Hos.ScheduleMaster.Core.Common
                         continue;
                     }
 
-                    //wolf 添加
+                    //Added by wolf
                     if (entityPi.PropertyType == typeof(string) && pi.PropertyType == typeof(string[]))
                     {
                         continue;

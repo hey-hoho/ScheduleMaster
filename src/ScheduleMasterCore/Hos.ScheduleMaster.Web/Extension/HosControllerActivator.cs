@@ -45,13 +45,13 @@ namespace Hos.ScheduleMaster.Web.Extension
                 var autowiredAttr = property.GetCustomAttribute<AutowiredAttribute>();
                 if (autowiredAttr != null)
                 {
-                    //从DI容器获取实例
+                    //Get the instance from the DI container
                     var innerService = provider.GetService(property.PropertyType);
                     if (innerService != null)
                     {
-                        //递归解决服务嵌套问题
+                        //Resolve nested services recursively
                         PropertyActivate(innerService, provider);
-                        //属性赋值
+                        //Assign the property
                         property.SetValue(service, innerService);
                     }
                 }

@@ -499,7 +499,7 @@
             $('#upload').Huploadify({
                 auto: true, fileTypeExts: '*.zip', multi: false, uploader: '@Url.Action("Upload")',
                 onUploadSuccess: function (file) {
-                    //worker是按“程序集名称.zip”下载程序包的，两者不一致时新上传的包不会生效
+                    //The worker downloads the package as "<assembly name>.zip"; if the two differ, a newly uploaded package does not take effect
                     var packageName = file.name.replace(/\.zip$/i, '');
                     var $assembly = $('#AssemblyName');
                     var assemblyName = $.trim($assembly.val());

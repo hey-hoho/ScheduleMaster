@@ -9,7 +9,7 @@ namespace Hos.ScheduleMaster.Core.Interface
     public interface IAccountService
     {
         /// <summary>
-        /// 账号登入
+        /// Log in with an account
         /// </summary>
         /// <param name="userName"></param>
         /// <param name="password"></param>
@@ -17,34 +17,34 @@ namespace Hos.ScheduleMaster.Core.Interface
         SystemUserEntity LoginCheck(string userName, string password);
 
         /// <summary>
-        /// 根据id查询用户
+        /// Get a user by id
         /// </summary>
         /// <param name="id"></param>
         /// <returns></returns>
         SystemUserEntity GetUserById(int id);
 
         /// <summary>
-        /// 使用用户名查找用户
+        /// Find a user by user name
         /// </summary>
         /// <param name="name"></param>
         /// <returns></returns>
         SystemUserEntity GetUserbyUserName(string name);
 
         /// <summary>
-        /// 查询用户分页数据
+        /// Get a page of users
         /// </summary>
         /// <param name="pager"></param>
         /// <returns></returns>
         ListPager<SystemUserEntity> GetUserPager(ListPager<SystemUserEntity> pager);
 
         /// <summary>
-        /// 查询所有未删除的用户
+        /// Get all users that are not deleted
         /// </summary>
         /// <returns></returns>
         List<SystemUserEntity> GetUserAll();
 
         /// <summary>
-        /// 判断用户名时候已存在
+        /// Check whether a user name already exists
         /// </summary>
         /// <param name="userName"></param>
         /// <param name="id"></param>
@@ -52,21 +52,21 @@ namespace Hos.ScheduleMaster.Core.Interface
         bool CheckUserName(string userName, int id = 0);
 
         /// <summary>
-        /// 新增用户
+        /// Add a user
         /// </summary>
         /// <param name="model"></param>
         /// <returns></returns>
         bool AddUser(SystemUserEntity model);
 
         /// <summary>
-        /// 编辑用户信息
+        /// Edit user details
         /// </summary>
         /// <param name="model"></param>
         /// <returns></returns>
         bool EditUser(SystemUserEntity model);
 
         /// <summary>
-        /// 更新用户状态
+        /// Update user status
         /// </summary>
         /// <param name="id"></param>
         /// <param name="status"></param>
@@ -74,7 +74,7 @@ namespace Hos.ScheduleMaster.Core.Interface
         bool UpdateUserStatus(int id, int status);
 
         /// <summary>
-        /// 修改用户密码
+        /// Change a user's password
         /// </summary>
         /// <param name="id"></param>
         /// <param name="password"></param>
@@ -82,7 +82,7 @@ namespace Hos.ScheduleMaster.Core.Interface
         bool UpdateUserPassword(int id, string password);
 
         /// <summary>
-        /// 查询指定用户状态数量
+        /// Count users with the given status
         /// </summary>
         /// <param name="status"></param>
         /// <returns></returns>

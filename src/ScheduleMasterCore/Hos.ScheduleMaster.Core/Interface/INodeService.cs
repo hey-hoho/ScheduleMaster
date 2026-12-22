@@ -11,76 +11,76 @@ namespace Hos.ScheduleMaster.Core.Interface
     {
 
         /// <summary>
-        /// 查询节点分页数据
+        /// Get a page of nodes
         /// </summary>
         /// <param name="pager"></param>
         /// <returns></returns>
         ListPager<ServerNodeEntity> QueryNodePager(ListPager<ServerNodeEntity> pager);
 
         /// <summary>
-        /// 通过节点名称查询节点信息
+        /// Get a node by name
         /// </summary>
         /// <param name="name"></param>
         /// <returns></returns>
         ServerNodeEntity GetNodeByName(string name);
 
         /// <summary>
-        /// 添加节点
+        /// Add a node
         /// </summary>
         /// <param name="entity"></param>
         /// <returns></returns>
         bool AddNode(ServerNodeEntity entity);
 
         /// <summary>
-        /// 修改节点
+        /// Edit a node
         /// </summary>
         /// <param name="entity"></param>
         /// <returns></returns>
         bool EditNode(ServerNodeEntity entity);
 
         /// <summary>
-        /// 删除一个节点
+        /// Delete a node
         /// </summary>
         /// <param name="name"></param>
         /// <returns></returns>
         bool DeleteNode(string name);
 
         /// <summary>
-        /// 查询指定worker状态数量
+        /// Count workers with the given status
         /// </summary>
         /// <param name="status"></param>
         /// <returns></returns>
         int QueryWorkerCount(int? status);
 
         /// <summary>
-        /// 查询所有worker列表
+        /// Get all workers
         /// </summary>
         /// <returns></returns>
         List<ServerNodeEntity> QueryWorkerList();
 
         /// <summary>
-        /// 节点操作
+        /// Operate on a node
         /// </summary>
         /// <param name="nodeName"></param>
-        /// <param name="status">1-连接 2-空闲 3-运行</param>
+        /// <param name="status">1-connect 2-idle 3-running</param>
         /// <returns></returns>
         Task<bool> NodeSwich(string nodeName, int status);
 
         /// <summary>
-        /// 查询指定任务正在运行状态的worker列表
+        /// Get the workers running the given task
         /// </summary>
         /// <param name="sid"></param>
         /// <returns></returns>
         List<ServerNodeEntity> GetAvaliableWorkerForSchedule(Guid sid);
 
         /// <summary>
-        /// 查询所有可用worker节点
+        /// Get all available workers
         /// </summary>
         /// <returns></returns>
         List<ServerNodeEntity> GetAllAvaliableWorker();
 
         /// <summary>
-        /// 获取指定数量的可用worker（根据权重选择）
+        /// Get the given number of available workers (chosen by weight)
         /// </summary>
         /// <param name="sid"></param>
         /// <param name="size"></param>
@@ -88,7 +88,7 @@ namespace Hos.ScheduleMaster.Core.Interface
         List<ServerNodeEntity> GetAvaliableWorkerByPriority(Guid? sid, int size = 1);
 
         /// <summary>
-        /// worker健康检查
+        /// Worker health check
         /// </summary>
         void WorkerHealthCheck();
     }

@@ -11,22 +11,22 @@ namespace Hos.ScheduleMaster.QuartzHost.DelayedTask
         private static DelayQueue<NotifyPlan> _queue;
 
         /// <summary>
-        /// 队列实例是已启用
+        /// Whether the queue instance is enabled
         /// </summary>
         public static bool IsEnabled => _queue != null;
 
         /// <summary>
-        /// 队列初始化
+        /// Initialize the queue
         /// </summary>
         public static void Init()
         {
             _queue = new DelayQueue<NotifyPlan>(60);
-            //把归属本节点的就绪任务恢复
+            //Restore ready tasks that belong to this node
             ReadyRecovery();
         }
 
         /// <summary>
-        /// 队列清空
+        /// Clear the queue
         /// </summary>
         public static void Clear()
         {
@@ -38,7 +38,7 @@ namespace Hos.ScheduleMaster.QuartzHost.DelayedTask
         }
 
         /// <summary>
-        /// 根据任务id插入
+        /// Insert by task id
         /// </summary>
         /// <param name="sid"></param>
         /// <returns></returns>
@@ -57,7 +57,7 @@ namespace Hos.ScheduleMaster.QuartzHost.DelayedTask
         }
 
         /// <summary>
-        /// 根据任务实体插入
+        /// Insert by task entity
         /// </summary>
         /// <param name="entity"></param>
         /// <returns></returns>
@@ -85,7 +85,7 @@ namespace Hos.ScheduleMaster.QuartzHost.DelayedTask
         }
 
         /// <summary>
-        /// 任务执行事件回调
+        /// Callback for the task run event
         /// </summary>
         /// <param name="slot"></param>
         /// <returns></returns>
@@ -98,12 +98,12 @@ namespace Hos.ScheduleMaster.QuartzHost.DelayedTask
                     var locker = scope.GetService<HosLock.IHosLock>();
                     if (locker.TryGetLock(slot.Key))
                     {
-                        //竞争成功执行回调
+                        //Won the race, run the callback
                         await NotifyRequest(plan);
                     }
                     else
                     {
-                        //竞争失败就移除
+                        //Lost the race, remove it
                         Remove(plan.Key);
                     }
                 }
@@ -132,7 +132,7 @@ namespace Hos.ScheduleMaster.QuartzHost.DelayedTask
 
                 try
                 {
-                    //创建一条trace
+                    //Create a trace
                     await tracer.Begin(traceId, plan.Key);
 
                     var httpClient = scope.GetService<IHttpClientFactory>().CreateClient();
@@ -140,7 +140,7 @@ namespace Hos.ScheduleMaster.QuartzHost.DelayedTask
                     HttpContent reqContent = new StringContent(plan.NotifyBody, System.Text.Encoding.UTF8, "application/json");
                     if (plan.NotifyDataType == "application/x-www-form-urlencoded")
                     {
-                        //任务创建时要确保参数是键值对的json格式
+                        //When the task is created, make sure the arguments are key-value json
                         reqContent = new FormUrlEncodedContent(Newtonsoft.Json.JsonConvert.DeserializeObject<IEnumerable<KeyValuePair<string, string>>>(plan.NotifyBody));
                     }
 
@@ -154,47 +154,47 @@ namespace Hos.ScheduleMaster.QuartzHost.DelayedTask
                     {
                         await tracer.Complete(ScheduleRunResult.Success);
 
-                        //更新结果字段
+                        //Update the result fields
                         entity.FinishTime = DateTime.Now;
                         entity.Status = (int)ScheduleDelayStatus.Successed;
-                        //更新日志
+                        //Update the log
                         LogHelper.Info($"延时任务[{entity.Topic}:{entity.ContentKey}]执行成功。", sid, traceId);
                     }
                     else
                     {
-                        failedException = new Exception("异常的返回结果。");
+                        failedException = new Exception("Unexpected result returned.");
                     }
                 }
                 catch (Exception ex)
                 {
                     failedException = ex;
                 }
-                // 对异常进行处理
+                // Handle the exception
                 if (failedException != null)
                 {
-                    //更新trace
+                    //Update the trace
                     await tracer.Complete(ScheduleRunResult.Failed);
-                    //失败重试策略
+                    //Retry policy on failure
                     int maxRetry = ConfigurationCache.GetField<int>("DelayTask_RetryTimes");
                     if (entity.FailedRetrys < (maxRetry > 0 ? maxRetry : 3))
                     {
-                        //更新结果字段
+                        //Update the result fields
                         entity.FailedRetrys++;
-                        //计算下次延时间隔
+                        //Compute the next delay
                         int timespan = ConfigurationCache.GetField<int>("DelayTask_RetrySpans");
                         int delay = (timespan > 0 ? timespan : 10) * entity.FailedRetrys;
-                        //重新进入延时队列
+                        //Put it back into the delay queue
                         Insert(plan, delay);
-                        //更新日志
+                        //Update the log
                         LogHelper.Error($"延时任务[{entity.Topic}:{entity.ContentKey}]执行失败，将在{delay.ToString()}秒后开始第{entity.FailedRetrys.ToString()}次重试。", failedException, sid, traceId);
                     }
                     else
                     {
                         entity.Status = (int)ScheduleDelayStatus.Failed;
                         entity.Remark = $"重试{entity.FailedRetrys}次后失败结束";
-                        //更新日志
+                        //Update the log
                         LogHelper.Error($"延时任务[{entity.Topic}:{entity.ContentKey}]重试{entity.FailedRetrys}次后失败结束。", failedException, sid, traceId);
-                        //邮件通知
+                        //Email notification
                         var user = await db.SystemUsers.FirstOrDefaultAsync(x => x.UserName == entity.CreateUserName && !string.IsNullOrEmpty(x.Email));
                         if (user != null)
                         {
@@ -205,8 +205,8 @@ namespace Hos.ScheduleMaster.QuartzHost.DelayedTask
                         }
                     }
                     // .....
-                    // 其实这个重试策略稍微有点问题，只能在抢锁成功的节点上进行重试，如果遭遇单点故障会导致任务丢失
-                    // 严格来说应该通知到master让其对所有节点执行重试策略，但考虑到master也会有单点问题，综合考虑后还是放到当前worker中重试，若worker节点异常可以在控制台中人工干预进行重置或立即执行
+                    // This retry policy has a small flaw: retries only happen on the node that won the lock, so a single point of failure can lose the task
+                    // Strictly, master should be notified to apply the retry policy across all nodes, but master is also a single point of failure, so on balance retries stay in the current worker; if the worker node fails, reset or run the task manually in the console
                 }
                 db.Update(entity);
                 await db.SaveChangesAsync();
@@ -215,7 +215,7 @@ namespace Hos.ScheduleMaster.QuartzHost.DelayedTask
 
 
         /// <summary>
-        /// 节点恢复就绪任务
+        /// Restore the node's ready tasks
         /// </summary>
         private static void ReadyRecovery()
         {
@@ -234,7 +234,7 @@ namespace Hos.ScheduleMaster.QuartzHost.DelayedTask
         }
 
         /// <summary>
-        /// 按相对时间插入任务
+        /// Insert a task by relative time
         /// </summary>
         /// <param name="plan"></param>
         /// <param name="delaySeconds"></param>
@@ -245,22 +245,22 @@ namespace Hos.ScheduleMaster.QuartzHost.DelayedTask
         }
 
         /// <summary>
-        /// 按绝对时间插入任务
+        /// Insert a task by absolute time
         /// </summary>
         /// <param name="plan"></param>
         /// <param name="time"></param>
         /// <returns></returns>
         public static bool Insert(NotifyPlan plan, DateTime time)
         {
-            //System.Diagnostics.Debug.WriteLine($"插入时间{DateTime.Now}");
+            //System.Diagnostics.Debug.WriteLine($"Inserted at {DateTime.Now}");
             var seconds = Math.Round((time - DateTime.Now).TotalSeconds, 0, MidpointRounding.AwayFromZero);
             if (seconds <= 0) return false;
-            //System.Diagnostics.Debug.WriteLine($"时间差{seconds}");
+            //System.Diagnostics.Debug.WriteLine($"Time difference {seconds}");
             return _queue.Insert(plan, (int)seconds);
         }
 
         /// <summary>
-        /// 移除任务
+        /// Remove a task
         /// </summary>
         /// <param name="key"></param>
         /// <returns></returns>
@@ -270,7 +270,7 @@ namespace Hos.ScheduleMaster.QuartzHost.DelayedTask
         }
 
         /// <summary>
-        /// 从队列消费一个槽点数据
+        /// Consume one slot's data from the queue
         /// </summary>
         public static void Read()
         {

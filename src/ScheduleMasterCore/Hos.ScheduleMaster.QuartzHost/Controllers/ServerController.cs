@@ -52,7 +52,7 @@ namespace Hos.ScheduleMaster.QuartzHost.Controllers
         }
 
         /// <summary>
-        /// 连接状态检查：需要携带有效的访问密钥，master据此判断worker是否需要重新连接
+        /// Connection status check: requires a valid access key; master uses it to decide whether the worker must reconnect
         /// </summary>
         [HttpGet]
         public IActionResult Ping()

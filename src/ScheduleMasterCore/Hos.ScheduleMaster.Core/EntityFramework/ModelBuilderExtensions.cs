@@ -9,7 +9,7 @@ namespace Hos.ScheduleMaster.Core.EntityFramework
     public static class ModelBuilderExtensions
     {
         /// <summary>
-        /// 生成种子数据
+        /// Generate seed data
         /// </summary>
         /// <param name="builder"></param>
         /// <returns></returns>
@@ -35,7 +35,7 @@ namespace Hos.ScheduleMaster.Core.EntityFramework
         }
 
         /// <summary>
-        /// 系统参数的默认值
+        /// Default values of the system configs
         /// </summary>
         /// <returns></returns>
         public static SystemConfigEntity[] DefaultSystemConfigs()
@@ -178,10 +178,10 @@ namespace Hos.ScheduleMaster.Core.EntityFramework
         }
 
         /// <summary>
-        /// 补齐缺少的系统参数：EnsureCreated只在新建数据库时写入初始数据，从旧版本升级的数据库没有新增的参数
+        /// Add missing system configs: EnsureCreated writes seed data only when it creates the database, so a database upgraded from an older version lacks the new configs
         /// </summary>
         /// <param name="db"></param>
-        /// <returns>新增的参数数量</returns>
+        /// <returns>Number of configs added</returns>
         public static int EnsureSystemConfigs(SmDbContext db)
         {
             var existKeys = db.SystemConfigs.Select(x => x.Key).ToList();
@@ -195,7 +195,7 @@ namespace Hos.ScheduleMaster.Core.EntityFramework
         }
 
         /// <summary>
-        /// 应用数据库
+        /// Configure the database provider
         /// </summary>
         /// <param name="builder"></param>
         /// <returns></returns>
@@ -223,7 +223,7 @@ namespace Hos.ScheduleMaster.Core.EntityFramework
         }
 
         /// <summary>
-        /// 兼容旧版本（Pomelo驱动）的MySQL连接字符串：官方驱动不支持 SslMode=None，转换为等价的 SslMode=Disabled
+        /// Support MySQL connection strings from older versions (Pomelo driver): the official driver does not support SslMode=None, so convert it to the equivalent SslMode=Disabled
         /// </summary>
         /// <param name="connectionString"></param>
         /// <returns></returns>
@@ -237,7 +237,7 @@ namespace Hos.ScheduleMaster.Core.EntityFramework
         }
 
         /// <summary>
-        /// 将配置中的Oracle版本号转换为EF Provider的兼容级别，Oracle.EntityFrameworkCore 10.x 仅支持 19c 及以上
+        /// Convert the configured Oracle version to the EF provider compatibility level; Oracle.EntityFrameworkCore 10.x supports only 19c and later
         /// </summary>
         /// <param name="version"></param>
         /// <returns></returns>
@@ -253,7 +253,7 @@ namespace Hos.ScheduleMaster.Core.EntityFramework
         }
 
         /// <summary>
-        /// 字段类型适配
+        /// Adapt column types
         /// </summary>
         /// <typeparam name="T"></typeparam>
         /// <param name="builder"></param>
@@ -296,9 +296,9 @@ namespace Hos.ScheduleMaster.Core.EntityFramework
         }
 
         /// <summary>
-        /// 时间字段适配：系统统一使用本地时间（DateTime.Now），
-        /// PostgreSQL 驱动从 Npgsql 6.0 起默认把 DateTime 映射为 timestamp with time zone 并拒绝写入本地时间，
-        /// 这里改为 timestamp without time zone，与 MySQL 的 datetime、Oracle 的 TIMESTAMP 语义保持一致
+        /// Adapt date/time columns: the system uses local time (DateTime.Now) everywhere,
+        /// but since Npgsql 6.0 the PostgreSQL driver maps DateTime to timestamp with time zone by default and refuses to write local time,
+        /// so use timestamp without time zone here, matching MySQL datetime and Oracle TIMESTAMP
         /// </summary>
         /// <param name="builder"></param>
         /// <returns></returns>
@@ -322,7 +322,7 @@ namespace Hos.ScheduleMaster.Core.EntityFramework
         }
 
         /// <summary>
-        /// 创建索引
+        /// Create indexes
         /// </summary>
         /// <param name="builder"></param>
         /// <returns></returns>

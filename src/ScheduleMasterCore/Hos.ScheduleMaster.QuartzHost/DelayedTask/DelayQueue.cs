@@ -1,7 +1,7 @@
 ﻿namespace Hos.ScheduleMaster.QuartzHost.DelayedTask
 {
     /// <summary>
-    /// 时间轮算法实现的延时队列
+    /// Delay queue implemented with a timing wheel
     /// by hoho
     /// </summary>
     /// <typeparam name="T"></typeparam>
@@ -42,12 +42,12 @@
 
             lock (_lockObj)
             {
-                //根据消费时间计算消息应该放入的位置
+                //Compute where the message goes from its consume time
                 item.CycleNum = delaySeconds / _queue.Length;
                 item.Slot = (delaySeconds + _currentSlot) % _queue.Length;
                 item.Version = 0;
                 item.TimeSpan = delaySeconds;
-                //加入到延时队列中
+                //Add it to the delay queue
                 _queue[item.Slot].Add(item);
                 Interlocked.Increment(ref _count);
                 return true;
@@ -89,7 +89,7 @@
                 var list = _queue[_currentSlot];
                 if (list != null)
                 {
-                    //在本轮命中，用单独线程去执行业务操作
+                    //Due in this round; run the business work on a separate thread
                     var target = list.Where(x => x.CycleNum == 0).ToList();
                     target.ForEach(item =>
                     {
@@ -100,21 +100,21 @@
                             {
                                 item.Callback(item);
                             });
-                            //把已过期的移除掉
+                            //Remove the expired ones
                             list.Remove(item);
                             Interlocked.Decrement(ref _count);
                         }
                     });
-                    //剩下的等待下一轮
+                    //The rest wait for the next round
                     list.ForEach(item =>
                     {
                         item.CycleNum--;
-                        //System.Diagnostics.Debug.WriteLine($"@@槽点：{item.Slot.ToString()}，剩余环数：{item.CycleNum.ToString()}");
+                        //System.Diagnostics.Debug.WriteLine($"@@Slot: {item.Slot.ToString()}, cycles left: {item.CycleNum.ToString()}");
                     });
                 }
-                //往后移动一位
+                //Move forward one slot
                 _currentSlot++;
-                //如果到了尽头下一遍就从头开始
+                //At the end, start again from the beginning
                 if (_currentSlot >= _queue.Length)
                 {
                     _currentSlot = 0;

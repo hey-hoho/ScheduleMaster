@@ -34,7 +34,7 @@ namespace Hos.ScheduleMaster.Web.Controllers
 
         public ActionResult Home()
         {
-            //我负责的top任务，创建时间倒序
+            //Top tasks I am responsible for, newest first
             var pager = new ListPager<ScheduleInfo>(1, 7);
             ViewBag.MySchedule = _scheduleService.QueryPager(pager, CurrentAdmin.Id).Rows;
             return View();
@@ -43,27 +43,27 @@ namespace Hos.ScheduleMaster.Web.Controllers
         [HttpGet]
         public ActionResult GetHomeSummary()
         {
-            //总任务数
+            //Total tasks
             int task_total = _scheduleService.QueryScheduleCount(null);
-            //运行中任务数
+            //Running tasks
             int task_running = _scheduleService.QueryScheduleCount((int)ScheduleStatus.Running);
-            //总用户数
+            //Total users
             int user_total = _accountService.QueryUserCount(null);
-            //总运行次数
+            //Total runs
             int trace_total = _scheduleService.QueryTraceCount(null);
-            //累计运行成功次数
+            //Total successful runs
             int trace_success = _scheduleService.QueryTraceCount(1);
-            //累计运行失败次数
+            //Total failed runs
             int trace_failed = _scheduleService.QueryTraceCount(2);
-            //总节点数
+            //Total nodes
             int worker_total = _nodeService.QueryWorkerCount(null);
-            //工作中节点数
+            //Working nodes
             int worker_running = _nodeService.QueryWorkerCount(2);
-            //休息中节点数
+            //Idle nodes
             int worker_ready = _nodeService.QueryWorkerCount(1);
-            //近一周运行成功数据
+            //Successful runs in the last week
             object weekly_success = _scheduleService.QueryTraceWeeklyReport(1);
-            //近一周运行失败数据
+            //Failed runs in the last week
             object weekly_failed = _scheduleService.QueryTraceWeeklyReport(2);
             return this.JsonNet(true, data: new { task_total, task_running, user_total, trace_total, trace_success, trace_failed, worker_total, worker_running, worker_ready, weekly_success, weekly_failed });
         }

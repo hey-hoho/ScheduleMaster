@@ -9,10 +9,10 @@ namespace Hos.ScheduleMaster.Web.AppStart
         {
             NonReentrantAsDefault();
 
-            //对运行节点每分钟一次心跳监测
+            //Check worker node heartbeats once a minute
             Schedule<WorkerCheckJob>().ToRunEvery(1).Minutes();
 
-            //按保留天数自动清理日志和运行记录，启动时先执行一次
+            //Clean up logs and run records by retention days; run once at startup
             Schedule<DataCleanJob>().ToRunNow().AndEvery(1).Hours();
         }
     }
@@ -38,7 +38,7 @@ namespace Hos.ScheduleMaster.Web.AppStart
     internal class WorkerCheckJob : IJob
     {
         /// <summary>
-        /// 执行计划
+        /// Run the job
         /// </summary>
         public void Execute()
         {

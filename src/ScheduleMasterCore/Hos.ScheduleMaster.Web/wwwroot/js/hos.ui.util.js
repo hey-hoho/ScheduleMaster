@@ -4,7 +4,7 @@
 
     var Util = function () {
 
-        //漂浮消息的基类
+        //Base class for floating messages
         var messager = function (text, type, redirect) {
             var timeout = ((text.length < 13 ? 1 : text.length / 13) * 1300).toString();
             var position = 'top-center';//top-right
@@ -21,7 +21,7 @@
         }
         this.messager = messager;
 
-        //通用异步方法
+        //Common async method
         this.ajaxOption = function (url, type) {
             return {
                 url: url,
@@ -104,37 +104,37 @@
         this.baseDialog(html, button, true);
     }
 
-    //成功提示
+    //Success tip
     Util.prototype.successTip = function (text, redirect) {
         this.messager(text, 'success', redirect);
     };
 
-    //错误提示
+    //Error tip
     Util.prototype.errorTip = function (text, redirect) {
         this.messager(text, 'error', redirect);
     };
 
-    //信息提示
+    //Info tip
     Util.prototype.infoTip = function (text, redirect) {
         this.messager(text, 'info', redirect);
     };
 
-    //警告提示
+    //Warning tip
     Util.prototype.warningTip = function (text, redirect) {
         this.messager(text, 'warning', redirect);
     };
 
-    //异步get请求
+    //Async GET request
     Util.prototype.getJson = function (url, data, callback) {
         this.ajax(url, "GET", "json", data, callback);
     };
 
-    //异步post请求
+    //Async POST request
     Util.prototype.postJson = function (url, data, callback) {
         this.ajax(url, "POST", "json", data, callback);
     };
 
-    //表单验证
+    //Form validation
     Util.prototype.formValidate = function (form, rule, message) {
         var validator = $("#" + form).validate({
             onfocusout: false,
@@ -166,7 +166,7 @@
         return validator;
     };
 
-    //提交表单
+    //Submit a form
     Util.prototype.formSubmit = function (form, requset) {
         var $form = $("#" + form);
         $("#sbtn_" + form).bind("click", function (e) {
@@ -177,7 +177,7 @@
         });
     }
 
-    //生成guid
+    //Generate a GUID
     Util.prototype.guid = function () {
         var id = "", i, random;
         for (i = 0; i < 32; i++) {
@@ -190,7 +190,7 @@
         return id;
     };
 
-    //时间格式化
+    //Format a date
     Util.prototype.getFormatDate = function (date, dateformat) {
         dateformat = dateformat || "yyyy/MM/dd hh:mm:ss";
         if (typeof date === 'string') {
@@ -220,7 +220,7 @@
         return format;
     };
 
-    //复制文本到剪贴板
+    //Copy text to the clipboard
     Util.prototype.copyToClip = function (content) {
         var aux = document.createElement("input");
         aux.setAttribute("value", content);
@@ -231,13 +231,13 @@
         this.messager("复制成功", "success");
     }
 
-    //获取cookie项
+    //Get a cookie
     Util.prototype.getCookiesItem = function (sKey) {
         if (!sKey) { return null; }
         return decodeURIComponent(document.cookie.replace(new RegExp("(?:(?:^|.*;)\\s*" + encodeURIComponent(sKey).replace(/[\-\.\+\*]/g, "\\$&") + "\\s*\\=\\s*([^;]*).*$)|^.*$"), "$1")) || null;
     };
 
-    //设置cookie项
+    //Set a cookie
     Util.prototype.setCookiesItem = function (sKey, sValue, vEnd, sPath, sDomain, bSecure) {
         if (!sKey || /^(?:expires|max\-age|path|domain|secure)$/i.test(sKey)) { return false; }
         var sExpires = "";
@@ -258,14 +258,14 @@
         return true;
     };
 
-    //删除cookie项
+    //Delete a cookie
     Util.prototype.removeCookiesItem = function (sKey, sPath, sDomain) {
         if (!this.hasItem(sKey)) { return false; }
         document.cookie = encodeURIComponent(sKey) + "=; expires=Thu, 01 Jan 1970 00:00:00 GMT" + (sDomain ? "; domain=" + sDomain : "") + (sPath ? "; path=" + sPath : "");
         return true;
     };
 
-    //是否存在cookie项
+    //Whether a cookie exists
     Util.prototype.hasCookiesItem = function (sKey) {
         if (!sKey) { return false; }
         return (new RegExp("(?:^|;\\s*)" + encodeURIComponent(sKey).replace(/[\-\.\+\*]/g, "\\$&") + "\\s*\\=")).test(document.cookie);
@@ -278,7 +278,7 @@
     }
 
     Util.prototype.breadCrumb = function (value) {
-        //单独打开子页面（不在主框架iframe中）时没有面包屑容器，避免报错中断页面初始化
+        //A child page opened on its own (not in the main iframe) has no breadcrumb container; avoid an error that would stop page initialization
         if (window.parent && window.parent !== window && typeof window.parent.renderBreadcrumb === 'function') {
             window.parent.renderBreadcrumb(value);
         }

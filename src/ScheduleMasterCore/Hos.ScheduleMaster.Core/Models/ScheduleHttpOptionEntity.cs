@@ -11,42 +11,42 @@ namespace Hos.ScheduleMaster.Core.Models
     public class ScheduleHttpOptionEntity : IEntity
     {
         /// <summary>
-        /// 任务id
+        /// Task id
         /// </summary>
         [Key]
         [Column("scheduleid"), Required]
         public Guid ScheduleId { get; set; }
 
         /// <summary>
-        /// 请求地址
+        /// Request URL
         /// </summary>
         [Column("requesturl"), MaxLength(500), Required]
         [MapperSetting(BindField = "HttpRequestUrl")]
         public string RequestUrl { get; set; }
 
         /// <summary>
-        /// 请求方式
+        /// HTTP method
         /// </summary>
         [Column("method"), MaxLength(10), Required]        
         [MapperSetting(BindField = "HttpMethod")]
         public string Method { get; set; }
 
         /// <summary>
-        /// 数据格式
+        /// Content type
         /// </summary>
         [Column("contenttype"), MaxLength(50), Required]
         [MapperSetting(BindField = "HttpContentType")]
         public string ContentType { get; set; }
 
         /// <summary>
-        /// 自定义请求头（json格式）
+        /// Custom headers (JSON)
         /// </summary>
         [Column("headers")]
         [MapperSetting(BindField = "HttpHeaders")]
         public string Headers { get; set; }
 
         /// <summary>
-        /// 数据内容（json格式）
+        /// Request body (JSON)
         /// </summary>
         [Column("body")]
         [MapperSetting(BindField = "HttpBody")]

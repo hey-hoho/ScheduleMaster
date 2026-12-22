@@ -10,7 +10,7 @@ using Xunit;
 namespace Hos.ScheduleMaster.xUnitTest
 {
     /// <summary>
-    /// 程序包更新相关（#83 #59）
+    /// Plugin package updates (#83 #59)
     /// </summary>
     public class PluginPackageTest
     {

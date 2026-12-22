@@ -7,17 +7,17 @@ using System.Threading;
 namespace Hos.ScheduleMaster.Core.Log
 {
     /// <summary>
-    /// 系统日志管理：日志先写入内存队列，由后台线程定时批量写入数据库
+    /// System log manager: logs go to an in-memory queue first and a background thread writes them to the database in batches
     /// </summary>
     public class LogManager
     {
         /// <summary>
-        /// 日志队列，静态初始化，保证在Init之前写日志也不会出错
+        /// The log queue. It is initialized statically so writing a log before Init does not fail
         /// </summary>
         public static BufferQueue<SystemLogEntity> Queue = new BufferQueue<SystemLogEntity>();
 
         /// <summary>
-        /// 批量写库的间隔
+        /// Interval between batch writes to the database
         /// </summary>
         public static TimeSpan FlushInterval = TimeSpan.FromSeconds(3);
 
@@ -51,8 +51,8 @@ namespace Hos.ScheduleMaster.Core.Log
         }
 
         /// <summary>
-        /// 把队列中的日志全部写入数据库。
-        /// 每批使用独立的DbContext，某一批写入失败只丢弃这一批，不会让写日志线程退出（#57）
+        /// Write all queued logs to the database.
+        /// Each batch uses its own DbContext; a failed batch is dropped and does not stop the writer thread (#57)
         /// </summary>
         public static void Flush()
         {
@@ -95,7 +95,7 @@ namespace Hos.ScheduleMaster.Core.Log
         }
 
         /// <summary>
-        /// 停止后台线程，并把剩余日志写入数据库
+        /// Stop the background thread and write the remaining logs to the database
         /// </summary>
         public static void Shutdown()
         {

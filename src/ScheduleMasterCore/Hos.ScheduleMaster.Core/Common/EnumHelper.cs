@@ -11,11 +11,11 @@ namespace Hos.ScheduleMaster.Core.Common
     public class EnumHelper
     {
         /// <summary>
-        /// 根据枚举值获取描述
+        /// Get the description of an enum value
         /// </summary>
-        /// <param name="value">枚举值</param>
+        /// <param name="value">Enum value</param>
         /// <returns></returns>
-        /// 用法：int value = 1;GetEnumDescription((MyEnum)value)
+        /// Usage: int value = 1;GetEnumDescription((MyEnum)value)
         public static string GetEnumDescription(Enum value)
         {
             try
@@ -39,10 +39,10 @@ namespace Hos.ScheduleMaster.Core.Common
         }
 
         /// <summary>
-        /// 根据枚举值获取描述
+        /// Get the description of an enum value
         /// </summary>
-        /// <param name="enumType">枚举类型</param>
-        /// <param name="typeValue">枚举值</param>
+        /// <param name="enumType">Enum type</param>
+        /// <param name="typeValue">Enum value</param>
         /// <returns></returns>
         public static string GetEnumDescription(Type enumType, int typeValue)
         {
@@ -74,9 +74,9 @@ namespace Hos.ScheduleMaster.Core.Common
         }
 
         /// <summary>
-        /// 获取枚举类型的数据字典
+        /// Get a value dictionary of the enum type
         /// </summary>
-        /// <param name="enu">枚举类型</param>
+        /// <param name="enu">Enum type</param>
         /// <returns></returns>
         public static Dictionary<string, int> GetEnumData(Type enu)
         {

@@ -1,4 +1,4 @@
-﻿//扩展jquery的格式化方法
+﻿//Extend jQuery with form data helpers
 $.fn.getFormData = function () {
     var serializeObj = {};
     var array = this.serializeArray();

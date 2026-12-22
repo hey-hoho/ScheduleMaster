@@ -30,7 +30,7 @@ namespace Hos.ScheduleMaster.Web.Controllers
         }
 
         /// <summary>
-        /// 登录请求处理
+        /// Handle a login request
         /// </summary>
         /// <param name="username"></param>
         /// <param name="password"></param>
@@ -45,7 +45,7 @@ namespace Hos.ScheduleMaster.Web.Controllers
             var user = _accountService.LoginCheck(username, password);
             if (user != null)
             {
-                //登陆授权
+                //Sign-in authorization
                 var claims = new List<Claim>()
                 {
                  new Claim(ClaimTypes.Name, user.UserName),
@@ -61,7 +61,7 @@ namespace Hos.ScheduleMaster.Web.Controllers
         }
 
         /// <summary>
-        /// 注销登录状态
+        /// Log out
         /// </summary>
         /// <returns></returns>
         public async Task<ActionResult> Out()

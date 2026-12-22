@@ -9,7 +9,7 @@ namespace Hos.ScheduleMaster.Core.Common
     public class SecurityHelper
     {
         /// <summary>
-        /// MD5加密
+        /// MD5 hash
         /// </summary>
         /// <param name="prestr"></param>
         /// <returns></returns>
@@ -26,7 +26,7 @@ namespace Hos.ScheduleMaster.Core.Common
         }
 
         /// <summary>  
-        /// AES加密密钥  
+        /// AES key  
         /// </summary>  
         private static string Key
         {
@@ -34,7 +34,7 @@ namespace Hos.ScheduleMaster.Core.Common
         }
 
         /// <summary>  
-        /// AES加密向量  
+        /// AES IV  
         /// </summary>  
         private static byte[] IV
         {
@@ -42,10 +42,10 @@ namespace Hos.ScheduleMaster.Core.Common
         }
 
         /// <summary>
-        /// AES加密字符串
+        /// Encrypt a string with AES
         /// </summary>
-        /// <param name="pToEncrypt">待加密的字符串</param>
-        /// <returns>加密成功返回加密后的字符串，失败返回源串</returns>
+        /// <param name="pToEncrypt">String to encrypt</param>
+        /// <returns>The encrypted string, or the original string on failure</returns>
         public static string EncryptAES(string pToEncrypt)
         {
             MemoryStream mStream = new MemoryStream();
@@ -77,10 +77,10 @@ namespace Hos.ScheduleMaster.Core.Common
 
 
         /// <summary>
-        /// AES解密字符串
+        /// Decrypt a string with AES
         /// </summary>
-        /// <param name="pToDecrypt">待解密的字符串</param>
-        /// <returns>解密成功返回解密后的字符串，失败返源串</returns>
+        /// <param name="pToDecrypt">String to decrypt</param>
+        /// <returns>The decrypted string, or the original string on failure</returns>
         public static string DecryptAES(string pToDecrypt)
         {
             Byte[] encryptedBytes = Convert.FromBase64String(pToDecrypt);

@@ -6,15 +6,15 @@
     Control.prototype.gridView = function (target, options) {
         var defaults = {
             dataType: "json",
-            toolbar: null, //工具按钮用哪个容器
-            striped: true,//是否显示行间隔色
+            toolbar: null, //Container for the toolbar buttons
+            striped: true,//Whether to show striped rows
             singleSelect: false,
-            pagination: true, //分页
+            pagination: true, //Paging
             queryParamsType:"",
-            //pageNumber: 1, //初始化加载第一页，默认第一页
-            pageSize: 20, //每页的记录行数（*）
-            pageList: [10, 20, 50,100], //可供选择的每页的行数（*）
-            search: false, //显示搜索框
+            //pageNumber: 1, //Initial page to load, defaults to the first page
+            pageSize: 20, //Rows per page (*)
+            pageList: [10, 20, 50,100], //Selectable rows per page (*)
+            search: false, //Show the search box
             //smartDisplay: false,
             queryParams: function (params) {
                 $("#serch-form .form-control")

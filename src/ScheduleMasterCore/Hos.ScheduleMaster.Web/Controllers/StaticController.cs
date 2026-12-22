@@ -10,12 +10,12 @@ using Microsoft.AspNetCore.Mvc;
 namespace Hos.ScheduleMaster.Web.Controllers
 {
     /// <summary>
-    /// 一些公共的静态页面
+    /// Some common static pages
     /// </summary>
     public class StaticController : Controller
     {
         /// <summary>
-        /// 404页面
+        /// 404 page
         /// </summary>
         /// <returns></returns>
         public ActionResult Page404()
@@ -24,7 +24,7 @@ namespace Hos.ScheduleMaster.Web.Controllers
         }
 
         /// <summary>
-        /// 下载插件包
+        /// Download the plugin package
         /// </summary>
         /// <param name="pluginName"></param>
         /// <returns></returns>
@@ -39,7 +39,7 @@ namespace Hos.ScheduleMaster.Web.Controllers
             {
                 return NotFound();
             }
-            //worker根据ETag判断程序包是否有更新，没有变化时返回304
+            //The worker uses the ETag to check whether the package has changed; return 304 when unchanged
             var etag = new Microsoft.Net.Http.Headers.EntityTagHeaderValue($"\"{file.Length:x}-{file.LastWriteTimeUtc.Ticks:x}\"");
             return PhysicalFile(file.FullName, "application/octet-stream", $"{pluginName}.zip", file.LastWriteTimeUtc, etag);
         }

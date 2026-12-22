@@ -46,24 +46,24 @@ namespace Hos.ScheduleMaster.Web.AppStart
         {
             _logger.LogInformation("Hosted service OnStarted");
 
-            //读取节点配置信息
+            //Read node configuration
             ConfigurationCache.SetNode(_configuration);
-            //注册节点
+            //Register the node
             AppStart.NodeRegistry.Register();
-            //补齐新版本增加的系统参数
+            //Add system parameters introduced in newer versions
             using (var scope = new Core.ScopeDbContext())
             {
                 Core.EntityFramework.ModelBuilderExtensions.EnsureSystemConfigs(scope.GetDbContext());
             }
-            //加载缓存
+            //Load cache
             ConfigurationCache.Reload();
-            //初始化日志管理器
+            //Initialize the log manager
             Core.Log.LogManager.Init();
 
-            //初始化系统任务
+            //Initialize system jobs
             FluentScheduler.JobManager.Initialize(new AppStart.SystemSchedulerRegistry());
             FluentScheduler.JobManager.JobException += info => Core.Log.LogHelper.Error("An error just happened with a FluentScheduler job", info.Exception);
-            //任务恢复
+            //Recover tasks
             using (var scope = _serviceProvider.CreateScope())
             {
                 var service = new Core.Services.ScheduleService();

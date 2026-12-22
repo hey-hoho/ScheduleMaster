@@ -1,18 +1,18 @@
 
-# 添加基础镜像
+# Base image
 FROM mcr.microsoft.com/dotnet/aspnet:10.0
 
-#容器中系统的工作空间
+#Working directory in the container
 WORKDIR /app
 
-#拷贝当前文件夹下的文件到容器中系统的工作空间
+#Copy the files in the current folder to the working directory in the container
 COPY . /app
  
-#设置Docker容器对外暴露的端口
+#Port the Docker container exposes
 EXPOSE 30000
 
-#设置默认时区
+#Set the default time zone
 ENV TZ="Asia/Shanghai"
 
-#容器中使用 ["dotnet","系统启动的dll"] 来运行应用程序
+#Use ["dotnet","startup dll"] to run the app
 ENTRYPOINT ["dotnet", "Hos.ScheduleMaster.Web.dll"]

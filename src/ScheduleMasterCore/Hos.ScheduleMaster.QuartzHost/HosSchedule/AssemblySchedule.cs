@@ -34,7 +34,7 @@ namespace Hos.ScheduleMaster.QuartzHost.HosSchedule
             );
             if (RunnableInstance == null)
             {
-                throw new InvalidCastException($"任务实例创建失败，请确认目标任务是否派生自TaskBase类型。程序集：{context.Schedule.AssemblyName}，类型：{context.Schedule.ClassName}");
+                throw new InvalidCastException($"Failed to create the task instance; make sure the target task derives from TaskBase. Assembly: {context.Schedule.AssemblyName}, type: {context.Schedule.ClassName}");
             }
         }
 

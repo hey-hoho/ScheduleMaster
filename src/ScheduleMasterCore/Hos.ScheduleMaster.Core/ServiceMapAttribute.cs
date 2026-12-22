@@ -9,17 +9,17 @@ namespace Hos.ScheduleMaster.Core
     public class ServiceMapToAttribute : Attribute
     {
         /// <summary>
-        /// 生命周期，默认为Transient
+        /// Service lifetime, Transient by default
         /// </summary>
         public ServiceLifetime Lifetime { get; set; } = ServiceLifetime.Transient;
 
         /// <summary>
-        /// 要映射的类型
+        /// Type to map to
         /// </summary>
         public Type ServiceType { get; set; }
 
         /// <summary>
-        /// 通过构造函数要求必须指定类型
+        /// The constructor requires the type to be specified
         /// </summary>
         /// <param name="serviceType"></param>
         public ServiceMapToAttribute(Type serviceType)

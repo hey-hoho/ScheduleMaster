@@ -11,20 +11,20 @@ using Newtonsoft.Json.Serialization;
 namespace Hos.ScheduleMaster.Web.Extension
 {
     /// <summary>
-    /// 用json.net重写一个ControllerResult
+    /// A ControllerResult rewritten with Json.NET
     /// </summary>
     public class JsonNetResult : ActionResult
     {
-        // 构造函数
+        // Constructor
         public JsonNetResult()
         {
             Settings = new JsonSerializerSettings
             {
-                //忽略掉循环引用         
+                //Ignore reference loops         
                 ReferenceLoopHandling = ReferenceLoopHandling.Ignore,
-                //设置时间格式
+                //Set the date format
                 DateFormatString = "yyyy-MM-dd HH:mm:ss",
-                //不使用驼峰样式的key
+                //Do not use camelCase keys
                 ContractResolver = new DefaultContractResolver()
             };
         }
@@ -50,7 +50,7 @@ namespace Hos.ScheduleMaster.Web.Extension
     }
 
     /// <summary>
-    /// 基于JsonNetResult直接在controller中返回json的扩展方法
+    /// Extension methods for returning JSON from a controller via JsonNetResult
     /// </summary>
     public static class JsonNetResultExtension
     {
@@ -65,7 +65,7 @@ namespace Hos.ScheduleMaster.Web.Extension
         }
 
         /// <summary>
-        /// 创建JsonNetResult对象，输出json数据到客户端
+        /// Create a JsonNetResult that writes JSON data to the client
         /// </summary>
         /// <param name="data"></param>
         /// <param name="contentType"></param>

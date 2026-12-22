@@ -7,7 +7,7 @@ using System.Text;
 namespace Hos.ScheduleMaster.Demo
 {
     /// <summary>
-    /// 演示如何在业务中使用DI
+    /// Shows how to use DI in business code
     /// </summary>
     public class TaskUseDI : TaskBase
     {
@@ -25,7 +25,7 @@ namespace Hos.ScheduleMaster.Demo
 
         public override void Run(TaskContext context)
         {
-            context.WriteLog($"我是使用DI获取的结果：{new TaskUseDITest(serviceProvider.GetService<ITemplateService1>()).GetResult()}");
+            context.WriteLog($"Result obtained via DI: {new TaskUseDITest(serviceProvider.GetService<ITemplateService1>()).GetResult()}");
         }
     }
 

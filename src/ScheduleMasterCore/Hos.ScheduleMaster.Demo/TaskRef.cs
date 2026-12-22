@@ -7,17 +7,17 @@ using System.Text.Json;
 namespace Hos.ScheduleMaster.Demo
 {
     /// <summary>
-    /// 演示如何使用任务依赖关系
+    /// Shows how to use task dependencies
     /// </summary>
     public class TaskRef : TaskBase
     {
         public override void Run(TaskContext context)
         {
-            //前面可以做具体的业务并得到一个结果，传给后面的任务用
+            //The earlier task can do its business work and pass a result on to the next task
             //.................
             //do something
             //.................
-            context.Result = new { success = true, message = "后面的兄弟大家好~" };
+            context.Result = new { success = true, message = "Hello to the tasks after me~" };
         }
     }
 
@@ -25,7 +25,7 @@ namespace Hos.ScheduleMaster.Demo
     {
         public override void Run(TaskContext context)
         {
-            context.WriteLog(System.Text.RegularExpressions.Regex.Unescape($"收到了前面的结果：{JsonSerializer.Serialize(context.PreviousResult)}"));
+            context.WriteLog(System.Text.RegularExpressions.Regex.Unescape($"Received the previous result: {JsonSerializer.Serialize(context.PreviousResult)}"));
         }
     }
 }

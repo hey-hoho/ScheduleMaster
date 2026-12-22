@@ -19,7 +19,7 @@ namespace Hos.ScheduleMaster.Web.ApiControllers
         public IDelayedTaskService _taskService { get; set; }
 
         /// <summary>
-        /// 创建任务
+        /// Create a task
         /// </summary>
         /// <param name="task"></param>
         /// <returns></returns>

@@ -48,7 +48,7 @@ namespace Hos.ScheduleMaster.QuartzHost.Controllers
                     HttpContent reqContent = new StringContent(notifyBody, System.Text.Encoding.UTF8, "application/json");
                     if (entity.NotifyDataType == "application/x-www-form-urlencoded")
                     {
-                        //任务创建是要确保参数是键值对的json格式
+                        //When the task is created, make sure the arguments are key-value json
                         reqContent = new FormUrlEncodedContent(Newtonsoft.Json.JsonConvert.DeserializeObject<IEnumerable<KeyValuePair<string, string>>>(notifyBody));
                     }
                     var response = await httpClient.PostAsync(entity.NotifyUrl, reqContent);

@@ -24,7 +24,7 @@ namespace Hos.ScheduleMaster.Core.Services
         public WorkerDispatcher _workerDispatcher { get; set; }
 
         /// <summary>
-        /// 查询任务列表
+        /// Get a page of tasks
         /// </summary>
         /// <param name="pager"></param>
         /// <param name="userId"></param>
@@ -63,7 +63,7 @@ namespace Hos.ScheduleMaster.Core.Services
         }
 
         /// <summary>
-        /// id查询任务
+        /// Get a task by id
         /// </summary>
         /// <param name="sid"></param>
         /// <returns></returns>
@@ -79,7 +79,7 @@ namespace Hos.ScheduleMaster.Core.Services
         }
 
         /// <summary>
-        /// 创建一个延时任务
+        /// Create a delayed task
         /// </summary>
         /// <param name="entity"></param>
         /// <param name="executors"></param>
@@ -88,7 +88,7 @@ namespace Hos.ScheduleMaster.Core.Services
         {
             if (executors == null || !executors.Any())
             {
-                //没有指定worker就根据权重选择2个
+                //If no worker is given, pick 2 by weight
                 executors = _nodeService.GetAvaliableWorkerByPriority(null, 2).Select(x => x.NodeName).ToList();
             }
             if (!executors.Any())
@@ -97,42 +97,42 @@ namespace Hos.ScheduleMaster.Core.Services
             }
             entity.CreateTime = DateTime.Now;
 
-            //保存主信息
+            //Save the task
             _repositoryFactory.ScheduleDelayeds.Add(entity);
-            //创建并保存任务锁
+            //Create and save the task lock
             _repositoryFactory.ScheduleLocks.Add(new ScheduleLockEntity { ScheduleId = entity.Id, Status = 0 });
 
-            //保存执行节点
+            //Save the assigned workers
             _repositoryFactory.ScheduleExecutors.AddRange(executors.Select(x => new ScheduleExecutorEntity
             {
                 ScheduleId = entity.Id,
                 WorkerName = x
             }));
 
-            //事务提交
+            //Commit the transaction
             if (await _unitOfWork.CommitAsync() > 0)
             {
-                //任务持久化成功后分发给worker，进入就绪状态
+                //Once saved, dispatch the task to workers and mark it ready
                 return await Start(entity.Id);
             }
             return ServiceResult(ResultStatus.Failed, "数据保存失败!");
         }
 
         /// <summary>
-        /// 启动任务
+        /// Start a task
         /// </summary>
         /// <param name="sid"></param>
         /// <returns></returns>
         public async Task<ServiceResponseMessage> Start(Guid sid)
         {
-            //启动任务
+            //Start the task
             bool success = await _workerDispatcher.DelayedTaskStart(sid);
             if (success)
             {
-                //启动成功后更新任务状态为就绪
+                //Once started, set the task status to ready
                 _repositoryFactory.ScheduleDelayeds.UpdateBy(m => m.Id == sid, m => new ScheduleDelayedEntity
                 {
-                    Status = (int)ScheduleDelayStatus.Ready//就绪状态
+                    Status = (int)ScheduleDelayStatus.Ready//Ready
                 });
                 if (await _unitOfWork.CommitAsync() > 0)
                 {
@@ -148,7 +148,7 @@ namespace Hos.ScheduleMaster.Core.Services
         }
 
         /// <summary>
-        /// 立即执行延时任务
+        /// Run a delayed task now
         /// </summary>
         /// <param name="sid"></param>
         /// <returns></returns>
@@ -166,7 +166,7 @@ namespace Hos.ScheduleMaster.Core.Services
         }
 
         /// <summary>
-        /// 作废任务
+        /// Cancel a task
         /// </summary>
         /// <param name="sid"></param>
         /// <returns></returns>
@@ -186,7 +186,7 @@ namespace Hos.ScheduleMaster.Core.Services
                 }
                 if (success)
                 {
-                    //更新任务状态为已作废
+                    //Set the task status to cancelled
                     _repositoryFactory.ScheduleDelayeds.UpdateBy(m => m.Id == task.Id, m => new ScheduleDelayedEntity
                     {
                         Status = (int)ScheduleDelayStatus.Deleted

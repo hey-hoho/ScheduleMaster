@@ -10,13 +10,13 @@ namespace Hos.ScheduleMaster.Core.Interface
     public interface ISystemService
     {
         /// <summary>
-        /// 查询所有的配置项
+        /// Get all configs
         /// </summary>
         /// <returns></returns>
         List<SystemConfigEntity> GetConfigList();
 
         /// <summary>
-        /// 保存配置项
+        /// Save configs
         /// </summary>
         /// <param name="items"></param>
         /// <param name="updateUserName"></param>
@@ -24,14 +24,14 @@ namespace Hos.ScheduleMaster.Core.Interface
         bool SaveConfig(Dictionary<string, string> items, string updateUserName);
 
         /// <summary>
-        /// 查询日志分页数据
+        /// Get a page of logs
         /// </summary>
         /// <param name="pager"></param>
         /// <returns></returns>
         ListPager<SystemLogEntity> QueryLogPager(ListPager<SystemLogEntity> pager);
 
         /// <summary>
-        /// 根据条件删除日志
+        /// Delete logs matching the conditions
         /// </summary>
         /// <param name="sid"></param>
         /// <param name="category"></param>
@@ -41,9 +41,9 @@ namespace Hos.ScheduleMaster.Core.Interface
         Task<int> DeleteLog(Guid? sid, int? category, DateTime? startdate, DateTime? enddate);
 
         /// <summary>
-        /// 按配置的保留天数清理过期的系统日志和运行记录
+        /// Delete system logs and run records older than the configured retention days
         /// </summary>
-        /// <returns>清理的日志数量和运行记录数量</returns>
+        /// <returns>Number of logs and run records deleted</returns>
         (int logs, int traces) CleanExpiredData();
 
     }

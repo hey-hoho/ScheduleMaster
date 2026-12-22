@@ -19,7 +19,7 @@ namespace Hos.ScheduleMaster.Web.Extension
     public static class AppExtensions
     {
         /// <summary>
-        /// 迁移数据库
+        /// Migrate the database
         /// </summary>
         /// <param name="webhost"></param>
         /// <returns></returns>
@@ -29,10 +29,10 @@ namespace Hos.ScheduleMaster.Web.Extension
             {
                 using (var dbContext = scope.ServiceProvider.GetRequiredService<Core.Models.SmDbContext>())
                 {
-                    //不需要先执行Add-migration迁移命令，如果数据库不存在，则自动创建并返回true
+                    //No need to run Add-Migration first; if the database does not exist it is created automatically and true is returned
                     var c = dbContext.Database.EnsureCreated();
                     //dbContext.GetInfrastructure().GetService<IMigrator>().Migrate();
-                    //检测是否有待迁移内容，有的话，自动应用迁移
+                    //Check for pending migrations and apply them automatically if any
                     //IEnumerable<string> migrations = dbContext.Database.GetPendingMigrations();
                     //if (migrations.Any())
                     //{
@@ -44,7 +44,7 @@ namespace Hos.ScheduleMaster.Web.Extension
         }
 
         /// <summary>
-        /// 自定义控制器激活，并手动注册所有控制器
+        /// Custom controller activation, registering all controllers manually
         /// </summary>
         /// <param name="services"></param>
         /// <param name="obj"></param>
@@ -64,7 +64,7 @@ namespace Hos.ScheduleMaster.Web.Extension
         }
 
         /// <summary>
-        /// 注册应用中的业务service
+        /// Register the business services of the app
         /// </summary>
         /// <param name="services"></param>
         public static void AddAppServices(this IServiceCollection services)
@@ -96,7 +96,7 @@ namespace Hos.ScheduleMaster.Web.Extension
         }
 
         /// <summary>
-        /// 判断是否异步请求
+        /// Check whether this is an AJAX request
         /// </summary>
         /// <param name="request"></param>
         /// <returns></returns>

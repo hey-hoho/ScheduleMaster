@@ -54,7 +54,7 @@ namespace Hos.ScheduleMaster.QuartzHost.Common
         }
 
         /// <summary>
-        /// 加载应用程序域
+        /// Load the application domain
         /// </summary>
         /// <param name="assemblyName"></param>
         /// <returns></returns>
@@ -66,7 +66,7 @@ namespace Hos.ScheduleMaster.QuartzHost.Common
         }
 
         /// <summary>
-        /// 卸载应用程序域
+        /// Unload the application domain
         /// </summary>
         /// <param name="context"></param>
         public static void UnLoadAssemblyLoadContext(PluginLoadContext context)

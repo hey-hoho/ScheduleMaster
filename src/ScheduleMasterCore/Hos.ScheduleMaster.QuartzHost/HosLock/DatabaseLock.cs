@@ -24,7 +24,7 @@ namespace Hos.ScheduleMaster.QuartzHost.HosLock
             if (_isLocked)
             {
                 System.Threading.Thread.Sleep(1000);
-                //使用EF生成SQL，由各数据库驱动处理表名大小写、Guid存储格式等差异（Oracle下手写SQL无法匹配）
+                //Let EF generate the SQL so each database provider handles differences such as table name casing and Guid storage format (hand-written SQL does not match on Oracle)
                 _dbContext.ScheduleLocks
                     .Where(x => x.ScheduleId == _key)
                     .ExecuteUpdate(s => s
@@ -35,9 +35,9 @@ namespace Hos.ScheduleMaster.QuartzHost.HosLock
         }
 
         /// <summary>
-        /// 获取任务锁。
-        /// RootJob标记了DisallowConcurrentExecution，同一节点上同一任务不会并发执行，
-        /// 所以锁如果被本节点持有，只可能是进程崩溃或释放失败遗留的僵尸锁，可以直接接管（#50）
+        /// Acquire the task lock.
+        /// RootJob is marked DisallowConcurrentExecution, so the same task never runs concurrently on the same node,
+        /// so a lock held by this node can only be a zombie lock left by a crash or a failed release, and can be taken over directly (#50)
         /// </summary>
         public bool TryGetLock(string key)
         {

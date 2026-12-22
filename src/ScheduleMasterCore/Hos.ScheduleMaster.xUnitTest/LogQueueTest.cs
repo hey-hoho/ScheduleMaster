@@ -11,7 +11,7 @@ using Xunit;
 namespace Hos.ScheduleMaster.xUnitTest
 {
     /// <summary>
-    /// #57 高并发写日志时队列不能丢消息、不能卡住
+    /// #57 Under heavy concurrent logging the queue must not lose messages or hang
     /// </summary>
     public class LogQueueTest
     {

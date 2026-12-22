@@ -1,4 +1,4 @@
-using System;
+锘縰sing System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
@@ -32,7 +32,7 @@ namespace Hos.ScheduleMaster.QuartzHost
         {
             services.AddControllersWithViews(config =>
             {
-                //添加全局过滤器
+                //Add global filters
                 config.Filters.Add(typeof(ApiValidationFilter));
                 config.Filters.Add(typeof(GlobalExceptionFilter));
             });

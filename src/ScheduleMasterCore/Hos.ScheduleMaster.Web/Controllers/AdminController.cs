@@ -59,7 +59,7 @@ namespace Hos.ScheduleMaster.Web.Controllers
         //}
 
         /// <summary>
-        /// 返回数据表格的json数据
+        /// Return JSON data for a data grid
         /// </summary>
         /// <param name="total"></param>
         /// <param name="data"></param>
@@ -70,7 +70,7 @@ namespace Hos.ScheduleMaster.Web.Controllers
         }
 
         /// <summary>
-        /// 返回404页面
+        /// Return the 404 page
         /// </summary>
         /// <returns></returns>
         public ActionResult PageNotFound()
@@ -78,7 +78,7 @@ namespace Hos.ScheduleMaster.Web.Controllers
             return RedirectToAction("Page404", "Static");
         }
 
-        #region 前端提示信息
+        #region Front-end tip messages
 
         protected JavaScriptResult SuccessTip(string text, string redirect = "", string callback = "null")
         {
@@ -98,7 +98,7 @@ namespace Hos.ScheduleMaster.Web.Controllers
         #endregion
 
         /// <summary>
-        /// 当前登陆的管理员
+        /// Currently logged-in admin
         /// </summary>
         public SystemUserEntity CurrentAdmin
         {
@@ -115,7 +115,7 @@ namespace Hos.ScheduleMaster.Web.Controllers
 
         public override void OnActionExecuted(ActionExecutedContext filterContext)
         {
-            //增加登录token的有效时间
+            //Extend the login token lifetime
             //HttpCookie token = Request.Cookies[tokenName];
             //if (token != null)
             //{
@@ -134,7 +134,7 @@ namespace Hos.ScheduleMaster.Web.Controllers
         }
 
         /// <summary>
-        /// 登录状态检查
+        /// Check login status
         /// </summary>
         /// <param name="filterContext"></param>
         /// 

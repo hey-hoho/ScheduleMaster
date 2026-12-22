@@ -9,33 +9,33 @@ using System.Threading;
 namespace Hos.ScheduleMaster.Base
 {
     /// <summary>
-    /// 任务抽象基类，要加入的任务必须继承此类
+    /// Abstract base class for tasks; every task must inherit from it
     /// by hoho
     /// </summary>
     public abstract class TaskBase : MarshalByRefObject, IDisposable
     {
-        //任务线程写入、worker后台线程读取，必须使用线程安全的队列（#57）
+        //Written by the task thread and read by a worker background thread, so it must be a thread-safe queue (#57)
         internal ConcurrentQueue<ScheduleLog> logger = new ConcurrentQueue<ScheduleLog>();
 
         /// <summary>
-        /// 是否正在运行，0-否 1-是，使用Interlocked保证判断和设置是原子操作
+        /// Whether it is running: 0 = no, 1 = yes. Interlocked keeps the check and the set atomic
         /// </summary>
         private int _isRunning = 0;
 
         /// <summary>
-        /// 任务id，创建实例时赋值，方便写log或其他操作时跟踪
+        /// Task id, set when the instance is created, for tracing in logs and other operations
         /// </summary>
         public Guid TaskId { get; set; }
 
         /// <summary>
-        /// 自定义配置信息，使用前必须加载过配置文件
+        /// Custom configuration; a config file must be loaded before use
         /// </summary>
         public IConfigurationRoot Configuration { get; private set; }
 
         public CancellationToken CancellationToken { get; set; }
 
         /// <summary>
-        /// 这里可以执行一些初始化操作，比如加载自己的配置文件
+        /// Do initialization work here, such as loading your own config file
         /// </summary>
         /// <param name="context"></param>
         public virtual void Initialize()
@@ -44,12 +44,12 @@ namespace Hos.ScheduleMaster.Base
         }
 
         /// <summary>
-        /// 任务执行的方法，由具体任务去重写实现
+        /// The task's run method, overridden by each concrete task
         /// </summary>
         public abstract void Run(TaskContext context);
 
         /// <summary>
-        /// 停止任务后可能需要的处理
+        /// Any cleanup needed after the task stops
         /// </summary>
         public virtual void Dispose()
         {
@@ -57,13 +57,13 @@ namespace Hos.ScheduleMaster.Base
         }
 
         /// <summary>
-        /// 保证前一次运行完才开始下一次，否则就跳过本次执行
+        /// Make sure the previous run has finished before starting the next one; otherwise skip this run
         /// </summary>
         internal void InnerRun(TaskContext context)
         {
             if (Interlocked.CompareExchange(ref _isRunning, 1, 0) != 0)
             {
-                //上一次还没运行完，通知调用方本次被跳过
+                //The previous run has not finished; tell the caller this run is skipped
                 throw new RunConflictException("上一次运行还没有结束，本次跳过");
             }
             try
@@ -78,9 +78,9 @@ namespace Hos.ScheduleMaster.Base
 
 
         /// <summary>
-        /// 设置自定义json配置文件
+        /// Set a custom json config file
         /// </summary>
-        /// <param name="filePath">json文件的相对地址</param>
+        /// <param name="filePath">Relative path of the json file</param>
         protected void SetConfigurationFile(string filePath)
         {
             if (string.IsNullOrEmpty(filePath) || !filePath.EndsWith(".json")) return;

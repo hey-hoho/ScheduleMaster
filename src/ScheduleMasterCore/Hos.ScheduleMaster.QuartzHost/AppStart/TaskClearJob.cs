@@ -6,7 +6,7 @@ using Quartz;
 namespace Hos.ScheduleMaster.QuartzHost.AppStart
 {
     /// <summary>
-    /// 清理那些已经停止但是quartz里面还在运行的任务
+    /// Clean up tasks that are stopped but still running in Quartz
     /// </summary>
     public class TaskClearJob : IJob
     {

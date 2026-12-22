@@ -32,7 +32,7 @@ namespace Hos.ScheduleMaster.QuartzHost.Filters
         }
 
         /// <summary>
-        /// 校验访问密钥，未与master建立连接（密钥为空）时一律拒绝，使用定长比较避免时序攻击
+        /// Validate the access key; reject every request while not connected to master (empty key), and use a fixed-time comparison to avoid timing attacks
         /// </summary>
         private static bool IsValidSecret(string expected, string actual)
         {

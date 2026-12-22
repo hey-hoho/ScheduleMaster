@@ -15,11 +15,11 @@ namespace Hos.ScheduleMaster.xUnitTest
         [Fact]
         public void Run()
         {
-            //初始化容器
+            //Initialize the container
             DelayPlanManager.Init();
-            Debug.WriteLine($"延时队列初始化完成时间：{DateTime.Now}");
+            Debug.WriteLine($"Delay queue initialized at: {DateTime.Now}");
 
-            //构造消费者
+            //Build the consumer
             System.Threading.Thread consumer = new System.Threading.Thread(() =>
             {
                 while (true)
@@ -35,15 +35,15 @@ namespace Hos.ScheduleMaster.xUnitTest
             Func<DelayQueueSlot, Task> callback = (result) =>
              {
                  var np = result as NotifyPlan;
-                 //模拟业务
-                 Debug.WriteLine($"[{DateTime.Now}]ID：{np.Key}，地址：{np.NotifyUrl}，延迟秒数：{np.TimeSpan}");
+                 //Simulate business work
+                 Debug.WriteLine($"[{DateTime.Now}]ID: {np.Key}, URL: {np.NotifyUrl}, delay seconds: {np.TimeSpan}");
 
                  Assert.Equal(DateTime.Now, t);
 
                  return Task.CompletedTask;
              };
 
-            Debug.WriteLine($"预期时间{t}");
+            Debug.WriteLine($"Expected time {t}");
             DelayPlanManager.Insert(new NotifyPlan
             {
                 NotifyUrl = "",
@@ -52,7 +52,7 @@ namespace Hos.ScheduleMaster.xUnitTest
             }, t);
 
 
-            //模拟生产端写入任务
+            //Simulate the producer writing tasks
             Task[] tasks = new Task[10];
             for (int i = 0; i < 10; i++)
             {

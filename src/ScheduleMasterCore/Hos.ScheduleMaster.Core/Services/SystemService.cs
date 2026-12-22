@@ -15,7 +15,7 @@ namespace Hos.ScheduleMaster.Core.Services
     public class SystemService : BaseService, ISystemService
     {
         /// <summary>
-        /// 查询所有配置项
+        /// Get all configs
         /// </summary>
         /// <returns></returns>
         public List<SystemConfigEntity> GetConfigList()
@@ -24,7 +24,7 @@ namespace Hos.ScheduleMaster.Core.Services
         }
 
         /// <summary>
-        /// 保存配置信息
+        /// Save configs
         /// </summary>
         /// <param name="items"></param>
         /// <returns></returns>
@@ -45,14 +45,14 @@ namespace Hos.ScheduleMaster.Core.Services
         }
 
         /// <summary>
-        /// 查询日志分页数据
+        /// Get a page of logs
         /// </summary>
         /// <param name="pager"></param>
         /// <returns></returns>
         public ListPager<SystemLogEntity> QueryLogPager(ListPager<SystemLogEntity> pager)
         {
-            //日志表数据量大，COUNT(*)代价很高，所以不查询总数（#28）。
-            //多取一条判断是否还有下一页，总数只用于前端分页控件，这样可以一直往后翻页，原来写死600条时只能看到最新的600条
+            //The log table is large and COUNT(*) is expensive, so the total is not queried (#28).
+            //Fetch one extra row to tell whether there is a next page; the total only feeds the pager in the UI, so paging can go on indefinitely (the old fixed total of 600 only showed the latest 600 rows)
             var query = _repositoryFactory.SystemLogs.TableNoTracking;
             if (pager.Filters != null)
             {
@@ -71,7 +71,7 @@ namespace Hos.ScheduleMaster.Core.Services
         }
 
         /// <summary>
-        /// 根据条件删除日志
+        /// Delete logs matching the conditions
         /// </summary>
         /// <param name="sid"></param>
         /// <param name="category"></param>
@@ -105,7 +105,7 @@ namespace Hos.ScheduleMaster.Core.Services
             {
                 using (var scope = new Core.ScopeDbContext())
                 {
-                    //使用EF生成SQL，兼容各数据库的表名大小写、Guid存储格式差异
+                    //Let EF generate the SQL to handle differences in table name casing and Guid storage across databases
                     Filter(scope.GetDbContext().SystemLogs).ExecuteDelete();
                 }
             });
@@ -114,15 +114,15 @@ namespace Hos.ScheduleMaster.Core.Services
 
 
         /// <summary>
-        /// 每批删除的数量（Oracle的IN列表最多1000项）
+        /// Rows deleted per batch (an Oracle IN list holds at most 1000 items)
         /// </summary>
         private const int CleanBatchSize = 500;
 
         /// <summary>
-        /// 按配置的保留天数清理过期的系统日志和运行记录（#66）。
-        /// 分批删除，避免一次删除大量数据时长时间锁表
+        /// Delete system logs and run records older than the configured retention days (#66).
+        /// Deletes in batches to avoid locking the tables for a long time when deleting a lot of data
         /// </summary>
-        /// <returns>清理的日志数量和运行记录数量</returns>
+        /// <returns>Number of logs and run records deleted</returns>
         public (int logs, int traces) CleanExpiredData()
         {
             int logs = 0, traces = 0;

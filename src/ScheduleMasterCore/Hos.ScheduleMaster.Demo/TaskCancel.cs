@@ -7,7 +7,7 @@ using System.Threading.Tasks;
 namespace Hos.ScheduleMaster.Demo
 {
     /// <summary>
-    /// 演示如何终止一个长任务
+    /// Shows how to cancel a long-running task
     /// </summary>
     public class TaskCancel : TaskBase
     {
@@ -19,7 +19,7 @@ namespace Hos.ScheduleMaster.Demo
                 {
                     if (CancellationToken.IsCancellationRequested)
                     {
-                        context.WriteLog("[IsCancellationRequested: true]我要终止运行运行了~");
+                        context.WriteLog("[IsCancellationRequested: true]Stopping the run now~");
                         break;
                     }
                     System.Diagnostics.Debug.WriteLine($"{System.Threading.Thread.CurrentThread.ManagedThreadId.ToString()} : {Guid.NewGuid().ToString()}");

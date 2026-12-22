@@ -1,6 +1,6 @@
 /*
- * Cron表达式生成器（Quartz格式：秒 分 时 日 月 周 [年]）
- * 用法：hos.cron.bind('#CronExpression', { builder: '#btn_cron_builder', preview: '#cron_preview', startDate: '#StartDate' });
+ * Cron expression builder (Quartz format: second minute hour day month week [year])
+ * Usage: hos.cron.bind('#CronExpression', { builder: '#btn_cron_builder', preview: '#cron_preview', startDate: '#StartDate' });
  */
 (function ($, window) {
     'use strict';
@@ -121,12 +121,12 @@
             '.cron-preview{margin-left:12px}' +
             '</style>').appendTo('head');
 
-        //任何输入变化都重新生成表达式
+        //Regenerate the expression on any input change
         $modal.on('change input', '.tab-pane input, .tab-pane select', function () {
             var $pane = $(this).closest('.tab-pane');
             var key = $pane.data('field');
             if (this.type !== 'radio') {
-                //修改了某个选项里的值，自动选中这个选项
+                //When a value inside an option changes, select that option automatically
                 var $target = $(this).is('.cron-value input') ? $pane.find('input[type=radio][value=specific]') : $(this).closest('.radio').find('input[type=radio]');
                 $target.prop('checked', true);
             }
@@ -154,7 +154,7 @@
         return $modal;
     }
 
-    //无法在生成器中展示的字段保留原值
+    //Keep the original value for fields the builder cannot show
     var raws = {};
 
     function paneOf(key) { return $modal.find('#cron-tab-' + key); }
@@ -216,7 +216,7 @@
         return n === undefined ? NaN : n;
     }
 
-    //把一个字段的值解析到界面，无法解析返回false
+    //Parse a field value into the UI; return false if it cannot be parsed
     function parseField(field, text) {
         var $pane = paneOf(field.key);
         var alias = field.key === 'week' ? WEEK_ALIAS : (field.key === 'month' ? MONTH_ALIAS : null);
@@ -269,7 +269,7 @@
     var previewTimer = null;
     var previewSeq = 0;
 
-    //请求服务端计算接下来的运行时间，callback(success, message, times)
+    //Ask the server to compute the next run times, callback(success, message, times)
     function fetchPreview(expr, startDate, callback) {
         var seq = ++previewSeq;
         $.getJSON('/Schedule/CronPreview', { expression: expr, startDate: startDate || '' }, function (result) {

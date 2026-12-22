@@ -26,7 +26,7 @@ namespace Hos.ScheduleMaster.Web.Controllers
         public INodeService _nodeService { get; set; }
 
         /// <summary>
-        /// 任务列表页面
+        /// Task list page
         /// </summary>
         /// <returns></returns>
         public ActionResult Index()
@@ -36,7 +36,7 @@ namespace Hos.ScheduleMaster.Web.Controllers
         }
 
         /// <summary>
-        /// 查询分页数据
+        /// Query paged data
         /// </summary>
         /// <param name="status"></param>
         /// <param name="title"></param>
@@ -49,7 +49,7 @@ namespace Hos.ScheduleMaster.Web.Controllers
         }
 
         /// <summary>
-        /// 我负责监护的任务列表
+        /// List of tasks I am the guardian of
         /// </summary>
         /// <param name="status"></param>
         /// <param name="title"></param>
@@ -62,7 +62,7 @@ namespace Hos.ScheduleMaster.Web.Controllers
         }
 
         /// <summary>
-        /// 通用列表查询
+        /// Common list query
         /// </summary>
         /// <param name="userId"></param>
         /// <param name="status"></param>
@@ -85,7 +85,7 @@ namespace Hos.ScheduleMaster.Web.Controllers
         }
 
         /// <summary>
-        /// 详情页面
+        /// Detail page
         /// </summary>
         /// <param name="sid"></param>
         /// <returns></returns>
@@ -100,7 +100,7 @@ namespace Hos.ScheduleMaster.Web.Controllers
         }
 
         /// <summary>
-        /// 创建任务页面
+        /// Create task page
         /// </summary>
         /// <returns></returns>
         public ActionResult Create()
@@ -112,7 +112,7 @@ namespace Hos.ScheduleMaster.Web.Controllers
         }
 
         /// <summary>
-        /// 上传文件
+        /// Upload a file
         /// </summary>
         /// <returns></returns>
         [HttpPost]
@@ -121,7 +121,7 @@ namespace Hos.ScheduleMaster.Web.Controllers
             IFormFile file = Request.Form.Files["file"];
             if (file != null && file.Length > 0)
             {
-                //只取文件名部分，防止路径穿越
+                //Take only the file name to prevent path traversal
                 var fileName = file.FileName?.Split('/', '\\').Last();
                 if (!string.Equals(Path.GetExtension(fileName), ".zip", StringComparison.OrdinalIgnoreCase)
                     || !PluginPackage.IsValidName(Path.GetFileNameWithoutExtension(fileName)))
@@ -138,7 +138,7 @@ namespace Hos.ScheduleMaster.Web.Controllers
         }
 
         /// <summary>
-        /// 创建任务
+        /// Create a task
         /// </summary>
         /// <param name="task"></param>
         /// <returns></returns>
@@ -148,11 +148,11 @@ namespace Hos.ScheduleMaster.Web.Controllers
         }
 
         /// <summary>
-        /// 预览cron表达式接下来的运行时间（#76）
+        /// Preview the next run times of a cron expression (#76)
         /// </summary>
-        /// <param name="expression">cron表达式</param>
-        /// <param name="startDate">任务开始时间，晚于当前时间时从开始时间算起</param>
-        /// <param name="count">返回的次数，1-20</param>
+        /// <param name="expression">Cron expression</param>
+        /// <param name="startDate">Task start time; when later than now, count from the start time</param>
+        /// <param name="count">Number of run times to return, 1-20</param>
         /// <returns></returns>
         [HttpGet]
         public ActionResult CronPreview(string expression, DateTime? startDate, int count = 5)
@@ -239,7 +239,7 @@ namespace Hos.ScheduleMaster.Web.Controllers
         }
 
         /// <summary>
-        /// 编辑任务页面
+        /// Edit task page
         /// </summary>
         /// <param name="id"></param>
         /// <returns></returns>
@@ -265,7 +265,7 @@ namespace Hos.ScheduleMaster.Web.Controllers
         }
 
         /// <summary>
-        /// 编辑任务信息
+        /// Edit task information
         /// </summary>
         /// <param name="task"></param>
         /// <returns></returns>
@@ -290,7 +290,7 @@ namespace Hos.ScheduleMaster.Web.Controllers
         }
 
         /// <summary>
-        /// 启动一个任务
+        /// Start a task
         /// </summary>
         /// <param name="id"></param>
         /// <returns></returns>
@@ -303,7 +303,7 @@ namespace Hos.ScheduleMaster.Web.Controllers
         }
 
         /// <summary>
-        /// 暂停一个任务
+        /// Pause a task
         /// </summary>
         /// <param name="id"></param>
         /// <returns></returns>
@@ -315,7 +315,7 @@ namespace Hos.ScheduleMaster.Web.Controllers
         }
 
         /// <summary>
-        /// 立即运行一次
+        /// Run once now
         /// </summary>
         /// <param name="id"></param>
         /// <returns></returns>
@@ -327,7 +327,7 @@ namespace Hos.ScheduleMaster.Web.Controllers
         }
 
         /// <summary>
-        /// 恢复一个任务
+        /// Resume a task
         /// </summary>
         /// <param name="id"></param>
         /// <returns></returns>
@@ -339,7 +339,7 @@ namespace Hos.ScheduleMaster.Web.Controllers
         }
 
         /// <summary>
-        /// 停止一个任务
+        /// Stop a task
         /// </summary>
         /// <param name="id"></param>
         /// <returns></returns>
@@ -351,7 +351,7 @@ namespace Hos.ScheduleMaster.Web.Controllers
         }
 
         /// <summary>
-        /// 删除一个任务
+        /// Delete a task
         /// </summary>
         /// <param name="id"></param>
         /// <returns></returns>
@@ -363,7 +363,7 @@ namespace Hos.ScheduleMaster.Web.Controllers
         }
 
         /// <summary>
-        /// 任务运行记录页面
+        /// Task run record page
         /// </summary>
         /// <returns></returns>
         [HttpGet]
@@ -373,7 +373,7 @@ namespace Hos.ScheduleMaster.Web.Controllers
         }
 
         /// <summary>
-        /// 查询运行记录分页
+        /// Query paged run records
         /// </summary>
         /// <param name="sid"></param>
         /// <param name="result"></param>
@@ -398,7 +398,7 @@ namespace Hos.ScheduleMaster.Web.Controllers
         }
 
         /// <summary>
-        /// 查询运行记录日志
+        /// Query run record logs
         /// </summary>
         /// <param name="sid"></param>
         /// <param name="tid"></param>

@@ -16,19 +16,19 @@ namespace Hos.ScheduleMaster.QuartzHost.Common
     public class QuartzManager
     {
         /// <summary>
-        /// worker访问秘钥
+        /// Worker access key
         /// </summary>
         public static string AccessSecret { get; internal set; }
 
         private QuartzManager() { }
 
         /// <summary>
-        /// 调度器实例
+        /// Scheduler instance
         /// </summary>
         private static IScheduler _scheduler = null;
 
         /// <summary>
-        /// 初始化调度系统
+        /// Initialize the scheduler
         /// </summary>
         public static async Task InitScheduler()
         {
@@ -51,9 +51,9 @@ namespace Hos.ScheduleMaster.QuartzHost.Common
                 await _scheduler.Clear();
                 MarkNode(true);
                 LogHelper.Info("任务调度平台初始化成功！");
-                //启动系统任务
+                //Start system tasks
                 await Start<AppStart.TaskClearJob>("task-clear", "0 0/1 * * * ? *");
-                //恢复任务
+                //Restore tasks
                 RunningRecovery();
             }
             catch (Exception ex)
@@ -64,7 +64,7 @@ namespace Hos.ScheduleMaster.QuartzHost.Common
 
 
         /// <summary>
-        /// 更新节点状态
+        /// Update the node status
         /// </summary>
         /// <param name="isStarted"></param>
         /// <param name="isOnStop"></param>
@@ -96,14 +96,14 @@ namespace Hos.ScheduleMaster.QuartzHost.Common
                     if (isCreate) db.ServerNodes.Add(node);
                     else db.ServerNodes.Update(node);
                     if (db.SaveChanges() > 0) AccessSecret = secret;
-                    //刚启动的节点不可能持有任何锁，释放上次进程意外退出时遗留的锁（#50）
+                    //A node that just started cannot hold any lock; release locks left over when the last process exited unexpectedly (#50)
                     ReleaseLocks(db, setting.IdentityName);
                 }
                 else
                 {
                     if (node != null)
                     {
-                        //只是停止调度（空闲）时保留连接密钥，master还需要用它来重新启动节点；进程退出时断开连接
+                        //When only stopping the scheduler (idle), keep the connection key because master still needs it to restart the node; disconnect when the process exits
                         if (!isOnStop)
                         {
                             node.Status = 1;
@@ -111,20 +111,20 @@ namespace Hos.ScheduleMaster.QuartzHost.Common
                         else
                         {
                             node.AccessSecret = null;
-                            //手动注册的节点重启后不会自己注册，保留节点状态，由master健康检查发现后自动重新连接并恢复（#69）
+                            //A manually registered node does not register itself after a restart, so keep the node status; master's health check finds it, then reconnects and restores it automatically (#69)
                             if (AppCommandResolver.IsAutoRegister()) node.Status = 0;
                         }
                         db.ServerNodes.Update(node);
                         if (db.SaveChanges() > 0 && isOnStop) AccessSecret = string.Empty;
                     }
-                    //释放锁
+                    //Release locks
                     ReleaseLocks(db, setting.IdentityName);
                 }
             }
         }
 
         /// <summary>
-        /// 释放指定节点持有的所有任务锁
+        /// Release all task locks held by the given node
         /// </summary>
         private static int ReleaseLocks(SmDbContext db, string nodeName)
         {
@@ -137,16 +137,16 @@ namespace Hos.ScheduleMaster.QuartzHost.Common
         }
 
         /// <summary>
-        /// 关闭调度系统
+        /// Shut down the scheduler
         /// </summary>
         public static async Task Shutdown(bool isOnStop = false)
         {
             try
             {
-                //判断调度是否已经关闭
+                //Check whether the scheduler is already shut down
                 if (_scheduler != null && !_scheduler.IsShutdown)
                 {
-                    //等待任务运行完成再关闭调度
+                    //Wait for running tasks to finish before shutting down
                     await _scheduler.Clear();
                     await _scheduler.Shutdown(true);
                     _scheduler = null;
@@ -161,7 +161,7 @@ namespace Hos.ScheduleMaster.QuartzHost.Common
         }
 
         /// <summary>
-        /// 启动一个任务，带重试机制
+        /// Start a task, with retries
         /// </summary>
         /// <param name="task"></param>
         /// <returns></returns>
@@ -188,7 +188,7 @@ namespace Hos.ScheduleMaster.QuartzHost.Common
                         LogHelper.Error($"任务启动失败！开始第{i + 1}次重试...", sexp, context.Schedule.Id);
                     }
                 }
-                //最后一次尝试
+                //Last attempt
                 await Start(schedule);
                 return true;
             }
@@ -205,7 +205,7 @@ namespace Hos.ScheduleMaster.QuartzHost.Common
         }
 
         /// <summary>
-        /// 暂停一个任务
+        /// Pause a task
         /// </summary>
         /// <param name="sid"></param>
         /// <returns></returns>
@@ -221,13 +221,13 @@ namespace Hos.ScheduleMaster.QuartzHost.Common
                     var instance = jobDetail.JobDataMap["instance"] as IHosSchedule;
                     CancellationToken token = instance == null ? default : instance.CancellationTokenSource.Token;
 
-                    //任务已经存在则暂停任务
+                    //Pause the task if it exists
                     await _scheduler.PauseJob(jk, token);
                     if (jobDetail.JobType.GetInterface("IInterruptableJob") != null)
                     {
                         await _scheduler.Interrupt(jk, token);
                     }
-                    //发送取消信号
+                    //Send the cancellation signal
                     instance?.CancellationTokenSource.Cancel();
                     LogHelper.Warn($"任务已经暂停运行！", sid);
                     return true;
@@ -242,7 +242,7 @@ namespace Hos.ScheduleMaster.QuartzHost.Common
         }
 
         /// <summary>
-        /// 恢复运行
+        /// Resume a task
         /// </summary>
         /// <param name="sid"></param>
         /// <returns></returns>
@@ -256,12 +256,12 @@ namespace Hos.ScheduleMaster.QuartzHost.Common
                     var jobDetail = await _scheduler.GetJobDetail(jk);
                     var instance = jobDetail.JobDataMap["instance"] as IHosSchedule;
 
-                    //重置token
+                    //Reset the token
                     instance.CancellationTokenSource = new CancellationTokenSource();
                     CancellationToken token = instance.CancellationTokenSource.Token;
                     instance.RunnableInstance.CancellationToken = token;
 
-                    //恢复任务继续执行
+                    //Resume running the task
                     await _scheduler.ResumeJob(jk, token);
                     LogHelper.Info($"任务已经恢复运行！", sid);
                     return true;
@@ -276,7 +276,7 @@ namespace Hos.ScheduleMaster.QuartzHost.Common
         }
 
         /// <summary>
-        /// 停止一个任务
+        /// Stop a task
         /// </summary>
         /// <param name="sid"></param>
         /// <returns></returns>
@@ -290,20 +290,20 @@ namespace Hos.ScheduleMaster.QuartzHost.Common
                 {
                     CancellationToken token = default;
                     var instance = job.JobDataMap["instance"] as IHosSchedule;
-                    //释放资源
+                    //Release resources
                     if (instance != null)
                     {
                         instance.RunnableInstance?.Dispose();
                         instance.Dispose();
                         token = instance.CancellationTokenSource.Token;
                     }
-                    //删除quartz有关设置
+                    //Delete the task's Quartz settings
                     var trigger = new TriggerKey(sid.ToString());
                     await _scheduler.PauseTrigger(trigger, token);
                     await _scheduler.UnscheduleJob(trigger, token);
                     await _scheduler.DeleteJob(jk, token);
                     _scheduler.ListenerManager.RemoveJobListener(sid.ToString());
-                    //发送取消信号
+                    //Send the cancellation signal
                     instance?.CancellationTokenSource.Cancel();
                     LogHelper.Info($"任务已经停止运行！", sid);
                 }
@@ -317,7 +317,7 @@ namespace Hos.ScheduleMaster.QuartzHost.Common
         }
 
         /// <summary>
-        ///立即运行一次任务
+        ///Run the task once now
         /// </summary>
         /// <param name="sid"></param>
         public static async Task<bool> RunOnce(Guid sid)
@@ -336,7 +336,7 @@ namespace Hos.ScheduleMaster.QuartzHost.Common
         }
 
         /// <summary>
-        /// 执行自定义任务类
+        /// Run a custom task class
         /// </summary>
         /// <typeparam name="T"></typeparam>
         /// <param name="identity"></param>
@@ -355,7 +355,7 @@ namespace Hos.ScheduleMaster.QuartzHost.Common
             await _scheduler.ScheduleJob(job, trigger);
         }
 
-        #region 私有方法
+        #region Private methods
 
         private static async Task Start(IHosSchedule schedule)
         {
@@ -368,7 +368,7 @@ namespace Hos.ScheduleMaster.QuartzHost.Common
             {
                 IJobDetail job = JobBuilder.Create().OfType(schedule.GetQuartzJobType()).WithIdentity(jobKey).UsingJobData(map).Build();
 
-                //添加监听器
+                //Add the listener
                 var listener = new JobRunListener(jobKey);
                 listener.OnSuccess += StartedEvent;
                 _scheduler.ListenerManager.AddJobListener(listener, KeyMatcher<JobKey>.KeyEquals(new JobKey(jobKey)));
@@ -395,7 +395,7 @@ namespace Hos.ScheduleMaster.QuartzHost.Common
 
             _ = Task.Run(async () =>
               {
-                  //把任务实例中的日志转到系统日志队列，异常时不能让这个循环退出，否则任务日志会一直堆积（#57）
+                  //Move logs from the task instance to the system log queue; this loop must not exit on an exception, or task logs will keep piling up (#57)
                   while (true)
                   {
                       var instance = schedule.RunnableInstance;
@@ -438,7 +438,7 @@ namespace Hos.ScheduleMaster.QuartzHost.Common
             {
                 if (!CronExpression.IsValidExpression(model.CronExpression))
                 {
-                    throw new Exception("cron表达式验证失败");
+                    throw new Exception("Cron expression validation failed");
                 }
                 CronTriggerImpl trigger = new CronTriggerImpl
                 {
@@ -507,7 +507,7 @@ namespace Hos.ScheduleMaster.QuartzHost.Common
                                     ).ToDictionary(x => x.Id, x => x.Title);
                     return context;
                 }
-                throw new InvalidOperationException($"不存在的任务id：{sid}");
+                throw new InvalidOperationException($"Task id does not exist: {sid}");
             }
         }
 
@@ -517,7 +517,7 @@ namespace Hos.ScheduleMaster.QuartzHost.Common
             using (var scope = new Core.ScopeDbContext())
             {
                 var db = scope.GetDbContext();
-                //每次运行成功后更新任务的运行情况
+                //Update the task's run stats after each successful run
                 var task = db.Schedules.FirstOrDefault(x => x.Id == sid);
                 if (task == null) return;
                 task.LastRunTime = DateTime.Now;
@@ -529,7 +529,7 @@ namespace Hos.ScheduleMaster.QuartzHost.Common
 
         private static void RunningRecovery()
         {
-            //任务恢复：查找那些绑定了本节点并且在状态是运行中的任务执行启动操作
+            //Task recovery: find tasks bound to this node whose status is running, and start them
             using (var scope = ConfigurationCache.RootServiceProvider.CreateScope())
             {
                 var db = scope.ServiceProvider.GetService<SmDbContext>();
@@ -547,7 +547,7 @@ namespace Hos.ScheduleMaster.QuartzHost.Common
 
         #endregion
 
-        #region 邮件模板
+        #region Email templates
 
         public static string GetErrorEmailContent(string sname, Exception ex)
         {
@@ -559,7 +559,7 @@ namespace Hos.ScheduleMaster.QuartzHost.Common
     }
 
     /// <summary>
-    /// 任务运行状态监听器
+    /// Listener for task run status
     /// </summary>
     internal class JobRunListener : IJobListener
     {
@@ -599,7 +599,7 @@ namespace Hos.ScheduleMaster.QuartzHost.Common
                 DateTime? nextTime = utcDate.HasValue ? TimeZoneInfo.ConvertTimeFromUtc(utcDate.Value.DateTime, TimeZoneInfo.Local) : new DateTime?();
                 OnSuccess(Guid.Parse(job.Key.Name), nextTime);
 
-                //子任务触发
+                //Trigger child tasks
                 Task.Run(async () =>
                  {
                      foreach (var item in instance.Children)

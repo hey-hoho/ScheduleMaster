@@ -11,7 +11,7 @@ namespace Hos.ScheduleMaster.Core.Models
     {
         public SystemLogEntity()
         {
-            //this.ScheduleId = Guid.NewGuid();//0表示系统运行日志
+            //this.ScheduleId = Guid.NewGuid();//0 means a system log
             CreateTime = DateTime.Now;
         }
 
@@ -20,68 +20,68 @@ namespace Hos.ScheduleMaster.Core.Models
         public int Id { get; set; }
 
         /// <summary>
-        /// 日志类型
+        /// Log category
         /// </summary>
         [Required]
         [Column("category")]
         public int Category { get; set; }
 
         /// <summary>
-        /// 日志内容
+        /// Log message
         /// </summary>
         [Required]
         [Column("message")]
         public string Message { get; set; }
 
         /// <summary>
-        /// 堆栈信息
+        /// Stack trace
         /// </summary>
         [Column("stacktrace")]
         public string StackTrace { get; set; }
 
         /// <summary>
-        /// 任务id
+        /// Task id
         /// </summary>
         [Column("scheduleid")]
         public Guid? ScheduleId { get; set; }
 
         /// <summary>
-        /// 产生节点
+        /// Node that wrote the log
         /// </summary>
         [Column("node")]
         [MaxLength(100)]
         public string Node { get; set; }
 
         /// <summary>
-        /// 任务运行轨迹
+        /// Task run trace
         /// </summary>
         [Column("traceid")]
         public Guid? TraceId { get; set; }
 
         /// <summary>
-        /// 创建时间
+        /// Creation time
         /// </summary>
         [Column("createtime")]
         public DateTime CreateTime { get; set; }
     }
 
     /// <summary>
-    /// 日志类型枚举
+    /// Log categories
     /// </summary>
     public enum LogCategory
     {
         /// <summary>
-        /// 普通信息
+        /// Information
         /// </summary>
         Info = 1,
 
         /// <summary>
-        /// 警告
+        /// Warning
         /// </summary>
         Warn = 2,
 
         /// <summary>
-        /// 异常
+        /// Error
         /// </summary>
         Error = 3
     }

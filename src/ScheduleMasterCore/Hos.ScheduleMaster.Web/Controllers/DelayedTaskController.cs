@@ -24,7 +24,7 @@ namespace Hos.ScheduleMaster.Web.Controllers
         public INodeService _nodeService { get; set; }
 
         /// <summary>
-        /// 任务列表页面
+        /// Task list page
         /// </summary>
         /// <returns></returns>
         public ActionResult Index()
@@ -34,7 +34,7 @@ namespace Hos.ScheduleMaster.Web.Controllers
         }
 
         /// <summary>
-        /// 查询分页数据
+        /// Query paged data
         /// </summary>
         /// <param name="name"></param>
         /// <returns></returns>
@@ -67,7 +67,7 @@ namespace Hos.ScheduleMaster.Web.Controllers
         }
 
         /// <summary>
-        /// 创建页面
+        /// Create page
         /// </summary>
         /// <returns></returns>
         public ActionResult Create()
@@ -77,7 +77,7 @@ namespace Hos.ScheduleMaster.Web.Controllers
         }
 
         /// <summary>
-        /// 创建页面提交
+        /// Create page submit
         /// </summary>
         /// <returns></returns>
         [HttpPost]
@@ -99,7 +99,7 @@ namespace Hos.ScheduleMaster.Web.Controllers
         }
 
         /// <summary>
-        /// 详情页面
+        /// Detail page
         /// </summary>
         /// <param name="sid"></param>
         /// <returns></returns>
@@ -114,7 +114,7 @@ namespace Hos.ScheduleMaster.Web.Controllers
         }
 
         /// <summary>
-        /// 执行一个任务
+        /// Execute a task
         /// </summary>
         /// <param name="id"></param>
         /// <returns></returns>
@@ -126,7 +126,7 @@ namespace Hos.ScheduleMaster.Web.Controllers
         }
 
         /// <summary>
-        /// 重置一个任务
+        /// Reset a task
         /// </summary>
         /// <param name="id"></param>
         /// <returns></returns>
@@ -138,7 +138,7 @@ namespace Hos.ScheduleMaster.Web.Controllers
         }
 
         /// <summary>
-        /// 作废任务
+        /// Void a task
         /// </summary>
         /// <param name="id"></param>
         /// <returns></returns>

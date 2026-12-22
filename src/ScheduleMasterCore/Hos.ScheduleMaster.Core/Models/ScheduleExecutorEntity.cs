@@ -14,13 +14,13 @@ namespace Hos.ScheduleMaster.Core.Models
         public int Id { get; set; }
 
         /// <summary>
-        /// 任务id
+        /// Task id
         /// </summary>
         [Column("scheduleid")]
         public Guid ScheduleId { get; set; }
 
         /// <summary>
-        /// worker名称
+        /// Worker name
         /// </summary>
         [Column("workername")]
         [MaxLength(100)]

@@ -16,107 +16,107 @@ namespace Hos.ScheduleMaster.Core.Models
         }
 
         /// <summary>
-        /// 任务id
+        /// Task id
         /// </summary>
         [Key]
         [Column("id")]
         public Guid Id { get; set; }
 
         /// <summary>
-        /// 应用来源
+        /// Source application
         /// </summary>
         [Required, MaxLength(50)]
         [Column("sourceapp")]
         public string SourceApp { get; set; }
 
         /// <summary>
-        /// 主题，用来标记分组
+        /// Topic, used to group tasks
         /// </summary>
         [Required, MaxLength(100)]
         [Column("topic")]
         public string Topic { get; set; }
 
         /// <summary>
-        /// 关键字，方便任务跟踪
+        /// Key, used to track the task
         /// </summary>
         [Required, MaxLength(100)]
         [Column("contentkey")]
         public string ContentKey { get; set; }
 
         /// <summary>
-        /// 延迟的间隔时间，单位是秒
+        /// Delay in seconds
         /// </summary>
         [Required]
         [Column("delaytimespan")]
         public int DelayTimeSpan { get; set; }
 
         /// <summary>
-        /// 延迟的绝对时间
+        /// Absolute time to run at
         /// </summary>
         [Required]
         [Column("delayabsolutetime")]
         public DateTime DelayAbsoluteTime { get; set; }
 
         /// <summary>
-        /// 任务创建时间
+        /// Time the task was created
         /// </summary>
         [Column("createtime")]
         public DateTime CreateTime { get; set; }
 
         /// <summary>
-        /// 创建人用户名
+        /// User name of the creator
         /// </summary>
         [MaxLength(50)]
         [Column("createusername")]
         public string CreateUserName { get; set; }
 
         /// <summary>
-        /// 最后执行时间
+        /// Last run time
         /// </summary>
         [Column("executetime")]
         public DateTime? ExecuteTime { get; set; }
 
         /// <summary>
-        /// 执行成功时间
+        /// Time of the successful run
         /// </summary>
         [Column("finishtime")]
         public DateTime? FinishTime { get; set; }
 
         /// <summary>
-        /// 任务状态 0-已作废 1-已创建 2-已就绪 3-执行成功 4-异常
+        /// Task status 0-cancelled 1-created 2-ready 3-succeeded 4-error
         /// </summary>
         [Column("status")]
         public int Status { get; set; }
 
         /// <summary>
-        /// 失败重试次数
+        /// Number of retries after failure
         /// </summary>
         [Column("failedretrys")]
         public int FailedRetrys { get; set; }
 
         /// <summary>
-        /// 备注
+        /// Remark
         /// </summary>
         [MaxLength(255)]
         [Column("remark")]
         public string Remark { get; set; }
 
         /// <summary>
-        /// 回调URL
+        /// Callback URL
         /// </summary>
         [Required, MaxLength(255)]
         [Column("notifyurl")]
         public string NotifyUrl { get; set; }
 
         /// <summary>
-        /// 回调的数据格式
+        /// Content type of the callback
         /// </summary>
         [Required, MaxLength(50)]
         [Column("notifydatatype")]
         public string NotifyDataType { get; set; }
 
         /// <summary>
-        /// 回调参数
+        /// Callback data
         /// </summary>
         [Required, MaxLength(1000)]
         [Column("notifybody")]
@@ -125,36 +125,36 @@ namespace Hos.ScheduleMaster.Core.Models
     }
 
     /// <summary>
-    /// 延时任务状态
+    /// Delayed task status
     /// </summary>
     public enum ScheduleDelayStatus
     {
         /// <summary>
-        /// 已作废
+        /// Cancelled
         /// </summary>
         [Description("已作废")]
         Deleted = 0,
 
         /// <summary>
-        /// 已创建
+        /// Created
         /// </summary>
         [Description("已创建")]
         Created = 1,
 
         /// <summary>
-        /// 已就绪
+        /// Ready
         /// </summary>
         [Description("已就绪")]
         Ready = 2,
 
         /// <summary>
-        /// 执行成功
+        /// Succeeded
         /// </summary>
         [Description("执行成功")]
         Successed = 3,
 
         /// <summary>
-        /// 异常
+        /// Error
         /// </summary>
         [Description("异常")]
         Failed = 4

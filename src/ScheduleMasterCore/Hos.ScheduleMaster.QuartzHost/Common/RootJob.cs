@@ -9,10 +9,10 @@ using Quartz;
 namespace Hos.ScheduleMaster.QuartzHost.Common
 {
     /// <summary>
-    /// 这个是quartz直接调用的公共job
+    /// The common job that Quartz calls directly
     /// by hoho
     /// </summary>
-    //禁止多实例并发执行
+    //Do not allow concurrent execution of multiple instances
     [DisallowConcurrentExecution]
     public abstract class RootJob : IJob
     {
@@ -58,20 +58,20 @@ namespace Hos.ScheduleMaster.QuartzHost.Common
                 {
                     await _tracer.Begin(traceId, context.JobDetail.Key.Name);
 
-                    //执行
+                    //Run
                     OnExecuting(tctx);
 
                     double elapsed = await _tracer.Complete(ScheduleRunResult.Success);
 
                     LogHelper.Info($"任务[{instance.Main.Title}]运行成功！用时{elapsed.ToString()}ms", _sid, traceId);
-                    //保存运行结果用于子任务触发
+                    //Save the run result for triggering child tasks
                     context.Result = tctx.Result;
                 }
                 catch (RunConflictException conflict)
                 {
                     await _tracer.Complete(ScheduleRunResult.Conflict);
                     LogHelper.Warn($"任务[{instance.Main.Title}]{conflict.Message}。", _sid);
-                    //交给JobListener处理，不能当作运行成功
+                    //Leave it to JobListener; it must not count as a successful run
                     throw new JobExecutionException(conflict, false);
                 }
                 catch (Exception e)
@@ -79,8 +79,8 @@ namespace Hos.ScheduleMaster.QuartzHost.Common
                     await _tracer.Complete(ScheduleRunResult.Failed);
 
                     LogHelper.Error($"任务\"{instance.Main.Title}\"运行失败！", e, _sid, traceId);
-                    //这里抛出的异常会在JobListener的JobWasExecuted事件中接住
-                    //如果吃掉异常会导致程序误以为本次任务执行成功
+                    //Exceptions thrown here are caught in JobListener's JobWasExecuted event
+                    //Swallowing the exception would make the program think this run succeeded
                     throw new BusinessRunException(e);
                 }
                 finally

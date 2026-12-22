@@ -12,7 +12,7 @@ namespace Hos.ScheduleMaster.Core.Services
     public class AccountService : BaseService, IAccountService
     {
         /// <summary>
-        /// 用户名和密码登录判断
+        /// Check a user name and password for login
         /// </summary>
         /// <param name="userName"></param>
         /// <param name="password"></param>
@@ -25,7 +25,7 @@ namespace Hos.ScheduleMaster.Core.Services
             {
                 return null;
             }
-            //更新登录时间
+            //Update the last login time
             user.LastLoginTime = DateTime.Now;
             _repositoryFactory.SystemUsers.Update(user, "LastLoginTime");
             _unitOfWork.Commit();
@@ -33,7 +33,7 @@ namespace Hos.ScheduleMaster.Core.Services
         }
 
         /// <summary>
-        /// 根据id查询用户
+        /// Get a user by id
         /// </summary>
         /// <param name="id"></param>
         /// <returns></returns>
@@ -43,7 +43,7 @@ namespace Hos.ScheduleMaster.Core.Services
         }
 
         /// <summary>
-        /// 使用用户名查找用户
+        /// Find a user by user name
         /// </summary>
         /// <param name="name"></param>
         /// <returns></returns>
@@ -53,7 +53,7 @@ namespace Hos.ScheduleMaster.Core.Services
         }
 
         /// <summary>
-        /// 查询用户分页数据
+        /// Get a page of users
         /// </summary>
         /// <param name="pager"></param>
         /// <returns></returns>
@@ -63,7 +63,7 @@ namespace Hos.ScheduleMaster.Core.Services
         }
 
         /// <summary>
-        /// 查询所有未删除的用户
+        /// Get all users that are not deleted
         /// </summary>
         /// <returns></returns>
         public List<SystemUserEntity> GetUserAll()
@@ -72,7 +72,7 @@ namespace Hos.ScheduleMaster.Core.Services
         }
 
         /// <summary>
-        /// 判断用户名时候已存在
+        /// Check whether a user name already exists
         /// </summary>
         /// <param name="userName"></param>
         /// <param name="id"></param>
@@ -91,7 +91,7 @@ namespace Hos.ScheduleMaster.Core.Services
         }
 
         /// <summary>
-        /// 新增用户
+        /// Add a user
         /// </summary>
         /// <param name="model"></param>
         /// <returns></returns>
@@ -105,7 +105,7 @@ namespace Hos.ScheduleMaster.Core.Services
         }
 
         /// <summary>
-        /// 编辑用户信息
+        /// Edit user details
         /// </summary>
         /// <param name="model"></param>
         /// <returns></returns>
@@ -122,7 +122,7 @@ namespace Hos.ScheduleMaster.Core.Services
         }
 
         /// <summary>
-        /// 更新用户状态
+        /// Update user status
         /// </summary>
         /// <param name="id"></param>
         /// <param name="status"></param>
@@ -137,7 +137,7 @@ namespace Hos.ScheduleMaster.Core.Services
         }
 
         /// <summary>
-        /// 修改用户密码
+        /// Change a user's password
         /// </summary>
         /// <param name="id"></param>
         /// <param name="password"></param>
@@ -154,7 +154,7 @@ namespace Hos.ScheduleMaster.Core.Services
         }
 
         /// <summary>
-        /// 查询指定用户状态数量
+        /// Count users with the given status
         /// </summary>
         /// <param name="status"></param>
         /// <returns></returns>

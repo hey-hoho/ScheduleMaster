@@ -11,7 +11,7 @@ namespace Hos.ScheduleMaster.Core.Dto
     {
 
         /// <summary>
-        /// 执行worker
+        /// Workers that run the task
         /// </summary>
         public List<string> Executors { get; set; }
     }

@@ -27,7 +27,7 @@ namespace Hos.ScheduleMaster.Core.Services
         }
 
         /// <summary>
-        /// 查询节点分页数据
+        /// Get a page of nodes
         /// </summary>
         /// <param name="pager"></param>
         /// <returns></returns>
@@ -37,7 +37,7 @@ namespace Hos.ScheduleMaster.Core.Services
         }
 
         /// <summary>
-        /// 通过节点名称查询节点信息
+        /// Get a node by name
         /// </summary>
         /// <param name="name"></param>
         /// <returns></returns>
@@ -47,7 +47,7 @@ namespace Hos.ScheduleMaster.Core.Services
         }
 
         /// <summary>
-        /// 添加节点
+        /// Add a node
         /// </summary>
         /// <param name="entity"></param>
         /// <returns></returns>
@@ -59,7 +59,7 @@ namespace Hos.ScheduleMaster.Core.Services
         }
 
         /// <summary>
-        /// 修改节点
+        /// Edit a node
         /// </summary>
         /// <param name="entity"></param>
         /// <returns></returns>
@@ -79,7 +79,7 @@ namespace Hos.ScheduleMaster.Core.Services
         }
 
         /// <summary>
-        /// 删除一个节点
+        /// Delete a node
         /// </summary>
         /// <param name="name"></param>
         /// <returns></returns>
@@ -96,7 +96,7 @@ namespace Hos.ScheduleMaster.Core.Services
         }
 
         /// <summary>
-        /// 查询指定worker状态数量
+        /// Count workers with the given status
         /// </summary>
         /// <param name="status"></param>
         /// <returns></returns>
@@ -111,7 +111,7 @@ namespace Hos.ScheduleMaster.Core.Services
         }
 
         /// <summary>
-        /// 查询所有worker列表
+        /// Get all workers
         /// </summary>
         /// <returns></returns>
         public List<ServerNodeEntity> QueryWorkerList()
@@ -121,10 +121,10 @@ namespace Hos.ScheduleMaster.Core.Services
         }
 
         /// <summary>
-        /// 节点操作
+        /// Operate on a node
         /// </summary>
         /// <param name="nodeName"></param>
-        /// <param name="status">1-连接 2-空闲 3-运行</param>
+        /// <param name="status">1-connect 2-idle 3-running</param>
         /// <returns></returns>
         public async Task<bool> NodeSwich(string nodeName, int status)
         {
@@ -144,7 +144,7 @@ namespace Hos.ScheduleMaster.Core.Services
                             {
                                 AccessSecret = result.content,
                                 LastUpdateTime = DateTime.Now,
-                                Status = 1//连接成功更新为空闲状态
+                                Status = 1//Connected, set to idle
                             });
                             await _unitOfWork.CommitAsync();
                         }
@@ -169,7 +169,7 @@ namespace Hos.ScheduleMaster.Core.Services
         }
 
         /// <summary>
-        /// 查询指定任务正在运行状态的worker列表
+        /// Get the workers running the given task
         /// </summary>
         /// <param name="sid"></param>
         /// <returns></returns>
@@ -183,7 +183,7 @@ namespace Hos.ScheduleMaster.Core.Services
         }
 
         /// <summary>
-        /// 查询所有可用worker节点
+        /// Get all available workers
         /// </summary>
         /// <returns></returns>
         public List<ServerNodeEntity> GetAllAvaliableWorker()
@@ -195,7 +195,7 @@ namespace Hos.ScheduleMaster.Core.Services
         }
 
         /// <summary>
-        /// 获取指定数量的可用worker（根据权重选择）
+        /// Get the given number of available workers (chosen by weight)
         /// </summary>
         /// <param name="sid"></param>
         /// <param name="size"></param>
@@ -221,14 +221,14 @@ namespace Hos.ScheduleMaster.Core.Services
         }
 
         /// <summary>
-        /// 根据权重比例选择一个worker
+        /// Pick a worker in proportion to weight
         /// </summary>
         /// <param name="list"></param>
         /// <returns></returns>
         public ServerNodeEntity WorkerSelect(List<ServerNodeEntity> list)
         {
             list = list.OrderBy(x => x.Priority).ToList();
-            //根据节点权重来选择一个节点运行
+            //Pick a node to run on by node weight
             int[] arry = new int[list.Count + 1];
             arry[0] = 0;
             for (int i = 0; i < list.Count; i++)
@@ -251,7 +251,7 @@ namespace Hos.ScheduleMaster.Core.Services
 
 
         /// <summary>
-        /// worker健康检查
+        /// Worker health check
         /// </summary>
         public void WorkerHealthCheck()
         {
@@ -260,10 +260,10 @@ namespace Hos.ScheduleMaster.Core.Services
             {
                 return;
             }
-            //允许最大失败次数
+            //Maximum number of failures allowed
             int allowMaxFailed = ConfigurationCache.GetField<int>("System_WorkerUnHealthTimes");
             if (allowMaxFailed <= 0) allowMaxFailed = 3;
-            //每个节点使用独立的client并行检查（原来共用一个client，在异步回调中会互相覆盖目标节点）
+            //Check nodes in parallel, each with its own client (a shared client used to overwrite the target node in async callbacks)
             Task.WaitAll(workers.Select(w => CheckWorker(w, allowMaxFailed)).ToArray());
         }
 
@@ -275,7 +275,7 @@ namespace Hos.ScheduleMaster.Core.Services
                 {
                     var db = scope.GetDbContext();
                     var client = new ServerClient(_httpClientFactory) { Server = w };
-                    //初始化计数器
+                    //Initialize the counter
                     ConfigurationCache.WorkerUnHealthCounter.TryAdd(w.NodeName, 0);
                     var status = await client.CheckHealth();
                     if (status == WorkerHealthStatus.Disconnected && await Reconnect(db, client, w))
@@ -291,14 +291,14 @@ namespace Hos.ScheduleMaster.Core.Services
                         ConfigurationCache.WorkerUnHealthCounter[w.NodeName] = 0;
                         return;
                     }
-                    //获取已失败次数
+                    //Get the failure count
                     int failedCount = ConfigurationCache.WorkerUnHealthCounter[w.NodeName] + 1;
                     if (failedCount >= allowMaxFailed)
                     {
-                        w.Status = 0;//标记下线，实际上可能存在因为网络抖动等原因导致检查失败但worker进程还在运行的情况
+                        w.Status = 0;//Mark offline; the check may fail because of network glitches etc. while the worker process is still running
                         w.AccessSecret = null;
                         db.ServerNodes.Update(w);
-                        //释放该节点占据的锁
+                        //Release the locks held by the node
                         var locks = db.ScheduleLocks.Where(x => x.LockedNode == w.NodeName && x.Status == 1).ToList();
                         locks.ForEach(x =>
                         {
@@ -308,7 +308,7 @@ namespace Hos.ScheduleMaster.Core.Services
                         });
                         await db.SaveChangesAsync();
                         Log.LogHelper.Warn($"节点[{w.NodeName}]连续{failedCount}次健康检查失败，已标记为下线。");
-                        //重置计数器
+                        //Reset the counter
                         ConfigurationCache.WorkerUnHealthCounter[w.NodeName] = 0;
                     }
                     else
@@ -324,8 +324,8 @@ namespace Hos.ScheduleMaster.Core.Services
         }
 
         /// <summary>
-        /// worker进程在运行但已经和master断开了连接（手动注册的节点重启后会出现这种情况），
-        /// 自动重新连接，并恢复到断开前的状态（#69）
+        /// The worker process is running but has lost its connection to the master (happens after a manually registered node restarts):
+        /// reconnect it automatically and restore the state it had before (#69)
         /// </summary>
         private async Task<bool> Reconnect(SmDbContext db, ServerClient client, ServerNodeEntity w)
         {
@@ -344,7 +344,7 @@ namespace Hos.ScheduleMaster.Core.Services
             Log.LogHelper.Info($"节点[{w.NodeName}]已断开连接，已自动重新连接。");
             if (wasRunning)
             {
-                //启动后worker会自己更新节点状态并恢复运行中的任务
+                //Once started, the worker updates its node status and resumes its running tasks itself
                 if (await client.StartUp())
                 {
                     Log.LogHelper.Info($"节点[{w.NodeName}]已自动恢复运行。");

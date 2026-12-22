@@ -24,7 +24,7 @@ namespace Hos.ScheduleMaster.Core.Services
         public WorkerDispatcher _workerDispatcher { get; set; }
 
         /// <summary>
-        /// 查询所有未删除的任务
+        /// Get all tasks that are not deleted
         /// </summary>
         /// <returns></returns>
         public List<ScheduleEntity> QueryAll()
@@ -33,7 +33,7 @@ namespace Hos.ScheduleMaster.Core.Services
         }
 
         /// <summary>
-        /// 查询任务列表
+        /// Get a page of tasks
         /// </summary>
         /// <param name="pager"></param>
         /// <param name="userId"></param>
@@ -75,7 +75,7 @@ namespace Hos.ScheduleMaster.Core.Services
         }
 
         /// <summary>
-        /// 查看指定用户的监护任务
+        /// Get the tasks guarded by the given user
         /// </summary>
         /// <param name="userId"></param>
         /// <param name="pager"></param>
@@ -93,7 +93,7 @@ namespace Hos.ScheduleMaster.Core.Services
         }
 
         /// <summary>
-        /// id查询任务
+        /// Get a task by id
         /// </summary>
         /// <param name="sid"></param>
         /// <returns></returns>
@@ -103,7 +103,7 @@ namespace Hos.ScheduleMaster.Core.Services
         }
 
         /// <summary>
-        /// 查询任务详细信息
+        /// Get task details
         /// </summary>
         /// <param name="sid"></param>
         /// <returns></returns>
@@ -132,7 +132,7 @@ namespace Hos.ScheduleMaster.Core.Services
         }
 
         /// <summary>
-        /// 查询指定状态的任务数量
+        /// Count tasks with the given status
         /// </summary>
         /// <param name="status"></param>
         /// <returns></returns>
@@ -148,7 +148,7 @@ namespace Hos.ScheduleMaster.Core.Services
 
 
         /// <summary>
-        /// 查询指定运行状态数量
+        /// Count runs with the given result
         /// </summary>
         /// <param name="status"></param>
         /// <returns></returns>
@@ -171,7 +171,7 @@ namespace Hos.ScheduleMaster.Core.Services
         }
 
         /// <summary>
-        /// 查询运行情况周报表
+        /// Get the weekly run report
         /// </summary>
         /// <param name="status"></param>
         /// <returns></returns>
@@ -203,7 +203,7 @@ namespace Hos.ScheduleMaster.Core.Services
         }
 
         /// <summary>
-        /// 查询任务的http配置
+        /// Get the HTTP settings of a task
         /// </summary>
         /// <param name="sid"></param>
         /// <returns></returns>
@@ -213,7 +213,7 @@ namespace Hos.ScheduleMaster.Core.Services
         }
 
         /// <summary>
-        /// 查询任务的监护人
+        /// Get the guardians of a task
         /// </summary>
         /// <param name="sid"></param>
         /// <returns></returns>
@@ -223,7 +223,7 @@ namespace Hos.ScheduleMaster.Core.Services
         }
 
         /// <summary>
-        /// 查询任务指派的运行节点
+        /// Get the nodes assigned to run a task
         /// </summary>
         /// <param name="sid"></param>
         /// <returns></returns>
@@ -233,7 +233,7 @@ namespace Hos.ScheduleMaster.Core.Services
         }
 
         /// <summary>
-        /// 查询任务的子级任务
+        /// Get the child tasks of a task
         /// </summary>
         /// <param name="sid"></param>
         /// <returns></returns>
@@ -243,7 +243,7 @@ namespace Hos.ScheduleMaster.Core.Services
         }
 
         /// <summary>
-        /// 添加一个任务
+        /// Add a task
         /// </summary>
         /// <param name="model"></param>
         /// <param name="httpOption"></param>
@@ -255,7 +255,7 @@ namespace Hos.ScheduleMaster.Core.Services
         {
             if (executors == null || !executors.Any())
             {
-                //没有指定worker就根据权重选择2个
+                //If no worker is given, pick 2 by weight
                 executors = _nodeService.GetAvaliableWorkerByPriority(null, 2).Select(x => x.NodeName).ToList();
             }
             if (!executors.Any())
@@ -268,23 +268,23 @@ namespace Hos.ScheduleMaster.Core.Services
             {
                 model.CreateUserId = user.Id;
             }
-            //保存主信息
+            //Save the task
             _repositoryFactory.Schedules.Add(model);
-            //创建并保存任务锁
+            //Create and save the task lock
             _repositoryFactory.ScheduleLocks.Add(new ScheduleLockEntity { ScheduleId = model.Id, Status = 0 });
-            //保存http数据
+            //Save the HTTP settings
             if (httpOption != null)
             {
                 httpOption.ScheduleId = model.Id;
                 _repositoryFactory.ScheduleHttpOptions.Add(httpOption);
             }
-            //保存运行节点
+            //Save the assigned workers
             _repositoryFactory.ScheduleExecutors.AddRange(executors.Select(x => new ScheduleExecutorEntity
             {
                 ScheduleId = model.Id,
                 WorkerName = x
             }));
-            //保存监护人
+            //Save the guardians
             if (keepers != null && keepers.Count > 0)
             {
                 _repositoryFactory.ScheduleKeepers.AddRange(keepers.Select(x => new ScheduleKeeperEntity
@@ -293,7 +293,7 @@ namespace Hos.ScheduleMaster.Core.Services
                     UserId = x
                 }));
             }
-            //保存子任务
+            //Save the child tasks
             if (nexts != null && nexts.Count > 0)
             {
                 _repositoryFactory.ScheduleReferences.AddRange(nexts.Select(x => new ScheduleReferenceEntity
@@ -302,7 +302,7 @@ namespace Hos.ScheduleMaster.Core.Services
                     ChildId = x
                 }));
             }
-            //事务提交
+            //Commit the transaction
             if (_unitOfWork.Commit() > 0)
             {
                 return ServiceResult(ResultStatus.Success, "任务创建成功!", model.Id);
@@ -311,7 +311,7 @@ namespace Hos.ScheduleMaster.Core.Services
         }
 
         /// <summary>
-        /// 编辑任务信息
+        /// Edit a task
         /// </summary>
         /// <param name="model"></param>
         /// <returns></returns>
@@ -378,7 +378,7 @@ namespace Hos.ScheduleMaster.Core.Services
         }
 
         /// <summary>
-        /// 恢复运行中的任务
+        /// Resume running tasks
         /// </summary>
         public void RunningRecovery()
         {
@@ -390,7 +390,7 @@ namespace Hos.ScheduleMaster.Core.Services
         }
 
         /// <summary>
-        /// 启动一个任务
+        /// Start a task
         /// </summary>
         /// <param name="model"></param>
         /// <returns></returns>
@@ -405,17 +405,17 @@ namespace Hos.ScheduleMaster.Core.Services
             {
                 return ServiceResult(ResultStatus.Failed, "任务结束时间不能小于当前时间！");
             }
-            //停止时worker可能不可用而残留了旧的任务实例，worker发现实例已存在就不会重新加载，
-            //这里先清理一次，保证按最新的配置和程序包启动
+            //A worker may have been unavailable at stop time and still hold the old task instance; a worker that finds an existing instance does not reload it,
+            //so clean up first to make sure the task starts with the latest settings and package
             try
             {
                 await _workerDispatcher.ScheduleStop(model.Id);
             }
             catch (Exception)
             {
-                //没有可用的worker或者请求失败，都交给后面的InnerStart处理
+                //No available worker or a failed request is handled by InnerStart below
             }
-            //任务处于停止状态，重置任务锁，避免之前的节点异常时遗留的锁导致任务永远无法执行（#50）
+            //The task is stopped, so reset its lock, in case a lock left by a failed node keeps the task from ever running (#50)
             _repositoryFactory.ScheduleLocks.UpdateBy(x => x.ScheduleId == model.Id && x.Status != 0, x => new ScheduleLockEntity
             {
                 Status = 0,
@@ -426,11 +426,11 @@ namespace Hos.ScheduleMaster.Core.Services
         }
         private async Task<ServiceResponseMessage> InnerStart(Guid sid)
         {
-            //启动任务
+            //Start the task
             bool success = await _workerDispatcher.ScheduleStart(sid);
             if (success)
             {
-                //启动成功后更新任务状态为运行中
+                //Once started, set the task status to running
                 _repositoryFactory.Schedules.UpdateBy(m => m.Id == sid, m => new ScheduleEntity
                 {
                     Status = (int)ScheduleStatus.Running
@@ -455,7 +455,7 @@ namespace Hos.ScheduleMaster.Core.Services
         }
 
         /// <summary>
-        /// 暂停一个任务
+        /// Pause a task
         /// </summary>
         /// <param name="sid"></param>
         /// <returns></returns>
@@ -467,7 +467,7 @@ namespace Hos.ScheduleMaster.Core.Services
                 bool success = await _workerDispatcher.SchedulePause(sid);
                 if (success)
                 {
-                    //暂停成功后更新任务状态为已暂停
+                    //Once paused, set the task status to paused
                     _repositoryFactory.Schedules.UpdateBy(m => m.Id == task.Id, m => new ScheduleEntity
                     {
                         Status = (int)ScheduleStatus.Paused,
@@ -489,7 +489,7 @@ namespace Hos.ScheduleMaster.Core.Services
         }
 
         /// <summary>
-        /// 恢复一个任务
+        /// Resume a task
         /// </summary>
         /// <param name="sid"></param>
         /// <returns></returns>
@@ -501,7 +501,7 @@ namespace Hos.ScheduleMaster.Core.Services
                 bool success = await _workerDispatcher.ScheduleResume(sid);
                 if (success)
                 {
-                    //恢复运行后更新任务状态为运行中
+                    //Once resumed, set the task status to running
                     _repositoryFactory.Schedules.UpdateBy(m => m.Id == task.Id, m => new ScheduleEntity
                     {
                         Status = (int)ScheduleStatus.Running
@@ -522,7 +522,7 @@ namespace Hos.ScheduleMaster.Core.Services
         }
 
         /// <summary>
-        /// 执行一次任务
+        /// Run a task once
         /// </summary>
         /// <param name="sid"></param>
         /// <returns></returns>
@@ -545,7 +545,7 @@ namespace Hos.ScheduleMaster.Core.Services
         }
 
         /// <summary>
-        /// 停止一个任务
+        /// Stop a task
         /// </summary>
         /// <param name="sid"></param>
         /// <returns></returns>
@@ -565,7 +565,7 @@ namespace Hos.ScheduleMaster.Core.Services
                 }
                 if (success)
                 {
-                    //更新任务状态为已停止
+                    //Set the task status to stopped
                     _repositoryFactory.Schedules.UpdateBy(m => m.Id == task.Id, m => new ScheduleEntity
                     {
                         Status = (int)ScheduleStatus.Stop,
@@ -583,7 +583,7 @@ namespace Hos.ScheduleMaster.Core.Services
         }
 
         /// <summary>
-        /// 删除一个任务
+        /// Delete a task
         /// </summary>
         /// <param name="sid"></param>
         /// <returns></returns>
@@ -594,13 +594,13 @@ namespace Hos.ScheduleMaster.Core.Services
             {
                 if (task.Status == (int)ScheduleStatus.Stop)
                 {
-                    //停止状态下的才能删除
+                    //Only a stopped task can be deleted
                     _repositoryFactory.Schedules.UpdateBy(m => m.Id == task.Id, m => new ScheduleEntity
                     {
                         Status = (int)ScheduleStatus.Deleted,
                         NextRunTime = null
                     });
-                    //删除关联数据
+                    //Delete related data
                     _repositoryFactory.ScheduleHttpOptions.DeleteBy(x => x.ScheduleId == sid);
                     _repositoryFactory.ScheduleExecutors.DeleteBy(x => x.ScheduleId == sid);
                     _repositoryFactory.ScheduleKeepers.DeleteBy(x => x.ScheduleId == sid);
@@ -617,7 +617,7 @@ namespace Hos.ScheduleMaster.Core.Services
         }
 
         /// <summary>
-        /// 查询运行记录分页信息
+        /// Get a page of run records
         /// </summary>
         /// <param name="pager"></param>
         /// <returns></returns>
@@ -629,7 +629,7 @@ namespace Hos.ScheduleMaster.Core.Services
         }
 
         /// <summary>
-        /// 查询运行记录日志
+        /// Get the logs of a run
         /// </summary>
         /// <param name="pager"></param>
         /// <returns></returns>
@@ -639,7 +639,7 @@ namespace Hos.ScheduleMaster.Core.Services
         }
 
         /// <summary>
-        /// 添加一条运行记录
+        /// Add a run record
         /// </summary>
         /// <param name="sid"></param>
         /// <returns></returns>
@@ -659,7 +659,7 @@ namespace Hos.ScheduleMaster.Core.Services
         }
 
         /// <summary>
-        /// 更新运行记录
+        /// Update a run record
         /// </summary>
         /// <param name="traceId"></param>
         /// <param name="timeSpan"></param>

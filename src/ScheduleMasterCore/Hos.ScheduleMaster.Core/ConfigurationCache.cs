@@ -19,14 +19,14 @@ namespace Hos.ScheduleMaster.Core
 
         static ConfigurationCache()
         {
-            //初始分配100个容量，避免配置项多了以后频繁扩容，100基本够用了
-            //并发级别为1，表示仅允许1个线程同时更新
+            //Start with a capacity of 100 to avoid frequent resizing as configs grow; 100 is enough in practice
+            //Concurrency level 1 means only one thread updates at a time
             _cacheContainer = new ConcurrentDictionary<string, string>(1, 100);
             WorkerUnHealthCounter = new ConcurrentDictionary<string, int>(1, 16);
         }
 
         /// <summary>
-        /// 配置节点信息
+        /// Node configuration
         /// </summary>
         /// <param name="configuration"></param>
         public static void SetNode(IConfiguration configuration)
@@ -67,7 +67,7 @@ namespace Hos.ScheduleMaster.Core
         }
 
         /// <summary>
-        /// 配置节点信息
+        /// Node configuration
         /// </summary>
         /// <param name="model"></param>
         public static void SetNode(Models.ServerNodeEntity model)
@@ -117,9 +117,9 @@ namespace Hos.ScheduleMaster.Core
             }
         }
 
-        #region 配置项key
+        #region Config keys
 
-        #region 邮件相关
+        #region Email
 
         public const string Email_SmtpServer = "Email_SmtpServer";
 
@@ -140,14 +140,14 @@ namespace Hos.ScheduleMaster.Core
         private static List<string> CommandLineArgs = Environment.GetCommandLineArgs().ToList();
 
         /// <summary>
-        /// 判断应用是否自动注册节点信息
+        /// Whether the app registers its node automatically
         /// </summary>
         /// <returns></returns>
         public static bool IsAutoRegister()
         {
-            //优先读取环境参数
+            //Read the environment variable first
             string option = Environment.GetEnvironmentVariable("SMCORE_AUTOR");
-            //再看命令行参数中是否也有设置
+            //Then check whether it is also set in the command-line arguments
             string cmdArg = GetCommandLineArgsValue("autor");
             if (!string.IsNullOrEmpty(cmdArg))
             {
@@ -157,14 +157,14 @@ namespace Hos.ScheduleMaster.Core
         }
 
         /// <summary>
-        /// 非自动注册模式下要绑定的master名称
+        /// Name of the master to bind to when not registering automatically
         /// </summary>
         /// <returns></returns>
         public static string GetTargetMasterName()
         {
-            //优先读取环境参数
+            //Read the environment variable first
             string option = Environment.GetEnvironmentVariable("SMCORE_WORKEROF");
-            //再看命令行参数中是否也有设置
+            //Then check whether it is also set in the command-line arguments
             string cmdArg = GetCommandLineArgsValue("workerof");
             if (!string.IsNullOrEmpty(cmdArg))
             {
@@ -174,7 +174,7 @@ namespace Hos.ScheduleMaster.Core
         }
 
         /// <summary>
-        /// 获取命令行参数值
+        /// Get a command-line argument value
         /// </summary>
         /// <param name="key"></param>
         /// <returns></returns>
@@ -220,7 +220,7 @@ namespace Hos.ScheduleMaster.Core
         public string ConnectionString { get; set; }
 
         /// <summary>
-        /// 数据库版本
+        /// Database version
         /// </summary>
         public string Version { get; set; }
     }

@@ -7,7 +7,7 @@ namespace Hos.ScheduleMaster.Core.Common
 {
 
     /// <summary>
-    /// 列表分页器
+    /// List pager
     /// by hoho
     /// </summary>
     public class ListPager<TModel>
@@ -19,17 +19,17 @@ namespace Hos.ScheduleMaster.Core.Common
         }
 
         /// <summary>
-        /// 当前页码
+        /// Current page number
         /// </summary>
         public int PageIndex { get; private set; }
 
         /// <summary>
-        /// 每页数据条数
+        /// Number of rows per page
         /// </summary>
         public int PageSize { get; private set; }
 
         /// <summary>
-        /// 分页要跳过的条数
+        /// Number of rows to skip
         /// </summary>
         public int SkipCount
         {
@@ -48,22 +48,22 @@ namespace Hos.ScheduleMaster.Core.Common
         }
 
         /// <summary>
-        /// 总数据量
+        /// Total number of rows
         /// </summary>
         public int Total { get; set; }
 
         /// <summary>
-        /// 分页结果
+        /// Rows of the current page
         /// </summary>
         public IEnumerable<TModel> Rows;
 
         /// <summary>
-        /// 自定义过滤条件
+        /// Custom filters
         /// </summary>
         internal List<Expression<Func<TModel, bool>>> Filters { get; set; }
 
         /// <summary>
-        /// 添加查询条件
+        /// Add a query condition
         /// </summary>
         /// <param name="filter"></param>
         public void AddFilter(Expression<Func<TModel, bool>> filter)

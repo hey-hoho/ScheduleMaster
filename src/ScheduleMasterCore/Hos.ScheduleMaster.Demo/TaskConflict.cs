@@ -9,9 +9,9 @@ namespace Hos.ScheduleMaster.Demo
     {
         public override void Run(TaskContext context)
         {
-            //休息10秒钟模拟耗时的业务操作，任务设置为5秒运行一次
+            //Sleep 10 seconds to simulate slow business work; the task is set to run every 5 seconds
             System.Threading.Thread.Sleep(new Random().Next(6000, 10000));
-            context.WriteLog("TaskConflictDemo：我运行完了~");
+            context.WriteLog("TaskConflictDemo: I'm done~");
         }
     }
 }

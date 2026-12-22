@@ -6,7 +6,7 @@ using System.Text;
 namespace Hos.ScheduleMaster.Demo
 {
     /// <summary>
-    /// 演示业务异常时邮件告警
+    /// Shows email alerts on business exceptions
     /// </summary>
     public class ExceptionNotify : TaskBase
     {

@@ -27,7 +27,7 @@ namespace Hos.ScheduleMaster.Core
             //var serviceProvider = ServiceProvider;// ConfigurationCache.ServiceProvider;
             var serviceType = service.GetType();
             //HttpContext
-            //字段赋值
+            //Assign fields
             //foreach (FieldInfo field in serviceType.GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic))
             //{
             //    var autowiredAttr = field.GetCustomAttribute<AutowiredAttribute>();
@@ -36,7 +36,7 @@ namespace Hos.ScheduleMaster.Core
             //        field.SetValue(service, serviceProvider.GetService(field.FieldType));
             //    }
             //}
-            //属性赋值
+            //Assign properties
             var properties = serviceType.GetProperties().AsEnumerable().Where(x => x.Name.StartsWith("_"));
             foreach (PropertyInfo property in properties)
             {
@@ -57,7 +57,7 @@ namespace Hos.ScheduleMaster.Core
             //}
             //else
             //{
-            //    //参数
+            //    //Parameters
             //    var objParam = Expression.Parameter(typeof(object), "obj");
             //    var spParam = Expression.Parameter(typeof(IServiceProvider), "sp");
 
@@ -65,7 +65,7 @@ namespace Hos.ScheduleMaster.Core
             //    var GetService = typeof(IServiceProvider).GetMethod("GetService");
             //    List<Expression> setList = new List<Expression>();
 
-            //    //字段赋值
+            //    //Assign fields
             //    foreach (FieldInfo field in serviceType.GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic))
             //    {
             //        var autowiredAttr = field.GetCustomAttribute<AutowiredAttribute>();
@@ -77,7 +77,7 @@ namespace Hos.ScheduleMaster.Core
             //            setList.Add(setExp);
             //        }
             //    }
-            //    //属性赋值
+            //    //Assign properties
             //    foreach (PropertyInfo property in serviceType.GetProperties(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic))
             //    {
             //        var autowiredAttr = property.GetCustomAttribute<AutowiredAttribute>();

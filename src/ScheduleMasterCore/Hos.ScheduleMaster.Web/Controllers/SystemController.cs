@@ -32,7 +32,7 @@ namespace Hos.ScheduleMaster.Web.Controllers
         }
 
         /// <summary>
-        /// 节点列表页面
+        /// Node list page
         /// </summary>
         /// <returns></returns>
         public ActionResult Node()
@@ -41,7 +41,7 @@ namespace Hos.ScheduleMaster.Web.Controllers
         }
 
         /// <summary>
-        /// 节点分页数据
+        /// Paged node data
         /// </summary>
         /// <returns></returns>
         public ActionResult QueryNodePager(string keyword)
@@ -56,7 +56,7 @@ namespace Hos.ScheduleMaster.Web.Controllers
         }
 
         /// <summary>
-        /// 节点编辑页面
+        /// Node edit page
         /// </summary>
         /// <param name="name"></param>
         /// <returns></returns>
@@ -75,7 +75,7 @@ namespace Hos.ScheduleMaster.Web.Controllers
         }
 
         /// <summary>
-        /// 保存节点信息
+        /// Save node information
         /// </summary>
         /// <param name="entity"></param>
         /// <returns></returns>
@@ -112,7 +112,7 @@ namespace Hos.ScheduleMaster.Web.Controllers
         }
 
         /// <summary>
-        /// 节点连接
+        /// Connect a node
         /// </summary>
         /// <returns></returns>
         [HttpPost, AjaxRequestOnly]
@@ -127,7 +127,7 @@ namespace Hos.ScheduleMaster.Web.Controllers
         }
 
         /// <summary>
-        /// 节点启用
+        /// Enable a node
         /// </summary>
         /// <param name="id"></param>
         /// <returns></returns>
@@ -143,7 +143,7 @@ namespace Hos.ScheduleMaster.Web.Controllers
         }
 
         /// <summary>
-        /// 节点停机
+        /// Shut down a node
         /// </summary>
         /// <param name="id"></param>
         /// <returns></returns>
@@ -159,7 +159,7 @@ namespace Hos.ScheduleMaster.Web.Controllers
         }
 
         /// <summary>
-        /// 节点删除
+        /// Delete a node
         /// </summary>
         /// <param name="name"></param>
         /// <returns></returns>
@@ -175,7 +175,7 @@ namespace Hos.ScheduleMaster.Web.Controllers
         }
 
         /// <summary>
-        /// 参数配置页面
+        /// Parameter configuration page
         /// </summary>
         /// <returns></returns>
         public ActionResult Config()
@@ -185,7 +185,7 @@ namespace Hos.ScheduleMaster.Web.Controllers
         }
 
         /// <summary>
-        /// 保存参数配置
+        /// Save parameter configuration
         /// </summary>
         /// <param name="form"></param>
         /// <returns></returns>
@@ -207,7 +207,7 @@ namespace Hos.ScheduleMaster.Web.Controllers
         }
 
         /// <summary>
-        /// 日志列表页面
+        /// Log list page
         /// </summary>
         /// <returns></returns>
         public ActionResult Log()
@@ -216,7 +216,7 @@ namespace Hos.ScheduleMaster.Web.Controllers
         }
 
         /// <summary>
-        /// 查询日志记录
+        /// Query log records
         /// </summary>
         /// <param name="enddate"></param>
         /// <param name="sid"></param>
@@ -248,7 +248,7 @@ namespace Hos.ScheduleMaster.Web.Controllers
         }
 
         /// <summary>
-        /// 清理日志页面
+        /// Clear logs page
         /// </summary>
         /// <returns></returns>
         public ActionResult ClearLog()
@@ -267,7 +267,7 @@ namespace Hos.ScheduleMaster.Web.Controllers
 
 
         /// <summary>
-        /// 清理日志
+        /// Clear logs
         /// </summary>
         /// <param name="sid"></param>
         /// <param name="category"></param>

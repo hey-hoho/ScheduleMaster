@@ -18,32 +18,32 @@ namespace Hos.ScheduleMaster.Core.Models
         public Guid ScheduleId { get; set; }
 
         /// <summary>
-        /// 所在节点
+        /// Node that ran the task
         /// </summary>
         [Column("node")]
         [MaxLength(100)]
         public string Node { get; set; }
 
         /// <summary>
-        /// 开始运行时间
+        /// Start time
         /// </summary>
         [Column("starttime")]
         public DateTime StartTime { get; set; }
 
         /// <summary>
-        /// 结束运行时间
+        /// End time
         /// </summary>
         [Column("endtime")]
         public DateTime EndTime { get; set; }
 
         /// <summary>
-        /// 执行耗时，单位是秒
+        /// Elapsed time in seconds
         /// </summary>
         [Column("elapsedtime")]
         public double ElapsedTime { get; set; }
 
         /// <summary>
-        /// 运行结果 0-无结果 1-运行成功 2-运行失败 3- 互斥取消 
+        /// Run result 0-none 1-succeeded 2-failed 3-cancelled by mutual exclusion 
         /// </summary>
         [Column("result")]
         public int Result { get; set; }
@@ -51,30 +51,30 @@ namespace Hos.ScheduleMaster.Core.Models
     }
 
     /// <summary>
-    /// 任务运行结果
+    /// Task run result
     /// </summary>
     public enum ScheduleRunResult
     {
         /// <summary>
-        /// 无结果
+        /// No result
         /// </summary>
         [Description("无结果")]
         Null = 0,
 
         /// <summary>
-        /// 运行成功
+        /// Succeeded
         /// </summary>
         [Description("运行成功")]
         Success = 1,
 
         /// <summary>
-        /// 运行失败
+        /// Failed
         /// </summary>
         [Description("运行失败")]
         Failed = 2,
 
         /// <summary>
-        /// 互斥取消
+        /// Cancelled by mutual exclusion
         /// </summary>
         [Description("互斥取消")]
         Conflict = 3
