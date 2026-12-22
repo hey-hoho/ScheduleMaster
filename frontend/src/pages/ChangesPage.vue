@@ -1,0 +1,43 @@
+<script setup lang="ts">
+/** The highlights of CHANGELOG.md for the people who use the pages */
+const VERSIONS: { version: string; note: string; groups: [string, string[]][] }[] = [
+  { version: '3.0.0', note: '当前版本', groups: [
+    ['新增', [
+      '全新的界面：仪表盘会列出需要处理的事，任务列表能看到每个任务一整天的运行时刻',
+      '创建任务时可以用 Cron 生成器选择运行时间，并预览接下来几次运行',
+      '可以在页面上修改自己的密码',
+      '可以设置系统日志和运行记录的保留天数，过期后自动清理',
+      '可以发送测试邮件，检查告警邮件的配置',
+      '手动添加的节点重启后会自动重新连接',
+      '支持 Oracle 数据库',
+      '任务锁可以改用 Redis',
+    ]],
+    ['改进', ['升级到 .NET 10', '程序包有变化时才重新下载', '同一任务重叠运行时，记录为互斥取消，不再算作成功']],
+    ['修复', ['更新程序包后，不用再重启节点', '节点崩溃后会自动释放任务锁，任务可以继续运行', '系统日志列表可以翻到 600 条以前的记录', '可以同时按监护人和节点筛选任务']],
+  ] },
+  { version: '2.2', note: '2020-10-18', groups: [['新增', ['支持 SQL Server 和 PostgreSQL，自动创建数据表', '每个节点可以设置任务并发量']], ['改进', ['优化运行统计']]] },
+]
+</script>
+
+<template>
+  <div class="head"><h1>新变化</h1><RouterLink class="btn" to="/about">关于产品</RouterLink></div>
+  <div class="split">
+    <div class="wide">
+      <section v-for="v in VERSIONS" :key="v.version" class="card">
+        <div class="title"><h2>{{ v.version }}</h2><span class="muted">{{ v.note }}</span></div>
+        <template v-for="[name, lines] in v.groups" :key="name"><h3>{{ name }}</h3><ul><li v-for="x in lines" :key="x">{{ x }}</li></ul></template>
+      </section>
+    </div>
+    <div class="side">
+      <section class="card dark"><h2>升级到 3.0.0 之前</h2><ul><li>主节点和工作节点都要安装 .NET 10 运行环境</li><li>引用 ScheduleMaster 包的任务程序要改为 .NET 10</li><li>Oracle 需要 19c 或更高版本</li><li>工作节点的容器端口从 80 改为 8080</li></ul></section>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+.title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 12px; }
+.title h2 { font: 700 26px/1.3 var(--num); }
+h3 { margin: 20px 0 6px; font-size: 15px; }
+ul { margin: 0; padding-left: 20px; font-size: 15px; line-height: 1.8; }
+.dark ul { margin-top: 12px; font-size: 14px; }
+</style>

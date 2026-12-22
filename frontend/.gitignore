@@ -1,0 +1,6 @@
+node_modules/
+dist/
+test-results/
+playwright-report/
+# Pictures of every page that npm run e2e takes
+e2e/screenshots/
