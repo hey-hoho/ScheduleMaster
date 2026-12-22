@@ -497,7 +497,7 @@ namespace Hos.ScheduleMaster.QuartzHost.Common
                     }
                     context.Keepers = (from t in db.ScheduleKeepers
                                        join u in db.SystemUsers on t.UserId equals u.Id
-                                       where t.ScheduleId == model.Id && !string.IsNullOrEmpty(u.Email)
+                                       where t.ScheduleId == model.Id && !string.IsNullOrEmpty(u.Email) && u.Status != (int)SystemUserStatus.Deleted
                                        select new KeyValuePair<string, string>(u.RealName, u.Email)
                             ).ToList();
                     context.Children = (from c in db.ScheduleReferences

@@ -64,7 +64,7 @@ namespace Hos.ScheduleMaster.QuartzHost.Controllers
                     }
                     else
                     {
-                        LogHelper.Warn($"延时任务[{entity.Topic}:{entity.ContentKey}]执行失败。响应码：{response.StatusCode.GetHashCode()}，响应内容：{(response.Content.Headers.GetValues("Content-Type").Any(x => x.Contains("text/html")) ? "html文档" : content)}", sid);
+                        LogHelper.Warn($"延时任务[{entity.Topic}:{entity.ContentKey}]执行失败。响应码：{response.StatusCode.GetHashCode()}，响应内容：{(response.Content.Headers.ContentType?.MediaType == "text/html" ? "html文档" : content)}", sid);
                     }
                 }
                 catch (Exception ex)

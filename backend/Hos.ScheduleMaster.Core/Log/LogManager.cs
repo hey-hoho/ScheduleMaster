@@ -78,6 +78,20 @@ namespace Hos.ScheduleMaster.Core.Log
             }
         }
 
+        /// <summary>
+        /// Length of the text columns on Oracle; the other databases have no limit
+        /// </summary>
+        private const int OracleTextLength = 2000;
+
+        /// <summary>
+        /// Shorten a text that does not fit the column, because the whole batch would be lost otherwise
+        /// </summary>
+        private static string Fit(string text)
+        {
+            if (text == null || text.Length <= OracleTextLength || ConfigurationCache.DbConnector?.Provider != DbProvider.Oracle) return text;
+            return text.Substring(0, OracleTextLength - 1) + "…";
+        }
+
         private static void Save(List<SystemLogEntity> batch)
         {
             using (var scope = new ScopeDbContext())
@@ -88,6 +102,8 @@ namespace Hos.ScheduleMaster.Core.Log
                 foreach (var item in batch)
                 {
                     item.Node = node;
+                    item.Message = Fit(item.Message);
+                    item.StackTrace = Fit(item.StackTrace);
                     db.SystemLogs.Add(item);
                 }
                 db.SaveChanges();

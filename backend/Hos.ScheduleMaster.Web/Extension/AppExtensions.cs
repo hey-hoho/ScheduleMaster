@@ -30,7 +30,7 @@ namespace Hos.ScheduleMaster.Web.Extension
                 using (var dbContext = scope.ServiceProvider.GetRequiredService<Core.Models.SmDbContext>())
                 {
                     //No need to run Add-Migration first; if the database does not exist it is created automatically and true is returned
-                    var c = dbContext.Database.EnsureCreated();
+                    dbContext.CreateDatabase();
                     //dbContext.GetInfrastructure().GetService<IMigrator>().Migrate();
                     //Check for pending migrations and apply them automatically if any
                     //IEnumerable<string> migrations = dbContext.Database.GetPendingMigrations();
