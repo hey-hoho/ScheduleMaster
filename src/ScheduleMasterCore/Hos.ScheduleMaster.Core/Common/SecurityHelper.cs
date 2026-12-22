@@ -97,11 +97,10 @@ namespace Hos.ScheduleMaster.Core.Common
             CryptoStream cryptoStream = new CryptoStream(mStream, aes.CreateDecryptor(), CryptoStreamMode.Read);
             try
             {
-                byte[] tmp = new byte[encryptedBytes.Length + 32];
-                int len = cryptoStream.Read(tmp, 0, encryptedBytes.Length + 32);
-                byte[] ret = new byte[len];
-                Array.Copy(tmp, 0, ret, 0, len);
-                return Encoding.UTF8.GetString(ret);
+                //One Read call may return only part of the data, so read to the end
+                using MemoryStream plain = new MemoryStream();
+                cryptoStream.CopyTo(plain);
+                return Encoding.UTF8.GetString(plain.ToArray());
             }
             finally
             {

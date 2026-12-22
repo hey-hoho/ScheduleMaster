@@ -12,7 +12,7 @@ namespace Hos.ScheduleMaster.xUnitTest
 {
     public class DelayTaskTest
     {
-        [Fact]
+        [Fact(Skip = "Manual load demo of the delay queue; needs the database (see Worker/DelayQueueTests for the unit tests)")]
         public void Run()
         {
             //Initialize the container
@@ -75,7 +75,7 @@ namespace Hos.ScheduleMaster.xUnitTest
 
         }
 
-        [Fact]
+        [Fact(Skip = Consts.NeedsMaster)]
         public async Task ApiCreate()
         {
             HttpClient client = new HttpClient();

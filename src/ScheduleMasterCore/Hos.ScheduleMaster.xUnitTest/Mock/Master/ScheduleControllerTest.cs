@@ -18,14 +18,14 @@ namespace Hos.ScheduleMaster.xUnitTest.Mock.Master
             _controller = MockController.CreateMvcController<ScheduleController>();
         }
 
-        [Fact]
+        [Fact(Skip = Consts.NeedsMySql)]
         public void GetList()
         {
             JsonNetResult result = (JsonNetResult)_controller.QueryPager(null);
             Assert.True(result.Data != null);
         }
 
-        [Fact]
+        [Fact(Skip = Consts.NeedsMySql)]
         public void GetDetail()
         {
             Guid sid = Guid.Parse("0b342982-efc9-41a9-b3cb-1385b517fcd1");

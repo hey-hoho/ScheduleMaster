@@ -70,11 +70,13 @@ namespace Hos.ScheduleMaster.Core.Services
         public ScheduleDelayedInfo QueryById(Guid sid)
         {
             var entity = _repositoryFactory.ScheduleDelayeds.FirstOrDefault(m => m.Id == sid);
-            ScheduleDelayedInfo info = ObjectMapper<ScheduleDelayedEntity, ScheduleDelayedInfo>.Convert(entity);
-            if (info != null)
+            //The mapper turns null into an empty object, so a missing task must return null here
+            if (entity == null)
             {
-                info.Executors = _repositoryFactory.ScheduleExecutors.Where(x => x.ScheduleId == sid).Select(x => x.WorkerName).ToList();
+                return null;
             }
+            ScheduleDelayedInfo info = ObjectMapper<ScheduleDelayedEntity, ScheduleDelayedInfo>.Convert(entity);
+            info.Executors = _repositoryFactory.ScheduleExecutors.Where(x => x.ScheduleId == sid).Select(x => x.WorkerName).ToList();
             return info;
         }
 

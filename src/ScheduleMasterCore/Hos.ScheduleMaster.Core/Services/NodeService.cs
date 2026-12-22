@@ -203,19 +203,13 @@ namespace Hos.ScheduleMaster.Core.Services
         public List<ServerNodeEntity> GetAvaliableWorkerByPriority(Guid? sid, int size = 1)
         {
             List<ServerNodeEntity> result = new List<ServerNodeEntity>();
-            List<ServerNodeEntity> targetList = sid.HasValue ? GetAvaliableWorkerForSchedule(sid.Value) : GetAllAvaliableWorker();
-            if (targetList.Any())
+            List<ServerNodeEntity> candidates = new List<ServerNodeEntity>(sid.HasValue ? GetAvaliableWorkerForSchedule(sid.Value) : GetAllAvaliableWorker());
+            //Pick without replacement so that every round picks a new worker and the loop always ends
+            while (result.Count < size && candidates.Count > 0)
             {
-                size = size > targetList.Count ? targetList.Count : size;
-                while (result.Count < size)
-                {
-                    var worker = WorkerSelect(targetList);
-                    if (result.Contains(worker))
-                    {
-                        continue;
-                    }
-                    result.Add(worker);
-                }
+                var worker = WorkerSelect(candidates);
+                result.Add(worker);
+                candidates.Remove(worker);
             }
             return result;
         }
@@ -227,26 +221,21 @@ namespace Hos.ScheduleMaster.Core.Services
         /// <returns></returns>
         public ServerNodeEntity WorkerSelect(List<ServerNodeEntity> list)
         {
-            list = list.OrderBy(x => x.Priority).ToList();
-            //Pick a node to run on by node weight
-            int[] arry = new int[list.Count + 1];
-            arry[0] = 0;
-            for (int i = 0; i < list.Count; i++)
+            if (list == null || list.Count == 0) return null;
+            //A priority below 0 counts as 0
+            int sum = list.Sum(x => Math.Max(x.Priority, 0));
+            if (sum == 0)
             {
-                arry[i + 1] = list[i].Priority + arry[i];
+                //No worker has a weight, so pick one at random
+                return list[Random.Shared.Next(list.Count)];
             }
-            var sum = list.Sum(x => x.Priority);
-            int rnd = new Random().Next(0, sum);
-            ServerNodeEntity selectedNode = null;
-            for (int i = 1; i < arry.Length; i++)
+            int rnd = Random.Shared.Next(sum);
+            foreach (var node in list)
             {
-                if (rnd >= arry[i - 1] && rnd < arry[i])
-                {
-                    selectedNode = list[i - 1];
-                    break;
-                }
+                rnd -= Math.Max(node.Priority, 0);
+                if (rnd < 0) return node;
             }
-            return selectedNode;
+            return list[list.Count - 1];
         }
 
 

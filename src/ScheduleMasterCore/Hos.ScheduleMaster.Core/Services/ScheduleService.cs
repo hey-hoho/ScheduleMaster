@@ -45,10 +45,16 @@ namespace Hos.ScheduleMaster.Core.Services
             var schedule = _repositoryFactory.Schedules.Table;
             var keeper = _repositoryFactory.ScheduleKeepers.Table;
             var executor = _repositoryFactory.ScheduleExecutors.Table;
+            //Add each filter only when it is given, so that both can apply together
+            if (basUserId)
+            {
+                schedule = schedule.Where(s => keeper.Any(k => k.UserId == userId && k.ScheduleId == s.Id));
+            }
+            if (hasWorkerName)
+            {
+                schedule = schedule.Where(s => executor.Any(e => e.WorkerName == workerName && e.ScheduleId == s.Id));
+            }
             var query = (from s in schedule
-                         where basUserId ? (from k in keeper where k.UserId == userId && k.ScheduleId == s.Id select 1).Any() : true
-                         && hasWorkerName ? (from e in executor where e.WorkerName == workerName && e.ScheduleId == s.Id select 1).Any() : true
-                         //orderby s.CreateTime descending
                          select new ScheduleInfo
                          {
                              Id = s.Id,

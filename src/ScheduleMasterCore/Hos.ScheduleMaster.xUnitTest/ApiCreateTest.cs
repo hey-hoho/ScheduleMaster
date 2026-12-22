@@ -12,7 +12,7 @@ namespace Hos.ScheduleMaster.xUnitTest
 {
     public class ApiCreateTest
     {
-        [Fact]
+        [Fact(Skip = Consts.NeedsMaster)]
         public async Task CreateAssemblyTask()
         {
             HttpClient client = new HttpClient();
@@ -42,7 +42,7 @@ namespace Hos.ScheduleMaster.xUnitTest
             }
         }
 
-        [Fact]
+        [Fact(Skip = Consts.NeedsMaster)]
         public async Task CreateHttpTask()
         {
             HttpClient client = new HttpClient();
