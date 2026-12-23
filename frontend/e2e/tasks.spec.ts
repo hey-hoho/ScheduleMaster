@@ -137,6 +137,20 @@ test('运行失败：仪表盘提醒，日志说明原因，修好后恢复', as
   target.ok = false
 })
 
+test('启动时有节点没有响应：说明哪个节点稍后加载', async ({ page, request }) => {
+  const title = unique('等节点恢复')
+  const { id } = await call<{ id: string }>(request, 'post', 'tasks', taskForm({ title, url: `${TARGET}/ok`, runNow: false }))
+  made.push(id)
+  await page.goto(`/tasks/${id}`)
+  // Both workers are up here, so let the answer name one
+  await page.route(`**/console-api/tasks/${id}/start`, async (route) => {
+    const response = await route.fetch()
+    await route.fulfill({ json: { ...await response.json(), data: { waiting: ['worker2'] } } })
+  })
+  await page.getByRole('button', { name: '启动', exact: true }).click()
+  await expect(toast(page, 'worker2 暂时没有响应，恢复后会自动加载')).toBeVisible()
+})
+
 test('只运行一次的任务，运行成功后触发后置任务', async ({ page, request, target }) => {
   const after = unique('后置任务')
   const { id: next } = await call<{ id: string }>(request, 'post', 'tasks', taskForm({ title: after, url: `${TARGET}/ok?after` }))

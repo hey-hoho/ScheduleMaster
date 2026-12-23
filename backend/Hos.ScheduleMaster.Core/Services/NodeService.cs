@@ -82,7 +82,10 @@ namespace Hos.ScheduleMaster.Core.Services
             return true;
         }
 
-        private ServerNodeEntity ReadNode(string name) => _repositoryFactory.ServerNodes.TableNoTracking.FirstOrDefault(x => x.NodeName == name);
+        /// <summary>
+        /// Read a node from the database, also when this context has seen it before
+        /// </summary>
+        public ServerNodeEntity ReadNode(string name) => _repositoryFactory.ServerNodes.TableNoTracking.FirstOrDefault(x => x.NodeName == name);
 
         /// <summary>
         /// Get all workers

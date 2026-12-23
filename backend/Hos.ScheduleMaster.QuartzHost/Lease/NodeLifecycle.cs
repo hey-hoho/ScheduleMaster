@@ -18,6 +18,7 @@ namespace Hos.ScheduleMaster.QuartzHost.Lease
         private static readonly TimeSpan ReconcileInterval = TimeSpan.FromSeconds(10);
 
         private readonly NodeLease _lease;
+        private readonly ScheduleReconciler _tasks;
         private readonly LeaseSetting _setting;
         private readonly Func<SmDbContext> _createContext;
         private readonly IHostApplicationLifetime _host;
@@ -36,9 +37,10 @@ namespace Hos.ScheduleMaster.QuartzHost.Lease
         private bool _fenced;
         private volatile NodeState _state = NodeState.Offline;
 
-        public NodeLifecycle(NodeLease lease, LeaseSetting setting, Func<SmDbContext> createContext, IHostApplicationLifetime host, ILogger<NodeLifecycle> logger)
+        public NodeLifecycle(NodeLease lease, ScheduleReconciler tasks, LeaseSetting setting, Func<SmDbContext> createContext, IHostApplicationLifetime host, ILogger<NodeLifecycle> logger)
         {
             _lease = lease;
+            _tasks = tasks;
             _setting = setting;
             _createContext = createContext;
             _host = host;
@@ -95,6 +97,8 @@ namespace Hos.ScheduleMaster.QuartzHost.Lease
                     while (_lease.IsHeld)
                     {
                         await Reconcile(token);
+                        //Loading tasks may take long, so it must not hold up this loop
+                        if (_state == NodeState.Running) _ = Task.Run(() => _tasks.SyncAll(token));
                         await _wake.WaitAsync(ReconcileInterval, token);
                     }
                     _logger.LogWarning("lost the lease of node {Name}, joining again", ConfigurationCache.NodeSetting.IdentityName);

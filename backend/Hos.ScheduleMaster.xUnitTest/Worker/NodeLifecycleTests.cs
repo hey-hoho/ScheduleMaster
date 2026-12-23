@@ -29,7 +29,8 @@ namespace Hos.ScheduleMaster.xUnitTest.Worker
             TestLeases.SetNode("w1");
             var setting = new LeaseSetting { LeaseSeconds = 9 };
             Func<SmDbContext> context = () => _databaseDown ? throw new InvalidOperationException("the database is down") : _m.Database.CreateContext();
-            _worker = new NodeLifecycle(new NodeLease(context, setting, TimeProvider.System), setting, context, _host.Object, NullLogger<NodeLifecycle>.Instance);
+            var lease = new NodeLease(context, setting, TimeProvider.System);
+            _worker = new NodeLifecycle(lease, new ScheduleReconciler(context, lease, TimeProvider.System, NullLogger<ScheduleReconciler>.Instance), setting, context, _host.Object, NullLogger<NodeLifecycle>.Instance);
         }
 
         public Task InitializeAsync() => Task.CompletedTask;
@@ -57,11 +58,15 @@ namespace Hos.ScheduleMaster.xUnitTest.Worker
         [Fact]
         public async Task Worker_JoinsRestsRunsAndLeaves()
         {
+            var task = _m.AddSchedule(ScheduleStatus.Running, "t", "w1");
+            _m.Database.Query(db => { var t = db.Schedules.Single(); (t.MetaType, t.CronExpression) = ((int)ScheduleMetaType.Http, "0 0 0 1 1 ? 2099"); return db.SaveChanges(); });
+            bool Loaded() => QuartzManager.GetLoaded(task.Id).GetAwaiter().GetResult() != null;
             Assert.Equal("joining", _worker.State);
             _worker.Start();
             await Until(() => _m.GetNode("w1")?.Status == 2, "running");
             Assert.Equal("running", _worker.State);
             Assert.True(DelayPlanManager.IsEnabled);
+            await Until(Loaded, "loading the task", 5);
 
             Want(1);
             await _worker.Sync().WaitAsync(TimeSpan.FromSeconds(5));
@@ -72,6 +77,7 @@ namespace Hos.ScheduleMaster.xUnitTest.Worker
             Want(2);
             await _worker.Sync().WaitAsync(TimeSpan.FromSeconds(5));
             Assert.Equal(("running", 2), (_worker.State, _m.GetNode("w1").Status));
+            await Until(Loaded, "loading the task again", 5);
 
             await _worker.Stop();
             var node = _m.GetNode("w1");

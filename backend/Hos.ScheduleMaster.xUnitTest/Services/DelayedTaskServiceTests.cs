@@ -134,14 +134,17 @@ namespace Hos.ScheduleMaster.xUnitTest.Services
         }
 
         [Fact]
-        public async Task Stop_WorkerRefuses_KeepsStatus()
+        public async Task Stop_WorkerDoesNotAnswer_StillMarksDeleted()
         {
             _m.AddWorker("w1");
-            var task = Seed(ScheduleDelayStatus.Ready, "w1");
-            _m.Http.Responder = _ => FakeHttpHandler.Status(HttpStatusCode.InternalServerError);
+            _m.AddWorker("w2");
+            var task = Seed(ScheduleDelayStatus.Ready, "w1", "w2");
+            _m.Http.Responder = req => req.RequestUri.Host == "w1" ? throw new HttpRequestException("connection refused") : FakeHttpHandler.Status(HttpStatusCode.InternalServerError);
 
-            Assert.Equal("任务作废失败!", (await _m.DelayedTasks.Stop(task.Id)).Message);
-            Assert.Equal((int)ScheduleDelayStatus.Ready, StatusOf(task.Id));
+            Assert.True((await _m.DelayedTasks.Stop(task.Id)).Success);
+
+            Assert.Equal((int)ScheduleDelayStatus.Deleted, StatusOf(task.Id));
+            Assert.Equal(2, _m.Http.Requests.Count);
         }
 
         [Theory]

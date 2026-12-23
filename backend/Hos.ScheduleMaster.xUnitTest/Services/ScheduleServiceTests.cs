@@ -14,11 +14,22 @@ namespace Hos.ScheduleMaster.xUnitTest.Services
 
         public void Dispose() => _m.Dispose();
 
-        private void FailPath(string path, HttpStatusCode code = HttpStatusCode.InternalServerError)
+        private const string Sync = "/api/quartz/sync";
+
+        /// <summary>
+        /// Let one worker answer with this status, or not at all
+        /// </summary>
+        private void Answer(string worker, HttpStatusCode? code, string content = "")
         {
-            _m.Http.Responder = req => req.RequestUri.AbsolutePath == path
-                ? FakeHttpHandler.Status(code, "error")
-                : new HttpResponseMessage(HttpStatusCode.OK);
+            _m.Http.Responder = req => req.RequestUri.Host != worker ? new HttpResponseMessage(HttpStatusCode.OK)
+                : code == null ? throw new HttpRequestException(HttpRequestError.ConnectionError, "connection refused")
+                : FakeHttpHandler.Status(code.Value, content);
+        }
+
+        private (int Status, long Generation) StateOf(ScheduleEntity task)
+        {
+            var saved = _m.GetSchedule(task.Id);
+            return (saved.Status, saved.Generation);
         }
 
         #region Add
@@ -176,12 +187,8 @@ namespace Hos.ScheduleMaster.xUnitTest.Services
 
             Assert.True(result.Success, result.Message);
             Assert.Equal((int)ScheduleStatus.Running, _m.GetSchedule(task.Id).Status);
-            //Stale instances are stopped first, then the task is started on every executor
-            var calls = _m.Http.Calls;
-            Assert.Equal(new[] { "/api/quartz/stop", "/api/quartz/stop", "/api/quartz/start", "/api/quartz/start" },
-                _m.Http.Requests.Select(x => x.Path).ToArray());
-            Assert.Contains("w1:30001/api/quartz/start", calls);
-            Assert.Contains("w2:30001/api/quartz/start", calls);
+            Assert.Equal((1, 1L), StateOf(task));
+            Assert.Equal(new[] { $"w1:30001{Sync}", $"w2:30001{Sync}" }, _m.Http.Calls.OrderBy(x => x).ToArray());
             Assert.All(_m.Http.Requests, r => Assert.Equal($"sid={task.Id}", r.Body));
             Assert.All(_m.Http.Requests, r => Assert.Equal("secret", r.Secret));
         }
@@ -222,43 +229,135 @@ namespace Hos.ScheduleMaster.xUnitTest.Services
         }
 
         [Fact]
-        public async Task Start_WorkerRefuses_StopsAgainAndKeepsTaskStopped()
+        public async Task Start_IsSavedBeforeTheWorkersAreAsked()
         {
             _m.AddWorker("w1");
             var task = _m.AddSchedule(ScheduleStatus.Stop, "t", "w1");
-            FailPath("/api/quartz/start");
+            (int, long) seen = default;
+            _m.Http.Responder = _ => { seen = StateOf(task); return new HttpResponseMessage(HttpStatusCode.OK); };
+
+            await _m.Schedules.Start(_m.Schedules.QueryById(task.Id));
+
+            Assert.Equal((1, 1L), seen);
+        }
+
+        [Fact]
+        public async Task Start_WorkerCannotLoadIt_StopsAgainAndTellsWhy()
+        {
+            _m.AddWorker("w1");
+            _m.AddWorker("w2");
+            var task = _m.AddSchedule(ScheduleStatus.Stop, "t", "w1", "w2");
+            Answer("w1", HttpStatusCode.BadRequest, "no such class.");
 
             var result = await _m.Schedules.Start(_m.Schedules.QueryById(task.Id));
 
             Assert.False(result.Success);
-            Assert.Equal("任务启动失败!", result.Message);
-            var saved = _m.GetSchedule(task.Id);
-            Assert.Equal((int)ScheduleStatus.Stop, saved.Status);
-            Assert.Null(saved.NextRunTime);
-            Assert.Equal("/api/quartz/stop", _m.Http.Requests.Last().Path);
+            Assert.Equal("任务启动失败：no such class（节点 w1）", result.Message);
+            Assert.Equal((0, 1L), StateOf(task));
+            Assert.Null(_m.GetSchedule(task.Id).NextRunTime);
+            //The other worker loaded it, so it is asked again
+            Assert.Equal(2, _m.Http.Calls.Count(x => x == $"w2:30001{Sync}"));
         }
 
         [Fact]
-        public async Task Start_FirstStopFails_StillStarts()
+        public async Task Start_WorkerCannotLoadIt_LeavesALaterStartAlone()
         {
             _m.AddWorker("w1");
             var task = _m.AddSchedule(ScheduleStatus.Stop, "t", "w1");
-            FailPath("/api/quartz/stop");
+            _m.Http.Responder = _ =>
+            {
+                _m.Database.Query(db => { db.Schedules.Single().Generation = 7; return db.SaveChanges(); });
+                return FakeHttpHandler.Status(HttpStatusCode.BadRequest, "x");
+            };
+
+            await _m.Schedules.Start(_m.Schedules.QueryById(task.Id));
+
+            Assert.Equal((1, 7L), StateOf(task));
+        }
+
+        [Theory]
+        [InlineData(null)]
+        [InlineData(HttpStatusCode.ServiceUnavailable)]
+        [InlineData(HttpStatusCode.InternalServerError)]
+        [InlineData(HttpStatusCode.Unauthorized)]
+        public async Task Start_WorkerDoesNotAnswer_StartsAndNamesIt(HttpStatusCode? code)
+        {
+            _m.AddWorker("w1");
+            _m.AddWorker("w2");
+            var task = _m.AddSchedule(ScheduleStatus.Stop, "t", "w1", "w2");
+            Answer("w1", code);
 
             var result = await _m.Schedules.Start(_m.Schedules.QueryById(task.Id));
 
             Assert.True(result.Success, result.Message);
-            Assert.Equal((int)ScheduleStatus.Running, _m.GetSchedule(task.Id).Status);
+            Assert.Contains("节点 w1 没有响应", result.Message);
+            Assert.Equal(new[] { "w1" }, Assert.IsType<List<string>>(result.Data));
+            Assert.Equal((1, 1L), StateOf(task));
         }
 
         [Fact]
-        public async Task Start_NoRunningExecutor_Throws()
+        public async Task Start_WorkerHasRestarted_IsAskedAgainWithItsNewSecret()
+        {
+            _m.AddWorker("w1", secret: "old");
+            var task = _m.AddSchedule(ScheduleStatus.Stop, "t", "w1");
+            _m.Http.Responder = req =>
+            {
+                if (req.Headers.GetValues("sm_secret").Single() == "new") return new HttpResponseMessage(HttpStatusCode.OK);
+                _m.Database.Query(db => { db.ServerNodes.Single().AccessSecret = "new"; return db.SaveChanges(); });
+                return FakeHttpHandler.Status(HttpStatusCode.Unauthorized);
+            };
+
+            var result = await _m.Schedules.Start(_m.Schedules.QueryById(task.Id));
+
+            Assert.Null(result.Data);
+            Assert.Equal(new[] { "old", "new" }, _m.Http.Requests.Select(x => x.Secret).ToArray());
+        }
+
+        [Fact]
+        public async Task Start_NoRunningExecutor_Fails()
         {
             _m.AddWorker("w1", status: 0);
             var task = _m.AddSchedule(ScheduleStatus.Stop, "t", "w1");
 
-            //The controller lets the global exception filter answer this case
-            await Assert.ThrowsAsync<InvalidOperationException>(() => _m.Schedules.Start(_m.Schedules.QueryById(task.Id)));
+            Assert.Equal("执行节点都不在运行中！", (await _m.Schedules.Start(_m.Schedules.QueryById(task.Id))).Message);
+            Assert.Equal((0, 0L), StateOf(task));
+        }
+
+        [Fact]
+        public async Task Start_StartedBySomeoneElse_IsRejected()
+        {
+            _m.AddWorker("w1");
+            var task = _m.AddSchedule(ScheduleStatus.Stop, "t", "w1");
+            var seen = _m.Schedules.QueryById(task.Id);
+            _m.Database.Query(db =>
+            {
+                db.Schedules.Single().Status = 1;
+                (db.ScheduleLocks.Single().Status, db.ScheduleLocks.Single().LockedNode) = (1, "running");
+                return db.SaveChanges();
+            });
+
+            Assert.Equal("任务在停止状态下才能启动！", (await _m.Schedules.Start(seen)).Message);
+
+            Assert.Empty(_m.Http.Requests);
+            //Its lock is in use
+            Assert.Equal(1, _m.Database.Query(db => db.ScheduleLocks.Single().Status));
+        }
+
+        [Fact]
+        public async Task OneTimeTask_HasItsTimeUntilItRan()
+        {
+            _m.AddWorker("w1");
+            var task = MasterServices.NewSchedule("once");
+            (task.RunLoop, task.StartDate) = (false, new DateTime(2099, 1, 1));
+            _m.Database.Seed(task, new ScheduleExecutorEntity { ScheduleId = task.Id, WorkerName = "w1" });
+
+            await _m.Schedules.Start(_m.Schedules.QueryById(task.Id));
+            await _m.Schedules.Pause(task.Id);
+            await _m.Schedules.Resume(task.Id);
+
+            Assert.Equal(new DateTime(2099, 1, 1), _m.GetSchedule(task.Id).NextRunTime);
+            await _m.Schedules.Stop(task.Id);
+            Assert.Null(_m.GetSchedule(task.Id).NextRunTime);
         }
 
         [Fact]
@@ -289,21 +388,20 @@ namespace Hos.ScheduleMaster.xUnitTest.Services
 
             Assert.True(result.Success, result.Message);
             Assert.Equal((int)ScheduleStatus.Paused, _m.GetSchedule(task.Id).Status);
-            Assert.Equal(new[] { "/api/quartz/pause" }, _m.Http.Requests.Select(x => x.Path).ToArray());
+            Assert.Equal(new[] { Sync }, _m.Http.Requests.Select(x => x.Path).ToArray());
         }
 
         [Fact]
-        public async Task Pause_WorkerRefuses_ResumesAndKeepsRunning()
+        public async Task PauseAndStop_WorkerDoesNotAnswer_AreStillSaved()
         {
             _m.AddWorker("w1");
             var task = _m.AddSchedule(ScheduleStatus.Running, "t", "w1");
-            FailPath("/api/quartz/pause");
+            Answer("w1", null);
 
-            var result = await _m.Schedules.Pause(task.Id);
-
-            Assert.False(result.Success);
-            Assert.Equal((int)ScheduleStatus.Running, _m.GetSchedule(task.Id).Status);
-            Assert.Equal("/api/quartz/resume", _m.Http.Requests.Last().Path);
+            Assert.True((await _m.Schedules.Pause(task.Id)).Success);
+            Assert.Equal((2, 0L), StateOf(task));
+            Assert.True((await _m.Schedules.Stop(task.Id)).Success);
+            Assert.Equal((0, 0L), StateOf(task));
         }
 
         [Theory]
@@ -332,17 +430,14 @@ namespace Hos.ScheduleMaster.xUnitTest.Services
         }
 
         [Fact]
-        public async Task Resume_WorkerRefuses_PausesAgainAndKeepsPaused()
+        public async Task Resume_WorkerCannotLoadIt_PausesAgainAndTellsWhy()
         {
             _m.AddWorker("w1");
             var task = _m.AddSchedule(ScheduleStatus.Paused, "t", "w1");
-            FailPath("/api/quartz/resume");
+            Answer("w1", HttpStatusCode.BadRequest, "no package");
 
-            var result = await _m.Schedules.Resume(task.Id);
-
-            Assert.False(result.Success);
-            Assert.Equal((int)ScheduleStatus.Paused, _m.GetSchedule(task.Id).Status);
-            Assert.Equal("/api/quartz/pause", _m.Http.Requests.Last().Path);
+            Assert.Equal("任务恢复失败：no package（节点 w1）", (await _m.Schedules.Resume(task.Id)).Message);
+            Assert.Equal((2, 0L), StateOf(task));
         }
 
         [Fact]
@@ -367,13 +462,42 @@ namespace Hos.ScheduleMaster.xUnitTest.Services
             Assert.Equal("/api/quartz/runonce", _m.Http.Requests[0].Path);
         }
 
-        [Fact]
-        public async Task RunOnce_WorkerRefuses_Fails()
+        [Theory]
+        [InlineData(null)]
+        [InlineData(HttpStatusCode.BadRequest)]
+        [InlineData(HttpStatusCode.ServiceUnavailable)]
+        public async Task RunOnce_WorkerHasNotRunIt_NextOneDoes(HttpStatusCode? code)
         {
-            _m.AddWorker("w1");
-            var task = _m.AddSchedule(ScheduleStatus.Running, "t", "w1");
-            FailPath("/api/quartz/runonce");
+            //The weight makes w1 the first one
+            _m.AddWorker("w1", priority: 1);
+            _m.AddWorker("w2", priority: 0);
+            var task = _m.AddSchedule(ScheduleStatus.Running, "t", "w1", "w2");
+            Answer("w1", code);
 
+            Assert.True((await _m.Schedules.RunOnce(task.Id)).Success);
+            Assert.Equal(new[] { "w1:30001/api/quartz/runonce", "w2:30001/api/quartz/runonce" }, _m.Http.Calls.ToArray());
+        }
+
+        [Fact]
+        public async Task RunOnce_WorkerMayHaveRunIt_IsNotSentToAnother()
+        {
+            _m.AddWorker("w1", priority: 1);
+            _m.AddWorker("w2", priority: 0);
+            var task = _m.AddSchedule(ScheduleStatus.Running, "t", "w1", "w2");
+            _m.Http.Responder = _ => throw new TaskCanceledException("timeout");
+
+            Assert.Contains("任务可能已经开始运行", (await _m.Schedules.RunOnce(task.Id)).Message);
+            Assert.Single(_m.Http.Requests);
+        }
+
+        [Fact]
+        public async Task RunOnce_NobodyCanRunIt_Fails()
+        {
+            var task = _m.AddSchedule(ScheduleStatus.Running, "t", "w1");
+            Assert.Equal("任务运行失败!", (await _m.Schedules.RunOnce(task.Id)).Message);
+
+            _m.AddWorker("w1");
+            Answer("w1", null);
             Assert.Equal("任务运行失败!", (await _m.Schedules.RunOnce(task.Id)).Message);
         }
 
@@ -403,7 +527,7 @@ namespace Hos.ScheduleMaster.xUnitTest.Services
             var saved = _m.GetSchedule(task.Id);
             Assert.Equal((int)ScheduleStatus.Stop, saved.Status);
             Assert.Null(saved.NextRunTime);
-            Assert.Equal(new[] { "/api/quartz/stop" }, _m.Http.Requests.Select(x => x.Path).ToArray());
+            Assert.Equal(new[] { Sync }, _m.Http.Requests.Select(x => x.Path).ToArray());
         }
 
         [Fact]
@@ -417,19 +541,6 @@ namespace Hos.ScheduleMaster.xUnitTest.Services
             Assert.True(result.Success, result.Message);
             Assert.Equal((int)ScheduleStatus.Stop, _m.GetSchedule(task.Id).Status);
             Assert.Empty(_m.Http.Requests);
-        }
-
-        [Fact]
-        public async Task Stop_WorkerRefuses_KeepsStatus()
-        {
-            _m.AddWorker("w1");
-            var task = _m.AddSchedule(ScheduleStatus.Running, "t", "w1");
-            FailPath("/api/quartz/stop");
-
-            var result = await _m.Schedules.Stop(task.Id);
-
-            Assert.Equal("任务停止失败!", result.Message);
-            Assert.Equal((int)ScheduleStatus.Running, _m.GetSchedule(task.Id).Status);
         }
 
         [Fact]
@@ -480,47 +591,6 @@ namespace Hos.ScheduleMaster.xUnitTest.Services
 
             Assert.Equal("当前任务状态下不能删除!", _m.Schedules.Delete(task.Id).Message);
             Assert.Equal((int)status, _m.GetSchedule(task.Id).Status);
-        }
-
-        #endregion
-
-        #region RunningRecovery
-
-        private async Task WaitFor(Func<bool> condition)
-        {
-            for (int i = 0; i < 100 && !condition(); i++) await Task.Delay(20);
-        }
-
-        [Fact]
-        public async Task RunningRecovery_StartsEveryRunningTaskAgain()
-        {
-            _m.AddWorker("w1");
-            var running = Enumerable.Range(0, 3).Select(i => _m.AddSchedule(ScheduleStatus.Running, $"r{i}", "w1")).ToList();
-            _m.AddSchedule(ScheduleStatus.Stop, "stopped", "w1");
-            _m.AddSchedule(ScheduleStatus.Paused, "paused", "w1");
-
-            _m.Schedules.RunningRecovery();
-            await WaitFor(() => _m.Http.Requests.Count(x => x.Path == "/api/quartz/start") >= running.Count);
-            await Task.Delay(100);
-
-            var started = _m.Http.Requests.Where(x => x.Path == "/api/quartz/start").Select(x => x.Body).OrderBy(x => x).ToArray();
-            Assert.Equal(running.Select(x => $"sid={x.Id}").OrderBy(x => x).ToArray(), started);
-            Assert.All(running, x => Assert.Equal((int)ScheduleStatus.Running, _m.GetSchedule(x.Id).Status));
-        }
-
-        [Fact]
-        public async Task RunningRecovery_WorkerRefuses_MarksTaskStopped()
-        {
-            _m.AddWorker("w1");
-            var task = _m.AddSchedule(ScheduleStatus.Running, "t", "w1");
-            _m.Http.Responder = req => req.RequestUri.AbsolutePath == "/api/quartz/start"
-                ? FakeHttpHandler.Status(HttpStatusCode.InternalServerError)
-                : new HttpResponseMessage(HttpStatusCode.OK);
-
-            _m.Schedules.RunningRecovery();
-            await WaitFor(() => _m.GetSchedule(task.Id).Status == (int)ScheduleStatus.Stop);
-
-            Assert.Equal((int)ScheduleStatus.Stop, _m.GetSchedule(task.Id).Status);
         }
 
         #endregion

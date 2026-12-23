@@ -384,18 +384,6 @@ namespace Hos.ScheduleMaster.Core.Services
         }
 
         /// <summary>
-        /// Resume running tasks
-        /// </summary>
-        public void RunningRecovery()
-        {
-            _repositoryFactory.Schedules.WhereNoTracking(x => x.Status == (int)ScheduleStatus.Running).ToList()
-                .ForEach(async x =>
-                {
-                    try { await InnerStart(x.Id); } catch { }
-                });
-        }
-
-        /// <summary>
         /// Start a task
         /// </summary>
         /// <param name="model"></param>
@@ -411,87 +399,90 @@ namespace Hos.ScheduleMaster.Core.Services
             {
                 return ServiceResult(ResultStatus.Failed, "任务结束时间不能小于当前时间！");
             }
-            //A worker may have been unavailable at stop time and still hold the old task instance; a worker that finds an existing instance does not reload it,
-            //so clean up first to make sure the task starts with the latest settings and package
-            try
+            if (!_nodeService.GetAvaliableWorkerForSchedule(model.Id).Any())
             {
-                await _workerDispatcher.ScheduleStop(model.Id);
-            }
-            catch (Exception)
-            {
-                //No available worker or a failed request is handled by InnerStart below
+                return ServiceResult(ResultStatus.Failed, "执行节点都不在运行中！");
             }
             //The task is stopped, so reset its lock, in case a lock left by a failed node keeps the task from ever running (#50)
-            _repositoryFactory.ScheduleLocks.UpdateBy(x => x.ScheduleId == model.Id && x.Status != 0, x => new ScheduleLockEntity
+            await _repositoryFactory.ScheduleLocks.Table
+                .Where(x => x.ScheduleId == model.Id && x.Status != 0 && _repositoryFactory.Schedules.Table.Any(s => s.Id == x.ScheduleId && s.Status == (int)ScheduleStatus.Stop))
+                .ExecuteUpdateAsync(s => s
+                    .SetProperty(x => x.Status, 0)
+                    .SetProperty(x => x.LockedNode, (string)null)
+                    .SetProperty(x => x.LockedTime, (DateTime?)null));
+            //The new generation makes every worker load the task again, also one that missed the last stop.
+            //The time of a one-time task is cleared by its run, so that no other worker runs it again.
+            DateTime? next = model.RunLoop ? null : model.StartDate ?? DateTime.Now;
+            int updated = await _repositoryFactory.Schedules.Table
+                .Where(x => x.Id == model.Id && x.Status == (int)ScheduleStatus.Stop)
+                .ExecuteUpdateAsync(s => s
+                    .SetProperty(x => x.Status, (int)ScheduleStatus.Running)
+                    .SetProperty(x => x.Generation, x => x.Generation + 1)
+                    .SetProperty(x => x.NextRunTime, next));
+            if (updated == 0)
             {
-                Status = 0,
-                LockedNode = null,
-                LockedTime = null
-            });
-            return await InnerStart(model.Id);
-        }
-        private async Task<ServiceResponseMessage> InnerStart(Guid sid)
-        {
-            //Start the task
-            bool success = await _workerDispatcher.ScheduleStart(sid);
-            if (success)
-            {
-                //Once started, set the task status to running
-                _repositoryFactory.Schedules.UpdateBy(m => m.Id == sid, m => new ScheduleEntity
-                {
-                    Status = (int)ScheduleStatus.Running
-                });
-                if (await _unitOfWork.CommitAsync() > 0)
-                {
-                    return ServiceResult(ResultStatus.Success, "任务启动成功!");
-                }
-                return ServiceResult(ResultStatus.Failed, "更新任务状态失败!");
+                return ServiceResult(ResultStatus.Failed, "任务在停止状态下才能启动！");
             }
-            else
+            long generation = await ReadGeneration(model.Id);
+            var answers = await _workerDispatcher.ScheduleSync(model.Id);
+            string reason = await UndoIfRefused(model.Id, generation, answers, ScheduleStatus.Stop);
+            if (reason != null)
             {
-                await _workerDispatcher.ScheduleStop(sid);
-                _repositoryFactory.Schedules.UpdateBy(m => m.Id == sid, m => new ScheduleEntity
-                {
-                    Status = (int)ScheduleStatus.Stop,
-                    NextRunTime = null
-                });
-                await _unitOfWork.CommitAsync();
-                return ServiceResult(ResultStatus.Failed, "任务启动失败!");
+                return ServiceResult(ResultStatus.Failed, $"任务启动失败：{reason}");
             }
+            var waiting = answers.Where(x => x.Reply != WorkerReply.Done).Select(x => x.Node.NodeName).ToList();
+            return waiting.Count == 0
+                ? ServiceResult(ResultStatus.Success, "任务启动成功!")
+                : ServiceResult(ResultStatus.Success, $"任务启动成功，节点 {string.Join("、", waiting)} 没有响应，恢复后会自动加载!", waiting);
         }
 
         /// <summary>
-        /// Pause a task
+        /// When a worker says that it cannot load the task, put the task back and tell the workers that loaded it
+        /// </summary>
+        /// <returns>The reason, null if no worker refused</returns>
+        private async Task<string> UndoIfRefused(Guid sid, long generation, List<WorkerAnswer> answers, ScheduleStatus back)
+        {
+            var refused = answers.FirstOrDefault(x => x.Reply == WorkerReply.Refused);
+            if (refused == null) return null;
+            //Not if someone has stopped and started it again in the meantime
+            if (await ReadGeneration(sid) == generation) await SetStatus(sid, back, ScheduleStatus.Running);
+            await _workerDispatcher.ScheduleSync(sid);
+            return string.IsNullOrEmpty(refused.Message) ? $"节点 {refused.Node.NodeName} 不能加载任务" : $"{refused.Message.TrimEnd('.', '。')}（节点 {refused.Node.NodeName}）";
+        }
+
+        private Task<long> ReadGeneration(Guid sid) => _repositoryFactory.Schedules.Table.Where(x => x.Id == sid).Select(x => x.Generation).FirstOrDefaultAsync();
+
+        /// <summary>
+        /// Change the status, unless someone else has changed it in the meantime
+        /// </summary>
+        private async Task<bool> SetStatus(Guid sid, ScheduleStatus status, params ScheduleStatus[] from)
+        {
+            var allowed = from.Select(x => (int)x).ToList();
+            var tasks = _repositoryFactory.Schedules.Table.Where(x => x.Id == sid && allowed.Contains(x.Status));
+            if (status != ScheduleStatus.Stop)
+            {
+                //Keep the time of a one-time task: without it the task counts as finished
+                await tasks.Where(x => x.RunLoop).ExecuteUpdateAsync(s => s.SetProperty(x => x.NextRunTime, (DateTime?)null));
+                return await tasks.ExecuteUpdateAsync(s => s.SetProperty(x => x.Status, (int)status)) > 0;
+            }
+            return await tasks.ExecuteUpdateAsync(s => s
+                .SetProperty(x => x.Status, (int)status)
+                .SetProperty(x => x.NextRunTime, (DateTime?)null)) > 0;
+        }
+
+        /// <summary>
+        /// Pause a task. A worker that cannot be reached follows once it reads the database.
         /// </summary>
         /// <param name="sid"></param>
         /// <returns></returns>
         public async Task<ServiceResponseMessage> Pause(Guid sid)
         {
-            var task = QueryById(sid);
-            if (task != null && task.Status == (int)ScheduleStatus.Running)
+            if (!await SetStatus(sid, ScheduleStatus.Paused, ScheduleStatus.Running))
             {
-                bool success = await _workerDispatcher.SchedulePause(sid);
-                if (success)
-                {
-                    //Once paused, set the task status to paused
-                    _repositoryFactory.Schedules.UpdateBy(m => m.Id == task.Id, m => new ScheduleEntity
-                    {
-                        Status = (int)ScheduleStatus.Paused,
-                        NextRunTime = null
-                    });
-                    if (await _unitOfWork.CommitAsync() > 0)
-                    {
-                        return ServiceResult(ResultStatus.Success, "任务暂停成功!");
-                    }
-                    return ServiceResult(ResultStatus.Failed, "更新任务状态失败!");
-                }
-                else
-                {
-                    await _workerDispatcher.ScheduleResume(sid);
-                    return ServiceResult(ResultStatus.Failed, "任务暂停失败!");
-                }
+                return ServiceResult(ResultStatus.Failed, "当前任务状态下不能暂停!");
             }
-            return ServiceResult(ResultStatus.Failed, "当前任务状态下不能暂停!");
+            await _workerDispatcher.ScheduleSync(sid);
+            return ServiceResult(ResultStatus.Success, "任务暂停成功!");
         }
 
         /// <summary>
@@ -501,30 +492,15 @@ namespace Hos.ScheduleMaster.Core.Services
         /// <returns></returns>
         public async Task<ServiceResponseMessage> Resume(Guid sid)
         {
-            var task = QueryById(sid);
-            if (task != null && task.Status == (int)ScheduleStatus.Paused)
+            if (!await SetStatus(sid, ScheduleStatus.Running, ScheduleStatus.Paused))
             {
-                bool success = await _workerDispatcher.ScheduleResume(sid);
-                if (success)
-                {
-                    //Once resumed, set the task status to running
-                    _repositoryFactory.Schedules.UpdateBy(m => m.Id == task.Id, m => new ScheduleEntity
-                    {
-                        Status = (int)ScheduleStatus.Running
-                    });
-                    if (await _unitOfWork.CommitAsync() > 0)
-                    {
-                        return ServiceResult(ResultStatus.Success, "任务恢复成功!");
-                    }
-                    return ServiceResult(ResultStatus.Failed, "更新任务状态失败!");
-                }
-                else
-                {
-                    await _workerDispatcher.SchedulePause(sid);
-                    return ServiceResult(ResultStatus.Failed, "任务恢复失败!");
-                }
+                return ServiceResult(ResultStatus.Failed, "当前任务状态下不能恢复运行!");
             }
-            return ServiceResult(ResultStatus.Failed, "当前任务状态下不能恢复运行!");
+            long generation = await ReadGeneration(sid);
+            string reason = await UndoIfRefused(sid, generation, await _workerDispatcher.ScheduleSync(sid), ScheduleStatus.Paused);
+            return reason == null
+                ? ServiceResult(ResultStatus.Success, "任务恢复成功!")
+                : ServiceResult(ResultStatus.Failed, $"任务恢复失败：{reason}");
         }
 
         /// <summary>
@@ -534,58 +510,32 @@ namespace Hos.ScheduleMaster.Core.Services
         /// <returns></returns>
         public async Task<ServiceResponseMessage> RunOnce(Guid sid)
         {
-            var task = QueryById(sid);
-            if (task != null && task.Status == (int)ScheduleStatus.Running)
+            if (!await _repositoryFactory.Schedules.Table.AnyAsync(x => x.Id == sid && x.Status == (int)ScheduleStatus.Running))
             {
-                bool success = await _workerDispatcher.ScheduleRunOnce(sid);
-                if (success)
-                {
-                    return ServiceResult(ResultStatus.Success, "任务运行成功!");
-                }
-                else
-                {
-                    return ServiceResult(ResultStatus.Failed, "任务运行失败!");
-                }
+                return ServiceResult(ResultStatus.Failed, "任务不在运行状态下!");
             }
-            return ServiceResult(ResultStatus.Failed, "任务不在运行状态下!");
+            var answer = await _workerDispatcher.ScheduleRunOnce(sid);
+            return answer?.Reply switch
+            {
+                WorkerReply.Done => ServiceResult(ResultStatus.Success, "任务运行成功!"),
+                WorkerReply.Unknown => ServiceResult(ResultStatus.Failed, $"节点 {answer.Node.NodeName} 没有正常响应，任务可能已经开始运行，请先查看运行日志!"),
+                _ => ServiceResult(ResultStatus.Failed, "任务运行失败!")
+            };
         }
 
         /// <summary>
-        /// Stop a task
+        /// Stop a task. A worker that cannot be reached follows once it reads the database.
         /// </summary>
         /// <param name="sid"></param>
         /// <returns></returns>
         public async Task<ServiceResponseMessage> Stop(Guid sid)
         {
-            var task = QueryById(sid);
-            if (task != null && task.Status > (int)ScheduleStatus.Stop)
+            if (!await SetStatus(sid, ScheduleStatus.Stop, ScheduleStatus.Running, ScheduleStatus.Paused))
             {
-                bool success = _nodeService.GetAvaliableWorkerForSchedule(sid).Any();
-                if (success)
-                {
-                    success = await _workerDispatcher.ScheduleStop(sid);
-                }
-                else
-                {
-                    success = true;
-                }
-                if (success)
-                {
-                    //Set the task status to stopped
-                    _repositoryFactory.Schedules.UpdateBy(m => m.Id == task.Id, m => new ScheduleEntity
-                    {
-                        Status = (int)ScheduleStatus.Stop,
-                        NextRunTime = null
-                    });
-                    if (await _unitOfWork.CommitAsync() > 0)
-                    {
-                        return ServiceResult(ResultStatus.Success, "任务已停止运行!");
-                    }
-                    return ServiceResult(ResultStatus.Failed, "更新任务状态失败!");
-                }
-                return ServiceResult(ResultStatus.Failed, "任务停止失败!");
+                return ServiceResult(ResultStatus.Failed, "当前任务状态下不能停止!");
             }
-            return ServiceResult(ResultStatus.Failed, "当前任务状态下不能停止!");
+            await _workerDispatcher.ScheduleSync(sid);
+            return ServiceResult(ResultStatus.Success, "任务已停止运行!");
         }
 
         /// <summary>

@@ -9,6 +9,9 @@ using Quartz;
 using Quartz.Impl;
 using Quartz.Impl.Matchers;
 using Quartz.Impl.Triggers;
+using Quartz.Listener;
+using Quartz.Spi;
+using System.Collections.Concurrent;
 using System.Collections.Specialized;
 
 namespace Hos.ScheduleMaster.QuartzHost.Common
@@ -28,9 +31,18 @@ namespace Hos.ScheduleMaster.QuartzHost.Common
         private static volatile bool _closing;
 
         /// <summary>
-        /// Name of the system job, which is not one of the user's tasks
+        /// Tasks that ran for the last time, with the start they belong to. The database does not know about it, so they must not be loaded again.
         /// </summary>
-        private const string ClearJobName = "task-clear";
+        private static readonly ConcurrentDictionary<Guid, long> _finished = new ConcurrentDictionary<Guid, long>();
+
+        private const string GenerationKey = "generation";
+
+        /// <summary>
+        /// Whether tasks can be loaded
+        /// </summary>
+        public static bool IsReady => _scheduler is { IsShutdown: false } && !_closing;
+
+        public static bool IsFinished(Guid sid, long generation) => _finished.TryGetValue(sid, out long value) && value == generation;
 
         /// <summary>
         /// Whether the scheduler is running, and how many tasks it is running and holds
@@ -41,11 +53,11 @@ namespace Hos.ScheduleMaster.QuartzHost.Common
             if (scheduler == null || !scheduler.IsStarted || scheduler.IsShutdown) return (false, 0, 0);
             var running = await scheduler.GetCurrentlyExecutingJobs();
             var tasks = await scheduler.GetJobKeys(GroupMatcher<JobKey>.AnyGroup());
-            return (true, running.Count(x => x.JobDetail.Key.Name != ClearJobName), tasks.Count(x => x.Name != ClearJobName));
+            return (true, running.Count, tasks.Count);
         }
 
         /// <summary>
-        /// Initialize the scheduler
+        /// Initialize the scheduler. It has no tasks until the reconciler loads them.
         /// </summary>
         public static async Task InitScheduler()
         {
@@ -61,15 +73,12 @@ namespace Hos.ScheduleMaster.QuartzHost.Common
 
                 ISchedulerFactory factory = new StdSchedulerFactory(properties);
                 _scheduler = await factory.GetScheduler();
+                _scheduler.ListenerManager.AddSchedulerListener(new FinishedListener());
             }
             _closing = false;
             await _scheduler.Start();
             await _scheduler.Clear();
             LogHelper.Info("任务调度平台初始化成功！");
-            //Start system tasks
-            await Start<AppStart.TaskClearJob>(ClearJobName, "0 0/1 * * * ? *");
-            //Restore tasks
-            RunningRecovery();
         }
 
         /// <summary>
@@ -94,54 +103,92 @@ namespace Hos.ScheduleMaster.QuartzHost.Common
             _closing = true;
             if (!scheduler.IsShutdown)
             {
+                var schedules = await GetSchedules(scheduler);
                 await scheduler.Clear();
                 await scheduler.Shutdown(waitForTasks);
+                var busy = waitForTasks ? new HashSet<string>() : (await scheduler.GetCurrentlyExecutingJobs()).Select(x => x.JobDetail.Key.Name).ToHashSet();
+                //Unload the packages, because this process may load them again
+                foreach (var item in schedules.Where(x => !busy.Contains(x.Key))) Release(item.Value);
             }
             _scheduler = null;
             LogHelper.Info("任务调度平台已经停止！");
         }
 
-        /// <summary>
-        /// Start a task, with retries
-        /// </summary>
-        /// <param name="task"></param>
-        /// <returns></returns>
-        public static async Task<bool> StartWithRetry(Guid sid)
+        private static async Task<Dictionary<string, IHosSchedule>> GetSchedules(IScheduler scheduler)
         {
-            var jk = new JobKey(sid.ToString().ToLower());
-            if (await _scheduler.CheckExists(jk))
+            var result = new Dictionary<string, IHosSchedule>();
+            foreach (var key in await scheduler.GetJobKeys(GroupMatcher<JobKey>.AnyGroup()))
             {
-                return true;
+                var job = await scheduler.GetJobDetail(key);
+                if (job?.JobDataMap["instance"] is IHosSchedule schedule) result[key.Name] = schedule;
             }
+            return result;
+        }
+
+        private static void Release(IHosSchedule schedule)
+        {
+            try
+            {
+                schedule.RunnableInstance?.Dispose();
+                schedule.Dispose();
+            }
+            catch (Exception ex)
+            {
+                LogHelper.Error("释放任务实例失败！", ex, schedule.Main.Id);
+            }
+        }
+
+        /// <summary>
+        /// The tasks Quartz holds
+        /// </summary>
+        public static async Task<Dictionary<Guid, LoadedTask>> GetLoaded()
+        {
+            var result = new Dictionary<Guid, LoadedTask>();
+            var scheduler = _scheduler;
+            if (scheduler == null || scheduler.IsShutdown) return result;
+            foreach (var key in await scheduler.GetJobKeys(GroupMatcher<JobKey>.AnyGroup()))
+            {
+                if (Guid.TryParse(key.Name, out var sid) && await GetLoaded(sid) is { } task) result[sid] = task;
+            }
+            return result;
+        }
+
+        /// <summary>
+        /// A task as Quartz holds it, or null
+        /// </summary>
+        public static async Task<LoadedTask> GetLoaded(Guid sid)
+        {
+            var scheduler = _scheduler;
+            if (scheduler == null || scheduler.IsShutdown) return null;
+            var job = await scheduler.GetJobDetail(new JobKey(sid.ToString()));
+            if (job == null) return null;
+            long generation = (job.JobDataMap["instance"] as IHosSchedule)?.Main.Generation ?? -1;
+            return new LoadedTask(generation, await scheduler.GetTriggerState(new TriggerKey(sid.ToString())) == TriggerState.Paused);
+        }
+
+        /// <summary>
+        /// Load a task as it is in the database and start it
+        /// </summary>
+        /// <exception cref="NeverRunsException">Its time is over</exception>
+        /// <exception cref="OperationCanceledException">The scheduler was shut down</exception>
+        public static async Task Load(Guid sid)
+        {
+            var scheduler = _scheduler;
+            if (scheduler == null || _closing) throw new OperationCanceledException();
             ScheduleContext context = GetScheduleContext(sid);
+            //Find out before downloading a package
+            if (GetEnd(context.Schedule) <= DateTime.Now || GetTrigger(context.Schedule).ComputeFirstFireTimeUtc(null) == null) throw new NeverRunsException();
             IHosSchedule schedule = await HosScheduleFactory.GetHosSchedule(context);
             try
             {
-                for (int i = 0; i < 3; i++)
-                {
-                    try
-                    {
-                        await Start(schedule);
-                        return true;
-                    }
-                    catch (SchedulerException sexp)
-                    {
-                        LogHelper.Error($"任务启动失败！开始第{i + 1}次重试...", sexp, context.Schedule.Id);
-                    }
-                }
-                //Last attempt
-                await Start(schedule);
-                return true;
+                //That may have taken a while
+                if (_closing || scheduler != _scheduler) throw new OperationCanceledException();
+                await Start(scheduler, schedule);
             }
-            catch (SchedulerException sexp)
+            catch
             {
-                LogHelper.Error($"任务所有重试都失败了，已放弃启动！", sexp, context.Schedule.Id);
-                return false;
-            }
-            catch (Exception exp)
-            {
-                LogHelper.Error($"任务启动失败！", exp, context.Schedule.Id);
-                return false;
+                Release(schedule);
+                throw;
             }
         }
 
@@ -264,74 +311,42 @@ namespace Hos.ScheduleMaster.QuartzHost.Common
         public static async Task<bool> RunOnce(Guid sid)
         {
             JobKey jk = new JobKey(sid.ToString().ToLower());
-            if (await _scheduler.CheckExists(jk))
-            {
-                await _scheduler.TriggerJob(jk);
-                return true;
-            }
-            else
-            {
-                LogHelper.Error($"_scheduler.CheckExists=false", sid);
-            }
-            return false;
-        }
-
-        /// <summary>
-        /// Run a custom task class
-        /// </summary>
-        /// <typeparam name="T"></typeparam>
-        /// <param name="identity"></param>
-        /// <param name="cronExp"></param>
-        /// <returns></returns>
-        public static async Task Start<T>(string identity, string cronExp) where T : IJob
-        {
-            IJobDetail job = JobBuilder.Create<T>().WithIdentity(identity).Build();
-            CronTriggerImpl trigger = new CronTriggerImpl
-            {
-                CronExpressionString = cronExp,
-                Name = identity,
-                Key = new TriggerKey(identity)
-            };
-            trigger.StartTimeUtc = DateTimeOffset.Now;
-            await _scheduler.ScheduleJob(job, trigger);
+            var scheduler = _scheduler;
+            //While the tasks are held back it would run at some later time
+            if (scheduler == null || _closing || scheduler.InStandbyMode || !await scheduler.CheckExists(jk)) return false;
+            await scheduler.TriggerJob(jk);
+            return true;
         }
 
         #region Private methods
 
-        private static async Task Start(IHosSchedule schedule)
+        private static async Task Start(IScheduler scheduler, IHosSchedule schedule)
         {
             JobDataMap map = new JobDataMap
             {
                 new KeyValuePair<string, object> ("instance",schedule),
             };
             string jobKey = schedule.Main.Id.ToString();
+            IJobDetail job = JobBuilder.Create().OfType(schedule.GetQuartzJobType()).WithIdentity(jobKey).UsingJobData(map).Build();
+
+            //Add the listener
+            var listener = new JobRunListener(jobKey);
+            listener.OnSuccess += StartedEvent;
+            listener.OnOnceFailed += OnceFailedEvent;
+            scheduler.ListenerManager.AddJobListener(listener, KeyMatcher<JobKey>.KeyEquals(new JobKey(jobKey)));
+
+            ITrigger trigger = GetTrigger(schedule.Main);
+            trigger.JobDataMap.Put(GenerationKey, schedule.Main.Generation);
             try
             {
-                IJobDetail job = JobBuilder.Create().OfType(schedule.GetQuartzJobType()).WithIdentity(jobKey).UsingJobData(map).Build();
-
-                //Add the listener
-                var listener = new JobRunListener(jobKey);
-                listener.OnSuccess += StartedEvent;
-                _scheduler.ListenerManager.AddJobListener(listener, KeyMatcher<JobKey>.KeyEquals(new JobKey(jobKey)));
-
-                ITrigger trigger = GetTrigger(schedule.Main);
-                await _scheduler.ScheduleJob(job, trigger, schedule.CancellationTokenSource.Token);
-
-                using (var scope = new Core.ScopeDbContext())
-                {
-                    var db = scope.GetDbContext();
-                    var task = db.Schedules.FirstOrDefault(x => x.Id == schedule.Main.Id);
-                    if (task != null)
-                    {
-                        task.NextRunTime = TimeZoneInfo.ConvertTimeFromUtc(trigger.GetNextFireTimeUtc().Value.UtcDateTime, TimeZoneInfo.Local);
-                        await db.SaveChangesAsync();
-                    }
-                }
+                await scheduler.ScheduleJob(job, trigger, schedule.CancellationTokenSource.Token);
             }
-            catch (Exception ex)
+            catch
             {
-                throw new SchedulerException(ex);
+                scheduler.ListenerManager.RemoveJobListener(jobKey);
+                throw;
             }
+            if (schedule.Main.RunLoop) SaveNextRunTime(schedule.Main, trigger);
             LogHelper.Info($"任务[{schedule.Main.Title}]启动成功！", schedule.Main.Id);
 
             _ = Task.Run(async () =>
@@ -372,7 +387,31 @@ namespace Hos.ScheduleMaster.QuartzHost.Common
               });
         }
 
-        private static ITrigger GetTrigger(ScheduleEntity model)
+        /// <summary>
+        /// Only for display, so a failure must not undo the start. The time of a one-time task is written by the master.
+        /// </summary>
+        private static void SaveNextRunTime(ScheduleEntity model, ITrigger trigger)
+        {
+            try
+            {
+                var next = trigger.GetNextFireTimeUtc()?.LocalDateTime;
+                using var scope = new Core.ScopeDbContext();
+                scope.GetDbContext().Schedules
+                    .Where(x => x.Id == model.Id && x.Status == (int)ScheduleStatus.Running && x.Generation == model.Generation)
+                    .ExecuteUpdate(s => s.SetProperty(x => x.NextRunTime, next));
+            }
+            catch (Exception ex)
+            {
+                LogHelper.Error("更新下次运行时间失败！", ex, model.Id);
+            }
+        }
+
+        /// <summary>
+        /// The time after which the task does not run. A one-time task may start up to a minute late.
+        /// </summary>
+        private static DateTime? GetEnd(ScheduleEntity model) => model.EndDate ?? (model.RunLoop ? null : model.StartDate?.AddMinutes(1));
+
+        private static IOperableTrigger GetTrigger(ScheduleEntity model)
         {
             string jobKey = model.Id.ToString();
             if (model.RunLoop)
@@ -412,14 +451,13 @@ namespace Hos.ScheduleMaster.QuartzHost.Common
                 {
                     end = TimeZoneInfo.ConvertTimeToUtc(model.EndDate.Value);
                 }
-                ITrigger trigger = TriggerBuilder.Create()
+                return (IOperableTrigger)TriggerBuilder.Create()
                     .WithIdentity(jobKey)
                     .StartAt(start)
                     .WithSimpleSchedule(x => x
                     .WithRepeatCount(1).WithIntervalInMinutes(1))
                     .EndAt(end)
                     .Build();
-                return trigger;
             }
         }
 
@@ -453,7 +491,7 @@ namespace Hos.ScheduleMaster.QuartzHost.Common
         }
 
 
-        private static void StartedEvent(Guid sid, DateTime? nextRunTime)
+        private static void StartedEvent(Guid sid, bool planned, DateTime? nextRunTime)
         {
             using (var scope = new Core.ScopeDbContext())
             {
@@ -462,29 +500,37 @@ namespace Hos.ScheduleMaster.QuartzHost.Common
                 var task = db.Schedules.FirstOrDefault(x => x.Id == sid);
                 if (task == null) return;
                 task.LastRunTime = DateTime.Now;
-                task.NextRunTime = nextRunTime;
+                //A run asked for by hand or by another task does not change the plan
+                if (planned && task.Status == (int)ScheduleStatus.Running) task.NextRunTime = nextRunTime;
                 task.TotalRunCount += 1;
                 db.SaveChanges();
             }
         }
 
-        private static void RunningRecovery()
+        /// <summary>
+        /// A one-time task had its run, so no node may run it again
+        /// </summary>
+        private static void OnceFailedEvent(Guid sid)
         {
-            //Task recovery: find tasks bound to this node whose status is running, and start them
-            using (var scope = ConfigurationCache.RootServiceProvider.CreateScope())
-            {
-                var db = scope.ServiceProvider.GetService<SmDbContext>();
-                List<Guid> list = (from e in db.ScheduleExecutors
-                                   join t in db.Schedules on e.ScheduleId equals t.Id
-                                   where e.WorkerName == ConfigurationCache.NodeSetting.IdentityName && t.Status == (int)ScheduleStatus.Running
-                                   select e.ScheduleId).ToList();
-                list.AsParallel().ForAll(async sid =>
-                {
-                    try { await StartWithRetry(sid); } catch { }
-                });
-            }
+            using var scope = new Core.ScopeDbContext();
+            scope.GetDbContext().Schedules.Where(x => x.Id == sid).ExecuteUpdate(s => s.SetProperty(x => x.NextRunTime, (DateTime?)null));
         }
 
+        /// <summary>
+        /// Remembers the tasks that will not fire any more
+        /// </summary>
+        private class FinishedListener : SchedulerListenerSupport
+        {
+            public override Task TriggerFinalized(ITrigger trigger, CancellationToken cancellationToken = default)
+            {
+                //A run asked for by hand has a trigger of its own, without the generation
+                if (trigger.Key.Name == trigger.JobKey.Name && Guid.TryParse(trigger.Key.Name, out var sid) && trigger.JobDataMap[GenerationKey] is long generation)
+                {
+                    _finished[sid] = generation;
+                }
+                return Task.CompletedTask;
+            }
+        }
 
         #endregion
 
@@ -499,15 +545,28 @@ namespace Hos.ScheduleMaster.QuartzHost.Common
         #endregion
     }
 
+    /// <param name="Generation">The start of the task it was loaded for</param>
+    /// <param name="Paused"></param>
+    public record LoadedTask(long Generation, bool Paused);
+
+    /// <summary>
+    /// The task has no run left, for example because the time of a one-time task is over
+    /// </summary>
+    public class NeverRunsException : Exception
+    {
+        public NeverRunsException() : base("任务的运行时间已经过去，不会再运行") { }
+    }
+
     /// <summary>
     /// Listener for task run status
     /// </summary>
     internal class JobRunListener : IJobListener
     {
-        public delegate void SuccessEventHandler(Guid sid, DateTime? nextTime);
+        public delegate void SuccessEventHandler(Guid sid, bool planned, DateTime? nextTime);
 
         public string Name { get; set; }
         public event SuccessEventHandler OnSuccess;
+        public event Action<Guid> OnOnceFailed;
 
 
         public JobRunListener()
@@ -533,12 +592,13 @@ namespace Hos.ScheduleMaster.QuartzHost.Common
         {
             IJobDetail job = context.JobDetail;
             var instance = job.JobDataMap["instance"] as IHosSchedule;
+            bool planned = context.Trigger.Key.Name == job.Key.Name;
 
             if (jobException == null)
             {
                 var utcDate = context.Trigger.GetNextFireTimeUtc();
                 DateTime? nextTime = utcDate.HasValue ? TimeZoneInfo.ConvertTimeFromUtc(utcDate.Value.DateTime, TimeZoneInfo.Local) : new DateTime?();
-                OnSuccess(Guid.Parse(job.Key.Name), nextTime);
+                OnSuccess(Guid.Parse(job.Key.Name), planned, nextTime);
 
                 //Trigger child tasks
                 Task.Run(async () =>
@@ -558,6 +618,7 @@ namespace Hos.ScheduleMaster.QuartzHost.Common
             }
             else if (jobException is BusinessRunException)
             {
+                if (planned && !instance.Main.RunLoop) OnOnceFailed?.Invoke(instance.Main.Id);
                 Task.Run(() =>
                  {
                      if (instance.Keepers != null && instance.Keepers.Any())

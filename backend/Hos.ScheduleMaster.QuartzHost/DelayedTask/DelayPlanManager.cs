@@ -138,6 +138,13 @@ namespace Hos.ScheduleMaster.QuartzHost.DelayedTask
                     return;
                 }
 
+                //The request to remove it from the queue may not have reached this node
+                if (entity.Status == (int)ScheduleDelayStatus.Deleted || entity.Status == (int)ScheduleDelayStatus.Successed)
+                {
+                    LogHelper.Info($"延时任务[{entity.Topic}:{entity.ContentKey}]已经作废或完成，不再执行。", sid, traceId);
+                    return;
+                }
+
                 entity.ExecuteTime = DateTime.Now;
                 Exception failedException = null;
 

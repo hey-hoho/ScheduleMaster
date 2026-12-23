@@ -63,14 +63,6 @@ namespace Hos.ScheduleMaster.Web.AppStart
             //Initialize system jobs
             FluentScheduler.JobManager.Initialize(new AppStart.SystemSchedulerRegistry());
             FluentScheduler.JobManager.JobException += info => Core.Log.LogHelper.Error("An error just happened with a FluentScheduler job", info.Exception);
-            //Recover tasks
-            using (var scope = _serviceProvider.CreateScope())
-            {
-                var service = new Core.Services.ScheduleService();
-                var provider = new AutowiredServiceProvider();
-                provider.PropertyActivate(service, scope.ServiceProvider);
-                service.RunningRecovery();
-            }
         }
 
         private void OnStopping()

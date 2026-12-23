@@ -20,15 +20,17 @@ namespace Hos.ScheduleMaster.Core.Services.RemoteCaller
             this._httpClientFactory = httpClientFactory;
         }
 
-        protected HttpClient CreateClient()
+        protected HttpClient CreateClient() => CreateClient(_server);
+
+        protected HttpClient CreateClient(ServerNodeEntity server)
         {
-            if (_server == null)
+            if (server == null)
             {
                 throw new ArgumentException("no target worker that can send the request.");
             }
             HttpClient client = _httpClientFactory.CreateClient("workercaller");
-            client.DefaultRequestHeaders.Add("sm_secret", _server.AccessSecret);
-            client.BaseAddress = new Uri($"{_server.AccessProtocol}://{_server.Host}");
+            client.DefaultRequestHeaders.Add("sm_secret", server.AccessSecret);
+            client.BaseAddress = new Uri($"{server.AccessProtocol}://{server.Host}");
             return client;
         }
 

@@ -70,7 +70,8 @@ export interface DelayedForm {
   sourceApp: string; topic: string; contentKey: string; delaySeconds: number; delayTime: string | null; notifyUrl: string
   contentType: string; body: string; bodyParams: Param[]; workers: string[]
 }
-export interface Started { id: string; started: boolean | null; reason: string | null }
+/** waiting: the nodes that did not answer and load the task later */
+export interface Started { id: string; started: boolean | null; reason: string | null; waiting?: string[] | null }
 
 const task = (id: string) => `tasks/${encodeURIComponent(id)}`
 const delayed = (id: string) => `delayed-tasks/${encodeURIComponent(id)}`
@@ -88,7 +89,7 @@ export const api = {
   task: (id: string) => http.get<TaskDetail>(task(id)),
   createTask: (form: TaskForm) => http.post<Started>('tasks', form),
   editTask: (id: string, form: TaskForm) => http.put(task(id), form),
-  taskAction: (id: string, action: 'start' | 'pause' | 'resume' | 'stop' | 'run') => http.post(`${task(id)}/${action}`),
+  taskAction: (id: string, action: 'start' | 'pause' | 'resume' | 'stop' | 'run') => http.post<{ waiting?: string[] | null } | null>(`${task(id)}/${action}`),
   deleteTask: (id: string) => http.delete(task(id)),
   cronPreview: (cron: string, startDate: string | null, endDate: string | null) => http.get<CronPreview>('tasks/cron-preview', { cron, startDate, endDate }),
   traces: (id: string, query: { result?: number | ''; from?: string; to?: string; page: number; size: number }) => http.get<Bounded<Trace>>(`${task(id)}/traces`, query),

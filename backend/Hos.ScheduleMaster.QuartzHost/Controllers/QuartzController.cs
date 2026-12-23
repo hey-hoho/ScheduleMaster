@@ -8,44 +8,27 @@ namespace Hos.ScheduleMaster.QuartzHost.Controllers
     [Route("api/[controller]/[action]")]
     public class QuartzController : ControllerBase
     {
-        private readonly ILogger<QuartzController> _logger;
+        private readonly ScheduleReconciler _reconciler;
 
-        public QuartzController(ILogger<QuartzController> logger)
+        public QuartzController(ScheduleReconciler reconciler)
         {
-            _logger = logger;
+            _reconciler = reconciler;
         }
 
+        /// <summary>
+        /// The master has changed this task: bring it to what the database says now
+        /// </summary>
+        /// <returns>400 with the reason when the task cannot be loaded, 503 while this node does not run tasks</returns>
         [HttpPost]
-        public async Task<IActionResult> Start([FromForm]Guid sid)
+        public async Task<IActionResult> Sync([FromForm]Guid sid)
         {
-            bool success = await QuartzManager.StartWithRetry(sid);
-            if (success) return Ok();
-            return BadRequest();
-        }
-
-
-        [HttpPost]
-        public async Task<IActionResult> Stop([FromForm]Guid sid)
-        {
-            bool success = await QuartzManager.Stop(sid);
-            if (success) return Ok();
-            return BadRequest();
-        }
-
-        [HttpPost]
-        public async Task<IActionResult> Pause([FromForm]Guid sid)
-        {
-            bool success = await QuartzManager.Pause(sid);
-            if (success) return Ok();
-            return BadRequest();
-        }
-
-        [HttpPost]
-        public async Task<IActionResult> Resume([FromForm]Guid sid)
-        {
-            bool success = await QuartzManager.Resume(sid);
-            if (success) return Ok();
-            return BadRequest();
+            var result = await _reconciler.Sync(sid);
+            return result.Outcome switch
+            {
+                SyncOutcome.Done => Ok(),
+                SyncOutcome.Failed => new ContentResult { StatusCode = StatusCodes.Status400BadRequest, Content = result.Message, ContentType = "text/plain; charset=utf-8" },
+                _ => StatusCode(StatusCodes.Status503ServiceUnavailable)
+            };
         }
 
         [HttpPost]

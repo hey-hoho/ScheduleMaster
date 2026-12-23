@@ -27,6 +27,9 @@ export function nextText(task: TaskRow): [string, string?] {
 
 export const failedLast = (task: TaskRow) => task.lastResult === RunResult.failed
 
+/** Some nodes did not answer when the task was started */
+export const waitingText = (nodes?: string[] | null) => (nodes?.length ? `${nodes.join('、')} 暂时没有响应，恢复后会自动加载` : undefined)
+
 type Named = { id: string; title: string }
 
 /** The operations on a task, with the questions and the news around them */
@@ -47,7 +50,7 @@ export function useTaskActions(changed: () => unknown) {
   async function start(task: Named) {
     const done = await progress(`正在启动“${task.title}”…`, () => api.taskAction(task.id, 'start'), `“${task.title}”没有启动成功`)
     if (!done) return
-    toast('ok', `“${task.title}”已启动`, '会按设定的时间运行')
+    toast('ok', `“${task.title}”已启动`, waitingText(done.value?.waiting) ?? '会按设定的时间运行')
     await changed()
   }
 

@@ -174,32 +174,13 @@ namespace Hos.ScheduleMaster.Core.Services
         /// <returns></returns>
         public async Task<ServiceResponseMessage> Stop(Guid sid)
         {
-            var task = QueryById(sid);
-            if (task != null && task.Status < (int)ScheduleDelayStatus.Successed)
+            int updated = await _repositoryFactory.ScheduleDelayeds.Table
+                .Where(x => x.Id == sid && (x.Status == (int)ScheduleDelayStatus.Created || x.Status == (int)ScheduleDelayStatus.Ready))
+                .ExecuteUpdateAsync(s => s.SetProperty(x => x.Status, (int)ScheduleDelayStatus.Deleted));
+            if (updated > 0)
             {
-                bool success = _nodeService.GetAvaliableWorkerForSchedule(sid).Any();
-                if (success)
-                {
-                    success = await _workerDispatcher.DelayedTaskRemove(sid);
-                }
-                else
-                {
-                    success = true;
-                }
-                if (success)
-                {
-                    //Set the task status to cancelled
-                    _repositoryFactory.ScheduleDelayeds.UpdateBy(m => m.Id == task.Id, m => new ScheduleDelayedEntity
-                    {
-                        Status = (int)ScheduleDelayStatus.Deleted
-                    });
-                    if (await _unitOfWork.CommitAsync() > 0)
-                    {
-                        return ServiceResult(ResultStatus.Success, "任务已作废!");
-                    }
-                    return ServiceResult(ResultStatus.Failed, "更新任务状态失败!");
-                }
-                return ServiceResult(ResultStatus.Failed, "任务作废失败!");
+                await _workerDispatcher.DelayedTaskRemove(sid);
+                return ServiceResult(ResultStatus.Success, "任务已作废!");
             }
             return ServiceResult(ResultStatus.Failed, "当前任务状态下不能作废!");
         }

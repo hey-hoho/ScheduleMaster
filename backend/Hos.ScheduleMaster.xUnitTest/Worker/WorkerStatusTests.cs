@@ -2,7 +2,6 @@ using System.Reflection;
 using System.Text.Json;
 using Hos.ScheduleMaster.Core;
 using Hos.ScheduleMaster.Core.Models;
-using Hos.ScheduleMaster.QuartzHost.AppStart;
 using Hos.ScheduleMaster.QuartzHost.Common;
 using Hos.ScheduleMaster.QuartzHost.Controllers;
 using Hos.ScheduleMaster.QuartzHost.Lease;
@@ -47,7 +46,7 @@ namespace Hos.ScheduleMaster.xUnitTest.Worker
             await _scheduler.Shutdown();
         }
 
-        private static readonly NodeLifecycle Lifecycle = new NodeLifecycle(new NodeLease(null, new LeaseSetting(), TimeProvider.System), new LeaseSetting(), null, null, null);
+        private static readonly NodeLifecycle Lifecycle = new NodeLifecycle(new NodeLease(null, new LeaseSetting(), TimeProvider.System), null, new LeaseSetting(), null, null, null);
 
         private static async Task<JsonElement> Status()
         {
@@ -57,10 +56,9 @@ namespace Hos.ScheduleMaster.xUnitTest.Worker
         }
 
         [Fact]
-        public async Task Counts_LeaveOutTheSystemJob()
+        public async Task Counts_ShowRunningAndLoadedTasks()
         {
             SchedulerField.SetValue(null, _scheduler);
-            await QuartzManager.Start<TaskClearJob>("task-clear", "0 0 0 1 1 ? 2099");
             await _scheduler.AddJob(JobBuilder.Create<WaitingJob>().WithIdentity("waiting").StoreDurably().Build(), true);
             await _scheduler.ScheduleJob(JobBuilder.Create<WaitingJob>().WithIdentity("running").Build(), TriggerBuilder.Create().StartNow().Build());
             for (int i = 0; i < 100 && (await _scheduler.GetCurrentlyExecutingJobs()).Count == 0; i++) await Task.Delay(50);

@@ -14,6 +14,7 @@ namespace Hos.ScheduleMaster.QuartzHost.Lease
             services.TryAddSingleton(TimeProvider.System);
             services.AddSingleton<Func<SmDbContext>>(() => new SmDbContext());
             services.AddSingleton<NodeLease>();
+            services.AddSingleton<Common.ScheduleReconciler>();
             services.AddSingleton<NodeLifecycle>();
             return setting;
         }

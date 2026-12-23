@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { api, NodeStatus, SLOT_MINUTES, TaskStatus, TaskType, type CronPreview, type PackageInfo, type TaskForm, type TaskOptions } from '../lib/api'
 import { describeCron, MINUTE_STEPS, toCron, toPlan, type Plan, type RunMode } from '../lib/cron'
 import { drop, messageOf, progress, toast } from '../lib/feedback'
+import { waitingText } from '../lib/tasks'
 import { clockText, dateText, DAY, distanceText, fromInput, fullText, now, parse, parts, startOfDay, toInput } from '../lib/time'
 import { useErrors, useLoad, useUnsaved } from '../lib/use'
 import EmptyState from '../ui/EmptyState.vue'
@@ -168,7 +169,7 @@ async function save() {
       const result = await api.createTask(body)
       target = result.id
       if (result.started === false) toast('err', `任务“${form.title.trim()}”已保存，但没有启动成功`, result.reason ?? undefined)
-      else toast('ok', `任务“${form.title.trim()}”已保存`, result.started ? '已经启动，会按设定的时间运行' : '还没有启动，需要时在列表里启动')
+      else toast('ok', `任务“${form.title.trim()}”已保存`, result.started ? waitingText(result.waiting) ?? '已经启动，会按设定的时间运行' : '还没有启动，需要时在列表里启动')
     }
     unsaved.mark()
     await router.push(`/tasks/${target}`)

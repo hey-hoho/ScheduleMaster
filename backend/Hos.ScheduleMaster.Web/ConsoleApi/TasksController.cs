@@ -142,8 +142,8 @@ namespace Hos.ScheduleMaster.Web.ConsoleApi
             {
                 return Done(new { main.Id, Started = (bool?)null });
             }
-            string reason = await StartTask(main);
-            return Done(new { main.Id, Started = (bool?)(reason == null), Reason = reason });
+            var (reason, waiting) = await StartTask(main);
+            return Done(new { main.Id, Started = (bool?)(reason == null), Reason = reason, Waiting = waiting });
         }
 
         [HttpPut("{id:guid}")]
@@ -172,34 +172,33 @@ namespace Hos.ScheduleMaster.Web.ConsoleApi
         {
             var task = _scheduleService.QueryById(id);
             if (task == null) return Missing("任务不存在或已删除");
-            string reason = await StartTask(task);
-            return reason == null ? Done() : Fail(reason);
+            var (reason, waiting) = await StartTask(task);
+            return reason == null ? Done(new { Waiting = waiting }) : Fail(reason);
         }
 
         /// <summary>
-        /// Start a task and return the reason if it did not start
+        /// Start a task and return the reason if it did not start, and the nodes that will load it later
         /// </summary>
-        private async Task<string> StartTask(ScheduleEntity task)
+        private async Task<(string Reason, List<string> Waiting)> StartTask(ScheduleEntity task)
         {
-            if (!HasWorker(task.Id)) return NodesController.NoWorker;
+            if (!HasWorker(task.Id)) return (NodesController.NoWorker, null);
             var result = await _scheduleService.Start(task);
-            if (result.Success) return null;
-            string message = result.Message?.TrimEnd('!', '！');
-            return task.MetaType == (int)ScheduleMetaType.Assembly && !PackagesController.Find(task.AssemblyName).Exists
-                ? $"{message}：没有找到程序包 {task.AssemblyName}.zip，请先上传"
-                : message;
+            if (result.Success) return (null, result.Data as List<string>);
+            return (task.MetaType == (int)ScheduleMetaType.Assembly && !PackagesController.Find(task.AssemblyName).Exists
+                ? $"任务启动失败：没有找到程序包 {task.AssemblyName}.zip，请先上传"
+                : result.Message?.TrimEnd('!', '！'), null);
         }
 
         /// <summary>
-        /// The services throw when they have no worker to talk to
+        /// Starting a task and running it once need a worker now; the other operations also work without one
         /// </summary>
         private bool HasWorker(Guid id) => _nodeService.GetAvaliableWorkerForSchedule(id).Any();
 
         [HttpPost("{id:guid}/pause")]
-        public async Task<ActionResult> Pause(Guid id) => !HasWorker(id) ? Fail(NodesController.NoWorker) : From(await _scheduleService.Pause(id));
+        public async Task<ActionResult> Pause(Guid id) => From(await _scheduleService.Pause(id));
 
         [HttpPost("{id:guid}/resume")]
-        public async Task<ActionResult> Resume(Guid id) => !HasWorker(id) ? Fail(NodesController.NoWorker) : From(await _scheduleService.Resume(id));
+        public async Task<ActionResult> Resume(Guid id) => From(await _scheduleService.Resume(id));
 
         [HttpPost("{id:guid}/run")]
         public async Task<ActionResult> Run(Guid id) => !HasWorker(id) ? Fail(NodesController.NoWorker) : From(await _scheduleService.RunOnce(id));

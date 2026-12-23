@@ -25,6 +25,11 @@ namespace Hos.ScheduleMaster.Core.Interface
         ServerNodeEntity GetNodeByName(string name);
 
         /// <summary>
+        /// Read a node from the database, also when this context has seen it before
+        /// </summary>
+        ServerNodeEntity ReadNode(string name);
+
+        /// <summary>
         /// The state of a node, which depends on its heartbeat and not only on what is stored
         /// </summary>
         /// <param name="node"></param>

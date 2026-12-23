@@ -43,48 +43,44 @@ namespace Hos.ScheduleMaster.Core.Services.RemoteCaller
             throw new InvalidOperationException("running worker not found.");
         }
 
-        public async Task<bool> ScheduleStart(Guid sid)
+        /// <summary>
+        /// Ask all available workers of a task to bring it to what the database says
+        /// </summary>
+        public async Task<List<WorkerAnswer>> ScheduleSync(Guid sid)
         {
-            return await DispatcherHandler(sid, async (ServerNodeEntity node) =>
-             {
-                 _scheduleClient.Server = node;
-                 return await _scheduleClient.Start(sid);
-             });
-        }
-
-        public async Task<bool> ScheduleStop(Guid sid)
-        {
-            return await DispatcherHandler(sid, async (ServerNodeEntity node) =>
+            var nodes = _nodeService.GetAvaliableWorkerForSchedule(sid);
+            var answers = await Task.WhenAll(nodes.Select(x => _scheduleClient.Sync(x, sid)));
+            var result = new List<WorkerAnswer>();
+            foreach (var answer in answers)
             {
-                _scheduleClient.Server = node;
-                return await _scheduleClient.Stop(sid);
-            });
+                result.Add(await RetryWithNewSecret(answer, node => _scheduleClient.Sync(node, sid)));
+            }
+            return result;
         }
 
-        public async Task<bool> SchedulePause(Guid sid)
+        /// <summary>
+        /// Run a task once on one of its workers. Goes on to the next one only if the task has certainly not run.
+        /// </summary>
+        /// <returns>The last answer, null without a worker</returns>
+        public async Task<WorkerAnswer> ScheduleRunOnce(Guid sid)
         {
-            return await DispatcherHandler(sid, async (ServerNodeEntity node) =>
+            WorkerAnswer answer = null;
+            foreach (var node in _nodeService.GetAvaliableWorkerByPriority(sid, int.MaxValue))
             {
-                _scheduleClient.Server = node;
-                return await _scheduleClient.Pause(sid);
-            });
+                answer = await RetryWithNewSecret(await _scheduleClient.RunOnce(node, sid), x => _scheduleClient.RunOnce(x, sid));
+                if (answer.Reply is WorkerReply.Done or WorkerReply.Unknown) break;
+            }
+            return answer;
         }
 
-        public async Task<bool> ScheduleResume(Guid sid)
+        /// <summary>
+        /// A worker that has just restarted has a new secret
+        /// </summary>
+        private async Task<WorkerAnswer> RetryWithNewSecret(WorkerAnswer answer, Func<ServerNodeEntity, Task<WorkerAnswer>> ask)
         {
-            return await DispatcherHandler(sid, async (ServerNodeEntity node) =>
-            {
-                _scheduleClient.Server = node;
-                return await _scheduleClient.Resume(sid);
-            });
-        }
-
-        public async Task<bool> ScheduleRunOnce(Guid sid)
-        {
-            ServerNodeEntity node = _nodeService.GetAvaliableWorkerByPriority(sid).FirstOrDefault();
-
-            _scheduleClient.Server = node;
-            return await _scheduleClient.RunOnce(sid);
+            if (answer.Reply != WorkerReply.Unauthorized) return answer;
+            var node = _nodeService.ReadNode(answer.Node.NodeName);
+            return node?.AccessSecret == null || node.AccessSecret == answer.Node.AccessSecret ? answer : await ask(node);
         }
 
         public async Task<bool> DelayedTaskStart(Guid sid)
@@ -96,13 +92,23 @@ namespace Hos.ScheduleMaster.Core.Services.RemoteCaller
             });
         }
 
-        public async Task<bool> DelayedTaskRemove(Guid sid)
+        /// <summary>
+        /// Take a delayed task out of the queues. A worker checks the status before it calls back, so one that cannot be reached is no problem.
+        /// </summary>
+        public async Task DelayedTaskRemove(Guid sid)
         {
-            return await DispatcherHandler(sid, async (ServerNodeEntity node) =>
+            foreach (var node in _nodeService.GetAvaliableWorkerForSchedule(sid))
             {
-                _delayedTaskServiceClient.Server = node;
-                return await _delayedTaskServiceClient.Remove(sid);
-            });
+                try
+                {
+                    _delayedTaskServiceClient.Server = node;
+                    await _delayedTaskServiceClient.Remove(sid);
+                }
+                catch (Exception ex) when (ex is System.Net.Http.HttpRequestException || ex is TaskCanceledException)
+                {
+                    Log.LogHelper.Warn($"节点{node.NodeName}没有响应，延时任务到时间后会自动跳过：{(ex.InnerException ?? ex).Message}", sid);
+                }
+            }
         }
 
         public async Task<bool> DelayedTaskExecute(Guid sid)
