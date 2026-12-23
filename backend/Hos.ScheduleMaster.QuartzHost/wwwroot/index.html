@@ -100,7 +100,9 @@ body:not(.busy) :is(#said, .crab i) { display: none; }
   function describe(s) {
     if (s.state === 'running') return s.running ? ['busy', '在忙，正在运行 ' + s.running + ' 个任务。'] : ['', '待命，没有任务在运行。']
     if (s.state === 'idle') return ['idle', '空闲，不接收任务。在控制台的“节点管理”里启用后恢复。']
-    return ['bad', s.autoRegister ? '还没有连上主节点。如果一直这样，请查看这个程序的日志。' : '还没有连接主节点。请在控制台的“节点管理”里添加并连接它。']
+    if (s.state === 'joining') return ['idle', '正在加入。如果一直这样，可能是数据库连不上，或者有同名的节点正在运行，请查看这个程序的日志。']
+    if (s.state === 'stopping') return ['idle', '正在退出，等正在运行的任务结束。']
+    return ['bad', '连不上数据库，已经暂停触发任务。恢复后会自动继续。']
   }
 
   function show(s) {

@@ -100,6 +100,12 @@ namespace Hos.ScheduleMaster.QuartzHost.DelayedTask
             {
                 using (var scope = new ServiceProviderWrapper())
                 {
+                    if (!scope.GetService<Lease.NodeLease>().IsValid)
+                    {
+                        //Cut off from the database: keep it until the node is back. If another process took over the node, it has the task already.
+                        Insert(plan, 5);
+                        return;
+                    }
                     var locker = scope.GetService<HosLock.IHosLock>();
                     if (locker.TryGetLock(slot.Key))
                     {
@@ -246,7 +252,7 @@ namespace Hos.ScheduleMaster.QuartzHost.DelayedTask
         /// <returns></returns>
         public static bool Insert(NotifyPlan plan, int delaySeconds)
         {
-            return _queue.Insert(plan, delaySeconds);
+            return _queue?.Insert(plan, delaySeconds) ?? false;
         }
 
         /// <summary>
@@ -261,7 +267,7 @@ namespace Hos.ScheduleMaster.QuartzHost.DelayedTask
             var seconds = Math.Round((time - DateTime.Now).TotalSeconds, 0, MidpointRounding.AwayFromZero);
             if (seconds <= 0) return false;
             //System.Diagnostics.Debug.WriteLine($"Time difference {seconds}");
-            return _queue.Insert(plan, (int)seconds);
+            return _queue?.Insert(plan, (int)seconds) ?? false;
         }
 
         /// <summary>
@@ -271,7 +277,7 @@ namespace Hos.ScheduleMaster.QuartzHost.DelayedTask
         /// <returns></returns>
         public static bool Remove(string key)
         {
-            return _queue.Remove(key);
+            return _queue?.Remove(key) ?? false;
         }
 
         /// <summary>
@@ -279,7 +285,7 @@ namespace Hos.ScheduleMaster.QuartzHost.DelayedTask
         /// </summary>
         public static void Read()
         {
-            _queue.Read();
+            _queue?.Read();
         }
     }
 

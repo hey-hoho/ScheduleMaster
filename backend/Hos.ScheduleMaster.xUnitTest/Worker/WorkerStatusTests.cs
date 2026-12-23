@@ -5,6 +5,7 @@ using Hos.ScheduleMaster.Core.Models;
 using Hos.ScheduleMaster.QuartzHost.AppStart;
 using Hos.ScheduleMaster.QuartzHost.Common;
 using Hos.ScheduleMaster.QuartzHost.Controllers;
+using Hos.ScheduleMaster.QuartzHost.Lease;
 using Hos.ScheduleMaster.xUnitTest.Infrastructure;
 using Microsoft.AspNetCore.Mvc;
 using Quartz;
@@ -27,7 +28,6 @@ namespace Hos.ScheduleMaster.xUnitTest.Worker
             public Task Execute(IJobExecutionContext context) => Release.Task;
         }
 
-        private readonly string _savedSecret = QuartzManager.AccessSecret;
         private readonly object _savedScheduler = SchedulerField.GetValue(null);
         private IScheduler _scheduler;
 
@@ -44,34 +44,21 @@ namespace Hos.ScheduleMaster.xUnitTest.Worker
         {
             Release.TrySetResult();
             SchedulerField.SetValue(null, _savedScheduler);
-            QuartzManager.AccessSecret = _savedSecret;
             await _scheduler.Shutdown();
         }
+
+        private static readonly NodeLifecycle Lifecycle = new NodeLifecycle(new NodeLease(null, new LeaseSetting(), TimeProvider.System), new LeaseSetting(), null, null, null);
 
         private static async Task<JsonElement> Status()
         {
             //The database is not needed
-            var result = Assert.IsType<OkObjectResult>(await new ServerController(null, null).Status());
+            var result = Assert.IsType<OkObjectResult>(await new ServerController(Lifecycle).Status());
             return JsonSerializer.SerializeToElement(result.Value);
-        }
-
-        [Theory]
-        [InlineData(null, false, "offline")]
-        [InlineData("", true, "offline")]
-        [InlineData("s3cret", false, "idle")]
-        [InlineData("s3cret", true, "running")]
-        public async Task State_FollowsTheConnectionAndTheScheduler(string secret, bool scheduling, string expected)
-        {
-            QuartzManager.AccessSecret = secret;
-            SchedulerField.SetValue(null, scheduling ? _scheduler : null);
-
-            Assert.Equal(expected, (await Status()).GetProperty("State").GetString());
         }
 
         [Fact]
         public async Task Counts_LeaveOutTheSystemJob()
         {
-            QuartzManager.AccessSecret = "s3cret";
             SchedulerField.SetValue(null, _scheduler);
             await QuartzManager.Start<TaskClearJob>("task-clear", "0 0 0 1 1 ? 2099");
             await _scheduler.AddJob(JobBuilder.Create<WaitingJob>().WithIdentity("waiting").StoreDurably().Build(), true);
@@ -85,15 +72,13 @@ namespace Hos.ScheduleMaster.xUnitTest.Worker
         }
 
         [Fact]
-        public async Task Status_TellsNothingAboutAddressesOrSecrets()
+        public async Task Status_TellsNothingAboutAddresses()
         {
-            QuartzManager.AccessSecret = "s3cret";
             SchedulerField.SetValue(null, _scheduler);
 
             string text = (await Status()).GetRawText();
 
             Assert.Contains("w1", text);
-            Assert.DoesNotContain("s3cret", text);
             Assert.DoesNotContain("10.1.2.3", text);
             Assert.DoesNotContain("HOST-1", text);
         }

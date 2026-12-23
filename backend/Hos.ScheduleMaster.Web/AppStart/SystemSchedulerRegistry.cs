@@ -9,8 +9,8 @@ namespace Hos.ScheduleMaster.Web.AppStart
         {
             NonReentrantAsDefault();
 
-            //Check worker node heartbeats once a minute
-            Schedule<WorkerCheckJob>().ToRunEvery(1).Minutes();
+            //Watch the heartbeats of the workers
+            Schedule<NodeCheckJob>().ToRunNow().AndEvery(Core.Services.NodeMonitor.CheckSeconds).Seconds();
 
             //Clean up logs and run records by retention days; run once at startup
             Schedule<DataCleanJob>().ToRunNow().AndEvery(1).Hours();
@@ -35,19 +35,25 @@ namespace Hos.ScheduleMaster.Web.AppStart
         }
     }
 
-    internal class WorkerCheckJob : IJob
+    internal class NodeCheckJob : IJob
     {
-        /// <summary>
-        /// Run the job
-        /// </summary>
+        private static bool _failed;
+
         public void Execute()
         {
-            using (var scope = ConfigurationCache.RootServiceProvider.CreateScope())
+            try
             {
-                var service = scope.ServiceProvider.GetService<Core.Interface.INodeService>();
-                var provider = new AutowiredServiceProvider();
-                provider.PropertyActivate(service, scope.ServiceProvider);
-                service.WorkerHealthCheck();
+                using (var scope = new ScopeDbContext())
+                {
+                    scope.GetService<Core.Services.NodeMonitor>().Check(scope.GetDbContext());
+                }
+                _failed = false;
+            }
+            catch (Exception ex)
+            {
+                //This runs every few seconds, so say it once when the database is down
+                if (!_failed) Core.Log.LogHelper.Error("读取节点心跳失败", ex);
+                _failed = true;
             }
         }
     }

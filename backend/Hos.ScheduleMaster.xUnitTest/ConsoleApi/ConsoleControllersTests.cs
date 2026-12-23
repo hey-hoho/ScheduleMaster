@@ -290,25 +290,34 @@ namespace Hos.ScheduleMaster.xUnitTest.ConsoleApi
         private NodesController Nodes() => As(new NodesController { _nodeService = _m.Nodes, _queryService = _m.Queries });
 
         [Theory]
-        [InlineData("10.0.0.1:30001", true)]
-        [InlineData("worker-1.local:80", true)]
-        [InlineData("10.0.0.1", false)]
-        [InlineData("10.0.0.1:0", false)]
-        [InlineData("http://10.0.0.1:30001", false)]
-        public void AddNode_ChecksTheAddress(string host, bool valid)
+        [InlineData(0, true)]
+        [InlineData(1000, true)]
+        [InlineData(1001, false)]
+        [InlineData(-1, false)]
+        [InlineData(null, false)]
+        public void EditNode_ChangesOnlyTheWeight(int? priority, bool valid)
         {
-            var body = Read(Nodes().Add(new NodeForm { Name = "n1", Protocol = "http", Host = host, Priority = 1, MaxConcurrency = 20 }));
+            _m.AddWorker("w1", priority: 5);
+
+            var body = Read(Nodes().Edit("w1", new NodeForm { Priority = priority }));
 
             Assert.Equal(valid, body.GetProperty("success").GetBoolean());
-            Assert.Equal(valid, _m.Nodes.GetNodeByName("n1") != null);
+            Assert.Equal(valid ? priority : 5, _m.GetNode("w1").Priority);
         }
 
         [Fact]
-        public void AddNode_ExistingName_IsRejected()
+        public async Task DisableAndEnableNode_AnswerWithTheStateAfterwards()
         {
             _m.AddWorker("w1");
+            _m.AddWorker("w2", status: 0);
 
-            Assert.Contains("已存在", Error(Read(Nodes().Add(new NodeForm { Name = "w1", Protocol = "http", Host = "a:1", Priority = 1, MaxConcurrency = 1 })), "name"));
+            Assert.Equal((int)NodeState.Resting, Read(await Nodes().Disable("w1")).GetProperty("data").GetProperty("status").GetInt32());
+            Assert.Equal((int)NodeState.Offline, Read(await Nodes().Disable("w2")).GetProperty("data").GetProperty("status").GetInt32());
+            var list = Read(Nodes().List()).GetProperty("data").EnumerateArray().ToDictionary(x => x.GetProperty("name").GetString(), x => x.GetProperty("enabled").GetBoolean());
+            Assert.False(list["w1"]);
+            Assert.False(list["w2"]);
+            Assert.Equal((int)NodeState.Running, Read(await Nodes().Enable("w1")).GetProperty("data").GetProperty("status").GetInt32());
+            Assert.False(Read(await Nodes().Enable("missing")).GetProperty("success").GetBoolean());
         }
 
         [Fact]

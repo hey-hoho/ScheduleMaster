@@ -22,33 +22,32 @@ const rows = computed(() => {
 </script>
 
 <template>
-  <div class="head"><h1>节点管理</h1><RouterLink class="btn cta" to="/nodes/new">添加节点</RouterLink></div>
+  <div class="head"><div><h1>节点管理</h1><p class="lead">要增加节点，在新机器上启动 worker 程序，它会自动出现在这里。</p></div></div>
   <section v-if="!data" class="card"><LoadState :message="message" title="节点加载失败" @retry="reload()" /></section>
   <template v-else>
-    <InlineAlert v-for="n in lost.slice(0, 3)" :key="n.name" kind="warn" :title="lostText(n)" text="它的任务锁会自动回收。机器恢复后，可以重新连接。">
-      <button type="button" class="btn" @click="actions.connect(n.name)">重新连接</button>
-    </InlineAlert>
+    <InlineAlert v-for="n in lost.slice(0, 3)" :key="n.name" kind="warn" :title="lostText(n)" text="它的任务锁会自动回收。程序恢复后，节点会自动重新上线。" />
     <section class="card sea" aria-labelledby="workers"><div class="title"><h2 id="workers">{{ workers.length }} 个工作节点</h2><p>{{ nodeSummary(workers) }}</p></div><NodeCrabs :nodes="workers" large /></section>
     <section class="card" aria-labelledby="all">
       <div class="between top"><h2 id="all">全部节点</h2><label>查找<input v-model="search" class="input" type="search" placeholder="节点名、主机名或主机地址" /></label></div>
       <EmptyState v-if="!rows.length" title="没有符合条件的节点" text="换个关键字，或者清空筛选条件再试。"><button type="button" class="btn" @click="search = ''">清空筛选条件</button></EmptyState>
       <div v-else class="scroll">
         <table class="table" style="min-width: 1000px">
-          <thead><tr><th scope="col" style="width: 14%">节点</th><th scope="col" style="width: 13%">主机名</th><th scope="col" style="width: 20%">主机地址</th><th scope="col" style="width: 13%">最后更新</th><th scope="col" class="right" style="width: 8%">权重</th><th scope="col" class="right" style="width: 10%">任务并发量</th><th scope="col" style="width: 9%">状态</th><th scope="col" class="right" style="width: 13%">操作</th></tr></thead>
+          <thead><tr><th scope="col" style="width: 14%">节点</th><th scope="col" style="width: 13%">主机名</th><th scope="col" style="width: 20%">主机地址</th><th scope="col" style="width: 13%">最近心跳</th><th scope="col" class="right" style="width: 8%">权重</th><th scope="col" class="right" style="width: 10%">任务并发量</th><th scope="col" style="width: 9%">状态</th><th scope="col" class="right" style="width: 13%">操作</th></tr></thead>
           <tbody>
             <tr v-for="n in rows" :key="n.name">
               <th scope="row"><strong class="name">{{ n.name }}</strong><span class="small">{{ n.type === 'master' ? '主节点' : '工作节点' }}</span></th>
-              <td>{{ n.machine }}</td><td>{{ n.protocol }}://{{ n.host }}</td><td><span class="num">{{ when(n.lastUpdate, '还没有连接') }}</span></td>
+              <td>{{ n.machine }}</td><td>{{ n.protocol }}://{{ n.host }}</td><td><span class="num">{{ when(n.lastUpdate, '-') }}</span></td>
               <td class="right"><span class="num">{{ n.type === 'master' ? '-' : n.priority }}</span></td><td class="right"><span class="num">{{ n.type === 'master' ? '-' : n.maxConcurrency }}</span></td>
               <td><StatusTag of="node" :value="n.status" /></td>
               <td>
                 <div class="actions">
-                  <RouterLink class="link" :to="{ path: '/nodes/edit', query: { name: n.name } }">编辑</RouterLink>
                   <template v-if="n.type === 'worker'">
-                    <button v-if="n.status === NodeStatus.running" type="button" class="link" @click="actions.rest(n.name)">休息</button>
-                    <button v-if="n.status === NodeStatus.idle" type="button" class="link" @click="actions.enable(n.name)">启用</button>
-                    <button v-if="n.status === NodeStatus.offline" type="button" class="link" @click="actions.connect(n.name)">连接</button>
-                    <button v-if="n.status !== NodeStatus.running" type="button" class="link danger" @click="actions.remove(n.name)">删除</button>
+                    <RouterLink class="link" :to="{ path: '/nodes/edit', query: { name: n.name } }">编辑</RouterLink>
+                    <template v-if="n.status !== NodeStatus.stopping">
+                      <button v-if="n.enabled" type="button" class="link" @click="actions.rest(n.name)">休息</button>
+                      <button v-else type="button" class="link" @click="actions.enable(n.name)">启用</button>
+                    </template>
+                    <button v-if="n.status === NodeStatus.offline" type="button" class="link danger" @click="actions.remove(n.name)">删除</button>
                   </template>
                 </div>
               </td>

@@ -79,7 +79,7 @@ namespace Hos.ScheduleMaster.Web.ConsoleApi
                 Attention = Attention(running, failures, failedToday, workers, now),
                 Timeline = shown.Select(x => TaskViews.Create(x, failures.GetValueOrDefault(x.Id), runs[x.Id], now)),
                 Upcoming = upcoming.Select(x => new { x.Task.Id, x.Task.Title, x.Time, Workers = executors[x.Task.Id] }),
-                Nodes = workers.Select(x => NodesController.View(x, busy)),
+                Nodes = workers.Select(x => NodesController.View(x, _nodeService.GetState(x), busy)),
                 Days = success.Zip(failed, (s, f) => new { Date = new DateTime(1970, 1, 1).AddMilliseconds(s.Key), Success = s.Value, Failed = f.Value })
             });
         }
@@ -98,18 +98,18 @@ namespace Hos.ScheduleMaster.Web.ConsoleApi
         private List<object> Attention(List<TaskListItem> running, Dictionary<Guid, TaskFailure> failures, Dictionary<Guid, int> failedToday, List<ServerNodeEntity> workers, DateTime now)
         {
             var items = new List<object>();
-            foreach (var worker in workers.Where(x => x.Status == 0))
+            foreach (var worker in workers.Where(x => _nodeService.GetState(x) == NodeState.Offline))
             {
                 items.Add(new { Kind = "node-offline", Name = worker.NodeName, Time = worker.LastUpdateTime });
             }
-            if (running.Count > 0 && !workers.Any(x => x.Status == 2))
+            if (running.Count > 0 && !workers.Any(x => _nodeService.GetState(x) == NodeState.Running))
             {
                 items.Insert(0, new { Kind = "no-worker", Count = running.Count });
             }
             else if (running.Count > 0)
             {
                 //Tasks that will not run because none of their nodes works
-                var working = workers.Where(x => x.Status == 2).Select(x => x.NodeName).ToHashSet();
+                var working = workers.Where(x => _nodeService.GetState(x) == NodeState.Running).Select(x => x.NodeName).ToHashSet();
                 var idle = _queryService.QueryTasksWithoutWorker(working).ToList();
                 if (idle.Count > 0) items.Insert(0, new { Kind = "task-no-worker", Count = idle.Count, idle[0].Id, idle[0].Title });
             }

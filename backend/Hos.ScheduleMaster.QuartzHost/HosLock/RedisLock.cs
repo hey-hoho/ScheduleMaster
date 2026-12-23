@@ -1,4 +1,3 @@
-using Hos.ScheduleMaster.Core;
 using Hos.ScheduleMaster.Core.Log;
 using StackExchange.Redis;
 
@@ -6,7 +5,7 @@ namespace Hos.ScheduleMaster.QuartzHost.HosLock
 {
     /// <summary>
     /// Task lock on Redis, with the same rules as <see cref="DatabaseLock"/>:
-    /// the lock is free or already held by this node (a leftover of this node, see #50), and it is kept one more second after the run.
+    /// the lock is free or already held by this process (left by a failed release, see #50), and it is kept one more second after the run.
     /// Unlike the database lock it expires on its own, so a worker that crashes cannot keep a task from running;
     /// while a task runs the lock is renewed so that it does not expire under it.
     /// </summary>
@@ -17,7 +16,7 @@ namespace Hos.ScheduleMaster.QuartzHost.HosLock
         /// </summary>
         internal const int ReleaseDelayMilliseconds = 1000;
 
-        //KEYS[1] lock key, ARGV[1] node, ARGV[2] expiry in ms
+        //KEYS[1] lock key, ARGV[1] owner, ARGV[2] expiry in ms
         private const string AcquireScript = @"
 local owner = redis.call('GET', KEYS[1])
 if owner == false or owner == ARGV[1] then
@@ -26,7 +25,7 @@ if owner == false or owner == ARGV[1] then
 end
 return 0";
 
-        //Change the expiry only while this node still holds the lock
+        //Change the expiry only while this process still holds the lock
         private const string ExpireScript = @"
 if redis.call('GET', KEYS[1]) == ARGV[1] then
     return redis.call('PEXPIRE', KEYS[1], ARGV[2])
@@ -35,16 +34,18 @@ return 0";
 
         private readonly IConnectionMultiplexer _redis;
         private readonly RedisLockSetting _setting;
+        private readonly Lease.NodeLease _lease;
         private readonly object _sync = new object();
 
         private RedisKey _key;
-        private string _node;
+        private string _owner;
         private bool _isLocked;
         private Timer _renewTimer;
 
-        public RedisLock(IConnectionMultiplexer redis, LockSetting setting)
+        public RedisLock(IConnectionMultiplexer redis, LockSetting setting, Lease.NodeLease lease)
         {
             _redis = redis;
+            _lease = lease;
             _setting = setting.Redis;
         }
 
@@ -53,11 +54,12 @@ return 0";
         public bool TryGetLock(string key)
         {
             _key = _setting.KeyPrefix + key;
-            _node = ConfigurationCache.NodeSetting.IdentityName;
+            _owner = _lease.InstanceId;
+            if (_owner == null) return false;
             RedisResult result;
             try
             {
-                result = _redis.GetDatabase().ScriptEvaluate(AcquireScript, new[] { _key }, new RedisValue[] { _node, ExpiryMilliseconds });
+                result = _redis.GetDatabase().ScriptEvaluate(AcquireScript, new[] { _key }, new RedisValue[] { _owner, ExpiryMilliseconds });
             }
             catch (Exception ex) when (ex is RedisException || ex is TimeoutException)
             {
@@ -102,7 +104,7 @@ return 0";
 
         private bool SetExpiry(int milliseconds)
         {
-            var result = _redis.GetDatabase().ScriptEvaluate(ExpireScript, new[] { _key }, new RedisValue[] { _node, milliseconds });
+            var result = _redis.GetDatabase().ScriptEvaluate(ExpireScript, new[] { _key }, new RedisValue[] { _owner, milliseconds });
             return (int)result == 1;
         }
 

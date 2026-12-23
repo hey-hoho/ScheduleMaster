@@ -15,17 +15,17 @@ namespace Hos.ScheduleMaster.QuartzHost.Common
 {
     public class QuartzManager
     {
-        /// <summary>
-        /// Worker access key
-        /// </summary>
-        public static string AccessSecret { get; internal set; }
-
         private QuartzManager() { }
 
         /// <summary>
         /// Scheduler instance
         /// </summary>
         private static IScheduler _scheduler = null;
+
+        /// <summary>
+        /// Shutdown has begun; the scheduler cannot be started again from then on
+        /// </summary>
+        private static volatile bool _closing;
 
         /// <summary>
         /// Name of the system job, which is not one of the user's tasks
@@ -49,132 +49,56 @@ namespace Hos.ScheduleMaster.QuartzHost.Common
         /// </summary>
         public static async Task InitScheduler()
         {
-            try
+            if (_scheduler == null || _scheduler.IsShutdown)
             {
-                if (_scheduler == null || _scheduler.IsShutdown)
+                NameValueCollection properties = new NameValueCollection();
+                properties["quartz.scheduler.instanceName"] = "Hos.ScheduleMaster";
+                int maxConcurrency = ConfigurationCache.NodeSetting.MaxConcurrency;
+                if (maxConcurrency > 0)
                 {
-                    NameValueCollection properties = new NameValueCollection();
-                    properties["quartz.scheduler.instanceName"] = "Hos.ScheduleMaster";
-                    int maxConcurrency = ConfigurationCache.NodeSetting.MaxConcurrency;
-                    if (maxConcurrency > 0)
-                    {
-                        properties["quartz.threadPool.maxConcurrency"] = maxConcurrency.ToString();
-                    }
-
-                    ISchedulerFactory factory = new StdSchedulerFactory(properties);
-                    _scheduler = await factory.GetScheduler();
+                    properties["quartz.threadPool.maxConcurrency"] = maxConcurrency.ToString();
                 }
-                await _scheduler.Start();
-                await _scheduler.Clear();
-                MarkNode(true);
-                LogHelper.Info("任务调度平台初始化成功！");
-                //Start system tasks
-                await Start<AppStart.TaskClearJob>(ClearJobName, "0 0/1 * * * ? *");
-                //Restore tasks
-                RunningRecovery();
-            }
-            catch (Exception ex)
-            {
-                LogHelper.Error("任务调度平台初始化失败！", ex);
-            }
-        }
 
-
-        /// <summary>
-        /// Update the node status
-        /// </summary>
-        /// <param name="isStarted"></param>
-        /// <param name="isOnStop"></param>
-        private static void MarkNode(bool isStarted, bool isOnStop = false)
-        {
-            var setting = ConfigurationCache.NodeSetting;
-            using (var scope = new Core.ScopeDbContext())
-            {
-                bool isCreate = false;
-                var db = scope.GetDbContext();
-                var node = db.ServerNodes.FirstOrDefault(x => x.NodeName == setting.IdentityName);
-                if (isStarted)
-                {
-                    if (node == null)
-                    {
-                        isCreate = true;
-                        node = new ServerNodeEntity();
-                    }
-                    string secret = Guid.NewGuid().ToString("n");
-                    node.NodeName = setting.IdentityName;
-                    node.NodeType = setting.Role;
-                    node.MachineName = setting.MachineName;
-                    node.AccessProtocol = setting.Protocol;
-                    node.Host = $"{setting.IP}:{setting.Port}";
-                    node.Priority = setting.Priority;
-                    node.MaxConcurrency = setting.MaxConcurrency;
-                    node.Status = 2;
-                    node.AccessSecret = secret;
-                    if (isCreate) db.ServerNodes.Add(node);
-                    else db.ServerNodes.Update(node);
-                    if (db.SaveChanges() > 0) AccessSecret = secret;
-                    //A node that just started cannot hold any lock; release locks left over when the last process exited unexpectedly (#50)
-                    ReleaseLocks(db, setting.IdentityName);
-                }
-                else
-                {
-                    if (node != null)
-                    {
-                        //When only stopping the scheduler (idle), keep the connection key because master still needs it to restart the node; disconnect when the process exits
-                        if (!isOnStop)
-                        {
-                            node.Status = 1;
-                        }
-                        else
-                        {
-                            node.AccessSecret = null;
-                            //A manually registered node does not register itself after a restart, so keep the node status; master's health check finds it, then reconnects and restores it automatically (#69)
-                            if (AppCommandResolver.IsAutoRegister()) node.Status = 0;
-                        }
-                        db.ServerNodes.Update(node);
-                        if (db.SaveChanges() > 0 && isOnStop) AccessSecret = string.Empty;
-                    }
-                    //Release locks
-                    ReleaseLocks(db, setting.IdentityName);
-                }
+                ISchedulerFactory factory = new StdSchedulerFactory(properties);
+                _scheduler = await factory.GetScheduler();
             }
+            _closing = false;
+            await _scheduler.Start();
+            await _scheduler.Clear();
+            LogHelper.Info("任务调度平台初始化成功！");
+            //Start system tasks
+            await Start<AppStart.TaskClearJob>(ClearJobName, "0 0/1 * * * ? *");
+            //Restore tasks
+            RunningRecovery();
         }
 
         /// <summary>
-        /// Release all task locks held by the given node
+        /// Hold back all triggers, or let them fire again. Tasks that are already running are not interrupted.
         /// </summary>
-        private static int ReleaseLocks(SmDbContext db, string nodeName)
+        public static async Task SetStandby(bool standby)
         {
-            return db.ScheduleLocks
-                .Where(x => x.Status == 1 && x.LockedNode == nodeName)
-                .ExecuteUpdate(s => s
-                    .SetProperty(x => x.Status, 0)
-                    .SetProperty(x => x.LockedTime, (DateTime?)null)
-                    .SetProperty(x => x.LockedNode, (string)null));
+            var scheduler = _scheduler;
+            if (scheduler == null || _closing || scheduler.InStandbyMode == standby) return;
+            if (standby) await scheduler.Standby();
+            else await scheduler.Start();
         }
 
         /// <summary>
         /// Shut down the scheduler
         /// </summary>
-        public static async Task Shutdown(bool isOnStop = false)
+        /// <param name="waitForTasks">Whether to wait for running tasks to finish</param>
+        public static async Task Shutdown(bool waitForTasks)
         {
-            try
+            var scheduler = _scheduler;
+            if (scheduler == null) return;
+            _closing = true;
+            if (!scheduler.IsShutdown)
             {
-                //Check whether the scheduler is already shut down
-                if (_scheduler != null && !_scheduler.IsShutdown)
-                {
-                    //Wait for running tasks to finish before shutting down
-                    await _scheduler.Clear();
-                    await _scheduler.Shutdown(true);
-                    _scheduler = null;
-                }
-                MarkNode(false, isOnStop);
-                LogHelper.Info("任务调度平台已经停止！");
+                await scheduler.Clear();
+                await scheduler.Shutdown(waitForTasks);
             }
-            catch (Exception ex)
-            {
-                LogHelper.Error("任务调度平台停止失败！", ex);
-            }
+            _scheduler = null;
+            LogHelper.Info("任务调度平台已经停止！");
         }
 
         /// <summary>

@@ -49,7 +49,7 @@ namespace Hos.ScheduleMaster.Web.ConsoleApi
         {
             return Done(new
             {
-                Workers = _nodeService.QueryWorkerList().OrderBy(x => x.NodeName).Select(x => new { Name = x.NodeName, x.Status }),
+                Workers = _nodeService.QueryWorkerList().OrderBy(x => x.NodeName).Select(x => new { Name = x.NodeName, Status = (int)_nodeService.GetState(x) }),
                 Users = _accountService.GetUserAll().Where(x => x.Status == (int)SystemUserStatus.Available).OrderBy(x => x.Id)
                     .Select(x => new { x.Id, x.UserName, x.RealName, HasEmail = !string.IsNullOrEmpty(x.Email) }),
                 Tasks = _scheduleService.QueryAll().OrderBy(x => x.Title).Select(x => new { x.Id, x.Title })

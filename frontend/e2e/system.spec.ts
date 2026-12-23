@@ -1,29 +1,47 @@
-import { call, dialog, expect, removeTask, runResult, taskForm, test, toast, unique } from './fixtures'
+import { call, dialog, expect, removeTask, runResult, shoot, taskForm, test, toast, unique } from './fixtures'
 import { TARGET, USER } from './env'
 
-test('节点：添加、连接失败、编辑、删除', async ({ page }) => {
-  const name = unique('node-')
-  await page.goto('/nodes/new')
-  await page.getByRole('button', { name: '保存节点' }).click()
-  await expect(page.getByText('请填写节点名称')).toBeVisible()
-  await page.getByLabel('节点名称').fill(name)
-  await page.getByLabel('主机地址').fill('127.0.0.1:9')
-  await page.getByRole('spinbutton', { name: '权重' }).fill('2000')
+test('节点：改权重，其他信息只能看', async ({ page, request }) => {
+  await page.goto('/nodes')
+  const row = page.getByRole('row').filter({ hasText: 'worker2' })
+  await expect(page.getByRole('row').filter({ hasText: '主节点' }).getByRole('link', { name: '编辑' })).toHaveCount(0)
+  await row.getByRole('link', { name: '编辑' }).click()
+  await expect(page.getByLabel('主机地址')).toHaveAttribute('readonly')
+  const weight = page.getByRole('spinbutton', { name: '权重' })
+  const before = await weight.inputValue()
+  await weight.fill('2000')
   await page.getByRole('button', { name: '保存节点' }).click()
   await expect(page.getByText('请填写 0 到 1000 之间的整数')).toBeVisible()
-  await page.getByRole('spinbutton', { name: '权重' }).fill('5')
+  await weight.fill('77')
   await page.getByRole('button', { name: '保存节点' }).click()
-  const row = page.getByRole('row').filter({ hasText: name })
-  await expect(row).toContainText('下线')
-  await row.getByRole('button', { name: '连接' }).click()
-  await expect(toast(page, `没有连上 ${name}`)).toBeVisible({ timeout: 20_000 })
-  await row.getByRole('link', { name: '编辑' }).click()
-  await page.getByLabel('主机名').fill('HOST-9')
-  await page.getByRole('button', { name: '保存节点' }).click()
-  await expect(row).toContainText('HOST-9')
-  await row.getByRole('button', { name: '删除' }).click()
-  await dialog(page).getByRole('button', { name: '删除节点' }).click()
-  await expect(row).toHaveCount(0)
+  await expect(row).toContainText('77')
+  await call(request, 'put', 'nodes/item?name=worker2', { priority: Number(before) })
+})
+
+test('节点：运行中的不能删除，下线的可以', async ({ page, request }) => {
+  await page.goto('/nodes')
+  const row = page.getByRole('row').filter({ hasText: 'worker1' })
+  await expect(row).toContainText('运行中')
+  await expect(row.getByRole('button', { name: '删除' })).toHaveCount(0)
+  await expect(call(request, 'delete', 'nodes/item?name=worker1')).rejects.toThrow('只能删除已下线的节点')
+  // No worker is offline here, so show one
+  await page.route('**/console-api/nodes', async (route) => {
+    const response = await route.fetch()
+    const body = await response.json()
+    const gone = { ...body.data.find((x: { name: string }) => x.name === 'worker1'), name: 'gone-1', status: 0, enabled: true, busy: 0 }
+    await route.fulfill({ json: { ...body, data: [...body.data, gone] } })
+  })
+  await page.reload()
+  const gone = page.getByRole('row').filter({ hasText: 'gone-1' })
+  await expect(gone).toContainText('下线')
+  await expect(gone.getByRole('button', { name: '休息' })).toBeVisible()
+  await expect(page.getByText('节点会自动重新上线')).toBeVisible()
+  await shoot(page, 'desktop/29-节点下线')
+  await gone.getByRole('button', { name: '删除' }).click()
+  await expect(dialog(page)).toContainText('再次启动时，会重新出现在列表里')
+  await dialog(page).getByRole('button', { name: '取消' }).click()
+  // The page asks for the list again and again, also while the test ends
+  await page.unrouteAll({ behavior: 'ignoreErrors' })
 })
 
 test('节点：休息后不接收任务，启用后恢复', async ({ page }) => {

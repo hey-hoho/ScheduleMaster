@@ -1,4 +1,4 @@
-using Hos.ScheduleMaster.QuartzHost.Common;
+using Hos.ScheduleMaster.QuartzHost.Lease;
 using Hos.ScheduleMaster.QuartzHost.Filters;
 using Hos.ScheduleMaster.xUnitTest.Infrastructure;
 using Microsoft.AspNetCore.Authorization;
@@ -26,11 +26,17 @@ namespace Hos.ScheduleMaster.xUnitTest.Worker
             public void Open() { }
         }
 
-        private readonly string _savedSecret = QuartzManager.AccessSecret;
+        private readonly TestDatabase _database = new TestDatabase();
+        private readonly NodeLease _lease;
 
-        public void Dispose() => QuartzManager.AccessSecret = _savedSecret;
+        public ApiValidationFilterTests()
+        {
+            _lease = new TestLeases(_database).New("w1");
+        }
 
-        private static ActionExecutingContext Run(string action, string secretHeader)
+        public void Dispose() => _database.Dispose();
+
+        private ActionExecutingContext Run(string action, string secretHeader)
         {
             var http = new DefaultHttpContext();
             http.Request.Path = "/api/quartz/start";
@@ -41,39 +47,34 @@ namespace Hos.ScheduleMaster.xUnitTest.Worker
                 new List<IFilterMetadata>(),
                 new Dictionary<string, object>(),
                 controller: null);
-            new ApiValidationFilter().OnActionExecuting(context);
+            new ApiValidationFilter(_lease).OnActionExecuting(context);
             return context;
         }
 
         [Fact]
-        public void MatchingSecret_IsLetThrough()
+        public async Task MatchingSecret_IsLetThrough()
         {
-            QuartzManager.AccessSecret = "s3cret";
+            await _lease.TryAcquire();
 
-            Assert.Null(Run(nameof(FakeController.Protected), "s3cret").Result);
+            Assert.Null(Run(nameof(FakeController.Protected), _lease.Secret).Result);
         }
 
         [Theory]
         [InlineData("wrong")]
-        [InlineData("s3cre")]
-        [InlineData("s3cret ")]
-        [InlineData("S3CRET")]
         [InlineData("")]
         [InlineData(null)]
-        public void OtherSecrets_AreRejected(string header)
+        public async Task OtherSecrets_AreRejected(string header)
         {
-            QuartzManager.AccessSecret = "s3cret";
+            await _lease.TryAcquire();
 
             Assert.IsType<UnauthorizedResult>(Run(nameof(FakeController.Protected), header).Result);
+            Assert.IsType<UnauthorizedResult>(Run(nameof(FakeController.Protected), _lease.Secret[1..]).Result);
+            Assert.IsType<UnauthorizedResult>(Run(nameof(FakeController.Protected), _lease.Secret.ToUpper() + " ").Result);
         }
 
-        [Theory]
-        [InlineData(null)]
-        [InlineData("")]
-        public void WorkerNotConnected_RejectsEveryRequest(string workerSecret)
+        [Fact]
+        public void WorkerWithoutTheNode_RejectsEveryRequest()
         {
-            QuartzManager.AccessSecret = workerSecret;
-
             Assert.IsType<UnauthorizedResult>(Run(nameof(FakeController.Protected), "").Result);
             Assert.IsType<UnauthorizedResult>(Run(nameof(FakeController.Protected), null).Result);
         }
@@ -81,8 +82,6 @@ namespace Hos.ScheduleMaster.xUnitTest.Worker
         [Fact]
         public void AnonymousAction_NeedsNoSecret()
         {
-            QuartzManager.AccessSecret = null;
-
             Assert.Null(Run(nameof(FakeController.Open), null).Result);
         }
     }

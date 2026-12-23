@@ -2,7 +2,7 @@ import { call, expect, fits, fromNow, LOCK_HELD, removeTask, runResult, shoot, t
 import { TARGET } from './env'
 
 /** Opens every page with data in it, checks its heading and layout, and takes the pictures */
-const made = { tasks: [] as string[], delayed: [] as string[], user: 0, node: '' }
+const made = { tasks: [] as string[], delayed: [] as string[], user: 0 }
 let ok = ''
 let failed = ''
 let stopped = ''
@@ -35,8 +35,6 @@ test.beforeAll(async ({ playwright, baseURL, target }) => {
   const user = unique('ops')
   await call(request, 'post', 'users', { userName: user, password: 'secret-1', realName: '运维值班', phone: '13800000002', email: 'ops@example.com' })
   made.user = (await call<{ rows: { id: number }[] }>(request, 'get', `users?name=${user}&page=1&size=10`)).rows[0]!.id
-  made.node = 'worker3'
-  await call(request, 'post', 'nodes', { name: made.node, machine: 'SM-NODE-03', protocol: 'http', host: '127.0.0.1:9', priority: 1, maxConcurrency: 10 })
   await request.dispose()
 })
 
@@ -46,7 +44,6 @@ test.afterAll(async ({ playwright, baseURL }) => {
   for (const id of made.tasks) await removeTask(request, id)
   for (const id of made.delayed) await request.post(`/console-api/delayed-tasks/${id}/void`, { data: {} })
   if (made.user) await request.delete(`/console-api/users/${made.user}`)
-  if (made.node) await request.delete(`/console-api/nodes/item?name=${made.node}`)
   await request.dispose()
 })
 
@@ -64,7 +61,6 @@ const PAGES: [name: string, path: () => string, heading: RegExp][] = [
   ['11-系统日志', () => '/logs', /^系统日志$/],
   ['12-清理日志', () => '/logs/clear', /^清理日志$/],
   ['13-节点管理', () => '/nodes', /^节点管理$/],
-  ['14-添加节点', () => '/nodes/new', /^添加节点$/],
   ['15-编辑节点', () => '/nodes/edit?name=worker1', /^编辑节点$/],
   ['16-账号管理', () => '/users', /^账号管理$/],
   ['17-创建用户', () => '/users/new', /^创建用户$/],

@@ -8,55 +8,14 @@ namespace Hos.ScheduleMaster.Web.ConsoleApi
 {
     public class NodeForm
     {
-        public string Name { get; set; }
-
-        public string Machine { get; set; }
-
-        public string Protocol { get; set; }
-
-        public string Host { get; set; }
-
         public int? Priority { get; set; }
-
-        public int? MaxConcurrency { get; set; }
 
         public Dictionary<string, string> Validate()
         {
             var errors = new Dictionary<string, string>();
-            Name = Name?.Trim();
-            Machine = Machine?.Trim();
-            Host = Host?.Trim();
-            if (string.IsNullOrEmpty(Name)) errors["name"] = "请填写节点名称";
-            else if (Name.Length > 100) errors["name"] = "最多 100 个字符";
-            if (Machine?.Length > 100) errors["machine"] = "最多 100 个字符";
-            if (Protocol != "http" && Protocol != "https") errors["protocol"] = "请选择访问协议";
-            if (string.IsNullOrEmpty(Host)) errors["host"] = "请填写主机地址";
-            else if (!IsHost(Host)) errors["host"] = "格式为 IP:端口，例如 192.168.1.21:30001";
             if (Priority == null || Priority < 0 || Priority > 1000) errors["priority"] = "请填写 0 到 1000 之间的整数";
-            if (MaxConcurrency == null || MaxConcurrency < 0 || MaxConcurrency > 200) errors["maxConcurrency"] = "请填写 0 到 200 之间的整数";
             return errors;
         }
-
-        /// <summary>
-        /// The worker splits the address at the colon, so both parts are needed
-        /// </summary>
-        private static bool IsHost(string host)
-        {
-            var parts = host.Split(':');
-            return host.Length <= 100 && parts.Length == 2 && Uri.CheckHostName(parts[0]) != UriHostNameType.Unknown
-                && int.TryParse(parts[1], out int port) && port > 0 && port < 65536;
-        }
-
-        public ServerNodeEntity ToEntity(string type) => new ServerNodeEntity
-        {
-            NodeName = Name,
-            NodeType = type,
-            MachineName = Machine,
-            AccessProtocol = Protocol,
-            Host = Host,
-            Priority = Priority.Value,
-            MaxConcurrency = MaxConcurrency.Value
-        };
     }
 
     /// <summary>
@@ -81,74 +40,60 @@ namespace Hos.ScheduleMaster.Web.ConsoleApi
         {
             var pager = _nodeService.QueryNodePager(new ListPager<ServerNodeEntity>(1, 1000));
             var busy = _queryService.QueryBusyCounts();
-            return Done(pager.Rows.OrderBy(x => x.NodeType == "worker").ThenBy(x => x.NodeName).Select(x => View(x, busy)));
+            return Done(pager.Rows.OrderBy(x => x.NodeType == "worker").ThenBy(x => x.NodeName).Select(x => View(x, _nodeService.GetState(x), busy)));
         }
 
-        public static object View(ServerNodeEntity node, Dictionary<string, int> busy) => new
+        public static object View(ServerNodeEntity node, NodeState state, Dictionary<string, int> busy) => new
         {
             Name = node.NodeName,
             Type = node.NodeType,
             Machine = node.MachineName,
             Protocol = node.AccessProtocol,
             node.Host,
-            node.Status,
+            Status = (int)state,
+            //What the administrator wants, which also counts for a node that is offline
+            Enabled = node.DesiredState == (int)NodeState.Running,
             LastUpdate = node.LastUpdateTime,
             node.Priority,
             node.MaxConcurrency,
-            Busy = node.Status == 2 ? busy.GetValueOrDefault(node.NodeName) : 0
+            Busy = state != NodeState.Offline && state != NodeState.Idle ? busy.GetValueOrDefault(node.NodeName) : 0
         };
 
         [HttpGet("item")]
         public ActionResult Get(string name)
         {
             var node = _nodeService.GetNodeByName(name);
-            return node == null ? Missing("节点不存在或已删除") : Done(View(node, new Dictionary<string, int>()));
+            return node == null ? Missing("节点不存在或已删除") : Done(View(node, _nodeService.GetState(node), new Dictionary<string, int>()));
         }
 
-        [HttpPost]
-        public ActionResult Add([FromBody] NodeForm form)
-        {
-            if (form == null) return Fail("提交的数据格式不正确");
-            var errors = form.Validate();
-            if (!errors.ContainsKey("name") && _nodeService.GetNodeByName(form.Name) != null) errors["name"] = "节点名称已存在";
-            if (errors.Count > 0) return Invalid(errors);
-            return _nodeService.AddNode(form.ToEntity("worker")) ? Done() : Fail("节点添加失败");
-        }
-
+        /// <summary>
+        /// The weight is all that the console decides; the rest comes from the configuration of the worker
+        /// </summary>
         [HttpPut("item")]
         public ActionResult Edit(string name, [FromBody] NodeForm form)
         {
             if (form == null) return Fail("提交的数据格式不正确");
-            form.Name = name;
             var errors = form.Validate();
             if (errors.Count > 0) return Invalid(errors);
-            var node = _nodeService.GetNodeByName(name);
-            if (node == null) return Missing("节点不存在或已删除");
-            return _nodeService.EditNode(form.ToEntity(node.NodeType)) ? Done() : Fail("节点保存失败");
-        }
-
-        [HttpPost("connect")]
-        public async Task<ActionResult> Connect(string name)
-        {
-            return await _nodeService.NodeSwich(name, 1) ? Done() : Fail($"没有连上 {name}");
+            return _nodeService.SetPriority(name, form.Priority.Value) ? Done() : Missing("节点不存在或已删除");
         }
 
         [HttpPost("enable")]
-        public async Task<ActionResult> Enable(string name)
-        {
-            return await _nodeService.NodeSwich(name, 3) ? Done() : Fail($"{name} 启用失败");
-        }
+        public Task<ActionResult> Enable(string name) => Switch(name, true);
 
         [HttpPost("disable")]
-        public async Task<ActionResult> Disable(string name)
+        public Task<ActionResult> Disable(string name) => Switch(name, false);
+
+        private async Task<ActionResult> Switch(string name, bool run)
         {
-            return await _nodeService.NodeSwich(name, 2) ? Done() : Fail($"{name} 没有进入空闲");
+            var state = await _nodeService.SetDesiredState(name, run);
+            return state == null ? Missing("节点不存在或已删除") : Done(new { Status = (int)state });
         }
 
         [HttpDelete("item")]
         public ActionResult Delete(string name)
         {
-            return _nodeService.DeleteNode(name) ? Done() : Fail("运行中的节点不能删除，请先让它休息");
+            return _nodeService.DeleteNode(name) ? Done() : Fail("只能删除已下线的节点，请先停止它的 worker 程序");
         }
     }
 }

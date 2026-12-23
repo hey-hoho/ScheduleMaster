@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import { api, type Attention } from '../lib/api'
 import { reasonOf } from '../lib/format'
-import { lostText, nodeSummary, useNodeActions } from '../lib/nodes'
+import { lostText, nodeSummary } from '../lib/nodes'
 import { dayPercent, ruleText, useTaskActions, vShowNow } from '../lib/tasks'
 import { clockText, distanceText, HOUR, momentText, now, parse, parts, startOfDay } from '../lib/time'
 import { useLoad } from '../lib/use'
@@ -12,7 +12,6 @@ import RunStrip from '../ui/RunStrip.vue'
 
 const { data, message, reload } = useLoad(api.dashboard, { every: 30_000 })
 const tasks = useTaskActions(() => reload(true))
-const nodes = useNodeActions(() => reload(true))
 
 const HOURS = [0, 3, 6, 9, 12, 15, 18, 21]
 const n = (x: number) => x.toLocaleString('en-US')
@@ -40,8 +39,7 @@ function card(item: Attention): Card {
     case 'node-offline':
       return {
         key: item.name, title: lostText({ name: item.name, lastUpdate: item.time }),
-        text: item.time ? '任务锁会自动回收，机器恢复后再重新连接。' : '启动这台机器上的 worker 程序，再连接它。',
-        button: [item.time ? '重新连接' : '连接', () => void nodes.connect(item.name)],
+        text: '任务锁会自动回收。程序恢复后，节点会自动重新上线。', link: ['去节点管理', '/nodes'],
       }
     case 'no-worker':
       return { key: item.kind, title: '没有可以执行任务的节点', text: `${item.count} 个运行中的任务都不会执行。`, link: ['去节点管理', '/nodes'] }

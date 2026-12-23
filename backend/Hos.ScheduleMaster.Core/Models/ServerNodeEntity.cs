@@ -49,20 +49,21 @@ namespace Hos.ScheduleMaster.Core.Models
         public string Host { get; set; }
 
         /// <summary>
-        /// Access secret, renewed each time the node is activated, used to authorize requests
+        /// Access secret, renewed each time a process takes the node, used to authorize requests
         /// </summary>
         [Column("accesssecret")]
         [MaxLength(50)]
         public string AccessSecret { get; set; }
 
         /// <summary>
-        /// Last update time
+        /// Time of the last heartbeat, only for display
         /// </summary>
         [Column("lastupdatetime")]
         public DateTime? LastUpdateTime { get; set; }
 
         /// <summary>
-        /// Node status, 0-offline, 1-idle, 2-running
+        /// What the node is doing, written by the node itself: 0-not running, 1-idle, 2-running, 3-stopping.
+        /// A node that crashed keeps its last value, so ask NodeMonitor for the state to act on or show.
         /// </summary>
         [Column("status")]
         public int Status { get; set; }
@@ -103,5 +104,41 @@ namespace Hos.ScheduleMaster.Core.Models
         /// </summary>
         [Column("leaseseconds")]
         public int LeaseSeconds { get; set; } = 30;
+    }
+
+    /// <summary>
+    /// State of a node. The first four are the values of the status column; the others also depend on what the administrator wants.
+    /// </summary>
+    public enum NodeState
+    {
+        /// <summary>
+        /// No process holds the node, or it stopped sending heartbeats
+        /// </summary>
+        Offline = 0,
+
+        /// <summary>
+        /// Online but takes no tasks
+        /// </summary>
+        Idle = 1,
+
+        /// <summary>
+        /// Online and takes tasks
+        /// </summary>
+        Running = 2,
+
+        /// <summary>
+        /// The process is exiting and waits for its running tasks
+        /// </summary>
+        Stopping = 3,
+
+        /// <summary>
+        /// Should run but has not started scheduling yet
+        /// </summary>
+        Starting = 4,
+
+        /// <summary>
+        /// Should be idle but still waits for its running tasks
+        /// </summary>
+        Resting = 5
     }
 }

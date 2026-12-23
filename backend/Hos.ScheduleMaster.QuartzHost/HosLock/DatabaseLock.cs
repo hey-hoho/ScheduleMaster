@@ -1,6 +1,5 @@
 ﻿using System;
 using System.Linq;
-using Hos.ScheduleMaster.Core;
 using Hos.ScheduleMaster.Core.Models;
 using Microsoft.EntityFrameworkCore;
 
@@ -12,11 +11,16 @@ namespace Hos.ScheduleMaster.QuartzHost.HosLock
 
         private SmDbContext _dbContext;
 
+        private readonly Lease.NodeLease _lease;
+
         private Guid _key;
 
-        public DatabaseLock(SmDbContext dbContext)
+        private string _owner;
+
+        public DatabaseLock(SmDbContext dbContext, Lease.NodeLease lease)
         {
             _dbContext = dbContext;
+            _lease = lease;
         }
 
         public void Dispose()
@@ -25,8 +29,9 @@ namespace Hos.ScheduleMaster.QuartzHost.HosLock
             {
                 System.Threading.Thread.Sleep(1000);
                 //Let EF generate the SQL so each database provider handles differences such as table name casing and Guid storage format (hand-written SQL does not match on Oracle)
+                //Leave the lock alone if it was released in the meantime and another process holds it now
                 _dbContext.ScheduleLocks
-                    .Where(x => x.ScheduleId == _key)
+                    .Where(x => x.ScheduleId == _key && x.LockedNode == _owner)
                     .ExecuteUpdate(s => s
                         .SetProperty(x => x.Status, 0)
                         .SetProperty(x => x.LockedTime, (DateTime?)null)
@@ -36,20 +41,22 @@ namespace Hos.ScheduleMaster.QuartzHost.HosLock
 
         /// <summary>
         /// Acquire the task lock.
-        /// RootJob is marked DisallowConcurrentExecution, so the same task never runs concurrently on the same node,
-        /// so a lock held by this node can only be a zombie lock left by a crash or a failed release, and can be taken over directly (#50)
+        /// The owner is the instance id of this process and not the node name, so two processes with the same name exclude each other.
+        /// RootJob is marked DisallowConcurrentExecution, so the same task never runs concurrently in this process,
+        /// so a lock it already holds was left by a failed release and can be taken again (#50)
         /// </summary>
         public bool TryGetLock(string key)
         {
             _key = Guid.Parse(key);
-            var node = ConfigurationCache.NodeSetting.IdentityName;
+            _owner = _lease.InstanceId;
+            if (_owner == null) return false;
             DateTime? now = DateTime.Now;
             _isLocked = _dbContext.ScheduleLocks
-                .Where(x => x.ScheduleId == _key && (x.Status == 0 || x.LockedNode == node))
+                .Where(x => x.ScheduleId == _key && (x.Status == 0 || x.LockedNode == _owner))
                 .ExecuteUpdate(s => s
                     .SetProperty(x => x.Status, 1)
                     .SetProperty(x => x.LockedTime, now)
-                    .SetProperty(x => x.LockedNode, node)) > 0;
+                    .SetProperty(x => x.LockedNode, _owner)) > 0;
             return _isLocked;
         }
     }

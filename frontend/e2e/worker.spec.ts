@@ -54,21 +54,24 @@ test('worker 主页：休息、停止', async ({ page, request, context }) => {
   await expect(worker.getByRole('status')).toHaveText('待命，没有任务在运行。')
 })
 
-test('worker 主页：还没有连接主节点', async ({ page, request }) => {
-  let autoRegister = false
-  await page.route('**/api/server/status', (route) => route.fulfill({ json: { name: null, state: 'offline', autoRegister, running: 0, tasks: 0, delayed: 0, startTime: '2026-01-01 08:00:00', now: '2026-01-02 11:30:00', version: '3.0.0' } }))
+test('worker 主页：正在加入、连不上数据库、正在退出', async ({ page, request }) => {
+  let state = 'joining'
+  await page.route('**/api/server/status', (route) => route.fulfill({ json: { name: 'worker1', state, running: 0, tasks: 0, delayed: 0, startTime: '2026-01-01 08:00:00', now: '2026-01-02 11:30:00', version: '3.0.0' } }))
   await page.goto(await home(request, 'worker1'))
-  await expect(page.getByRole('status')).toHaveText(/在控制台的“节点管理”里添加并连接它/)
+  await expect(page.getByRole('status')).toHaveText(/^正在加入/)
   await expect(page.locator('#uptime')).toHaveText('1 天 3 小时')
   await expect(page.locator('#clock')).toHaveText('11:30')
-  autoRegister = true
-  await expect(page.getByRole('status')).toHaveText(/查看这个程序的日志/)
+  state = 'fenced'
+  await expect(page.getByRole('status')).toHaveText(/^连不上数据库/)
+  await shoot(page, 'desktop/28-worker主页-连不上数据库')
+  state = 'stopping'
+  await expect(page.getByRole('status')).toHaveText(/^正在退出/)
 })
 
 test('worker 主页不需要登录，其他接口仍然需要密钥', async ({ request }) => {
   const base = await home(request, 'worker1')
   const status = await (await request.get(`${base}api/server/status`)).json()
-  expect(Object.keys(status).sort()).toEqual(['autoRegister', 'delayed', 'name', 'now', 'running', 'startTime', 'state', 'tasks', 'version'])
-  expect((await request.get(`${base}api/server/ping`)).status()).toBe(401)
-  expect((await request.post(`${base}api/server/shutdown`)).status()).toBe(401)
+  expect(Object.keys(status).sort()).toEqual(['delayed', 'name', 'now', 'running', 'startTime', 'state', 'tasks', 'version'])
+  expect((await request.get(`${base}health/ready`)).status()).toBe(200)
+  expect((await request.post(`${base}api/server/sync`)).status()).toBe(401)
 })

@@ -8,22 +8,6 @@ using System.Threading.Tasks;
 
 namespace Hos.ScheduleMaster.Core.Services.RemoteCaller
 {
-    public enum WorkerHealthStatus
-    {
-        /// <summary>
-        /// Healthy
-        /// </summary>
-        Healthy,
-        /// <summary>
-        /// Unreachable
-        /// </summary>
-        Unreachable,
-        /// <summary>
-        /// Process is running but has lost its connection to the master (e.g. a manually registered node restarted)
-        /// </summary>
-        Disconnected
-    }
-
     [ServiceMapTo(typeof(ServerClient))]
     public class ServerClient
     {
@@ -56,66 +40,21 @@ namespace Hos.ScheduleMaster.Core.Services.RemoteCaller
             }
         }
 
-        public async Task<(bool success, string content)> Connect()
-        {
-            HttpClient client = CreateClient();
-            client.DefaultRequestHeaders.Add("sm_connection", SecurityHelper.MD5(ConfigurationCache.NodeSetting.IdentityName));
-            client.DefaultRequestHeaders.Add("sm_nameto", _server.NodeName);
-
-            var response = await client.PostAsync("/api/server/connect", null);
-            return (response.IsSuccessStatusCode, await response.Content.ReadAsStringAsync());
-        }
-
-        public async Task<bool> StartUp()
-        {
-            HttpClient client = CreateClient();
-            var response = await client.PostAsync("/api/server/startup", null);
-            return await ClientResponse(response);
-        }
-
-        public async Task<bool> Shutdown()
-        {
-            HttpClient client = CreateClient();
-            var response = await client.PostAsync("/api/server/shutdown", null);
-            return await ClientResponse(response);
-        }
-
         /// <summary>
-        /// Check a worker: whether its process is reachable and whether it is still connected to the master
+        /// Ask the worker to do now what its row says. It answers once it has done so, or after a few seconds while its tasks are still running.
         /// </summary>
-        public async Task<WorkerHealthStatus> CheckHealth()
+        /// <returns>Whether the worker answered</returns>
+        public async Task<bool> Sync()
         {
             HttpClient client = CreateClient();
+            client.Timeout = TimeSpan.FromSeconds(10);
             try
             {
-                var response = await client.GetAsync("/health");
-                if (!response.IsSuccessStatusCode)
-                {
-                    await ClientResponse(response);
-                    return WorkerHealthStatus.Unreachable;
-                }
-                var ping = await client.GetAsync("/api/server/ping");
-                //After a restart the worker has lost its in-memory access secret and rejects requests (older workers lack this endpoint and return 404, which counts as healthy)
-                return ping.StatusCode == System.Net.HttpStatusCode.Unauthorized ? WorkerHealthStatus.Disconnected : WorkerHealthStatus.Healthy;
+                return await ClientResponse(await client.PostAsync("/api/server/sync", null));
             }
-            catch (Exception ex)
+            catch (Exception ex) when (ex is HttpRequestException || ex is TaskCanceledException)
             {
-                Log.LogHelper.Warn($"请求地址：{client.BaseAddress.ToString()}health，响应消息：{(ex.InnerException ?? ex).Message}");
-                return WorkerHealthStatus.Unreachable;
-            }
-        }
-
-        public async Task<bool> HealthCheck()
-        {
-            HttpClient client = CreateClient();
-            try
-            {
-                var response = await client.GetAsync("/health");
-                return await ClientResponse(response);
-            }
-            catch (Exception ex)
-            {
-                Log.LogHelper.Warn($"请求地址：{client.BaseAddress.ToString()}/health，响应消息：{(ex.InnerException ?? ex).Message}");
+                Log.LogHelper.Warn($"请求地址：{client.BaseAddress}api/server/sync，响应消息：{(ex.InnerException ?? ex).Message}");
                 return false;
             }
         }

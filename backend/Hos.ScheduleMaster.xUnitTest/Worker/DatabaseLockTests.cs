@@ -1,4 +1,3 @@
-using Hos.ScheduleMaster.Core;
 using Hos.ScheduleMaster.Core.Models;
 using Hos.ScheduleMaster.QuartzHost.HosLock;
 using Hos.ScheduleMaster.xUnitTest.Infrastructure;
@@ -13,24 +12,21 @@ namespace Hos.ScheduleMaster.xUnitTest.Worker
     public class DatabaseLockTests : IDisposable
     {
         private readonly TestDatabase _database = new TestDatabase();
+        private readonly TestLeases _leases;
         private readonly Guid _sid = Guid.NewGuid();
 
         public DatabaseLockTests()
         {
+            _leases = new TestLeases(_database);
             _database.Seed(new ScheduleLockEntity { ScheduleId = _sid, Status = 0 });
-            ActAs("worker-a");
+            _leases.ActAs("worker-a");
         }
 
         public void Dispose() => _database.Dispose();
 
-        private static void ActAs(string node)
-        {
-            ConfigurationCache.SetNode(new ServerNodeEntity { NodeName = node, NodeType = "worker", AccessProtocol = "http", Host = $"{node}:30001" });
-        }
-
         private ScheduleLockEntity Lock() => _database.Query(db => db.ScheduleLocks.Single(x => x.ScheduleId == _sid));
 
-        private DatabaseLock NewLock() => new DatabaseLock(_database.CreateContext());
+        private DatabaseLock NewLock() => new DatabaseLock(_database.CreateContext(), _leases.Current);
 
         [Fact]
         public void TryGetLock_FreeLock_IsTakenByThisNode()
@@ -41,7 +37,7 @@ namespace Hos.ScheduleMaster.xUnitTest.Worker
 
             var row = Lock();
             Assert.Equal(1, row.Status);
-            Assert.Equal("worker-a", row.LockedNode);
+            Assert.Equal(_leases.Id("worker-a"), row.LockedNode);
             Assert.NotNull(row.LockedTime);
         }
 
@@ -51,25 +47,25 @@ namespace Hos.ScheduleMaster.xUnitTest.Worker
             using (var first = NewLock())
             {
                 Assert.True(first.TryGetLock(_sid.ToString()));
-                ActAs("worker-b");
+                _leases.ActAs("worker-b");
                 using var second = NewLock();
 
                 Assert.False(second.TryGetLock(_sid.ToString()));
 
-                Assert.Equal("worker-a", Lock().LockedNode);
-                ActAs("worker-a");
+                Assert.Equal(_leases.Id("worker-a"), Lock().LockedNode);
+                _leases.ActAs("worker-a");
             }
         }
 
         [Fact]
-        public void TryGetLock_LeftByThisNode_IsTakenOver()
+        public void TryGetLock_LeftByThisProcess_IsTakenOver()
         {
-            //A crash left the lock held by this node (#50)
+            //A failed release left the lock held by this process (#50)
             _database.Query(db =>
             {
                 var row = db.ScheduleLocks.Single(x => x.ScheduleId == _sid);
                 row.Status = 1;
-                row.LockedNode = "worker-a";
+                row.LockedNode = _leases.Id("worker-a");
                 row.LockedTime = DateTime.Now.AddDays(-1);
                 return db.SaveChanges();
             });
@@ -78,6 +74,43 @@ namespace Hos.ScheduleMaster.xUnitTest.Worker
             Assert.True(locker.TryGetLock(_sid.ToString()));
 
             Assert.True(Lock().LockedTime > DateTime.Now.AddMinutes(-1));
+        }
+
+        [Fact]
+        public async Task TryGetLock_HeldByAnotherProcessWithTheSameName_Fails()
+        {
+            using (var first = NewLock())
+            {
+                Assert.True(first.TryGetLock(_sid.ToString()));
+                //The first process gives up its name while its task still runs, and another one with that name starts
+                _database.Query(db => { db.ServerNodes.Single().InstanceId = null; return db.SaveChanges(); });
+                var second = _leases.New("worker-a");
+                Assert.True(await second.TryAcquire());
+
+                using var locker = new DatabaseLock(_database.CreateContext(), second);
+                Assert.False(locker.TryGetLock(_sid.ToString()));
+            }
+        }
+
+        [Fact]
+        public void TryGetLock_WithoutTheNode_Fails()
+        {
+            using var locker = new DatabaseLock(_database.CreateContext(), _leases.New("worker-b"));
+
+            Assert.False(locker.TryGetLock(_sid.ToString()));
+            Assert.Equal(0, Lock().Status);
+        }
+
+        [Fact]
+        public void Dispose_AfterAnotherProcessTookTheLock_LeavesItAlone()
+        {
+            using (var locker = NewLock())
+            {
+                locker.TryGetLock(_sid.ToString());
+                _database.Query(db => { db.ScheduleLocks.Single().LockedNode = "someone-else"; return db.SaveChanges(); });
+            }
+
+            Assert.Equal((1, "someone-else"), (Lock().Status, Lock().LockedNode));
         }
 
         [Fact]
@@ -108,15 +141,15 @@ namespace Hos.ScheduleMaster.xUnitTest.Worker
             using (var holder = NewLock())
             {
                 holder.TryGetLock(_sid.ToString());
-                ActAs("worker-b");
+                _leases.ActAs("worker-b");
                 using (var loser = NewLock())
                 {
                     Assert.False(loser.TryGetLock(_sid.ToString()));
                 }
 
                 Assert.Equal(1, Lock().Status);
-                Assert.Equal("worker-a", Lock().LockedNode);
-                ActAs("worker-a");
+                Assert.Equal(_leases.Id("worker-a"), Lock().LockedNode);
+                _leases.ActAs("worker-a");
             }
         }
 
@@ -129,14 +162,14 @@ namespace Hos.ScheduleMaster.xUnitTest.Worker
 
             foreach (var node in nodes)
             {
-                ActAs(node);
+                _leases.ActAs(node);
                 var locker = NewLock();
                 lockers.Add(locker);
                 if (locker.TryGetLock(_sid.ToString())) winners++;
             }
 
             Assert.Equal(1, winners);
-            Assert.Equal("worker-0", Lock().LockedNode);
+            Assert.Equal(_leases.Id("worker-0"), Lock().LockedNode);
             //Only the first locker holds the lock, so only its release waits
             lockers.ForEach(x => x.Dispose());
             Assert.Equal(0, Lock().Status);

@@ -35,7 +35,6 @@ export const router = createRouter({
     page('/logs', '系统日志', () => import('./pages/LogsPage.vue'), '/logs'),
     page('/logs/clear', '清理日志', () => import('./pages/ClearLogsPage.vue'), '/logs'),
     page('/nodes', '节点管理', () => import('./pages/NodesPage.vue'), '/nodes'),
-    page('/nodes/new', '添加节点', () => import('./pages/NodeFormPage.vue'), '/nodes'),
     page('/nodes/edit', '编辑节点', () => import('./pages/NodeFormPage.vue'), '/nodes'),
     page('/users', '账号管理', () => import('./pages/UsersPage.vue'), '/users'),
     page('/users/new', '创建用户', () => import('./pages/UserFormPage.vue'), '/users'),

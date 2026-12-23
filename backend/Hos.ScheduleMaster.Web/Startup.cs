@@ -61,6 +61,11 @@ namespace Hos.ScheduleMaster.Web
             });
 
             services.AddScheduleMasterDb(Configuration);
+            using (var db = new SmDbContext())
+            {
+                db.CreateDatabase();
+            }
+            services.AddSingleton(TimeProvider.System);
 
             //Inject the UoW dependency
             services.AddScoped<IUnitOfWork, UnitOfWork<SmDbContext>>();

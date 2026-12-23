@@ -69,7 +69,7 @@ Download the source code, open `backend/ScheduleMasterCore.sln` in Visual Studio
 
 Open `appsettings.json` in the root of the Hos.ScheduleMaster.Web project. First configure the database in the `DbConnector` section: `Provider` is the database type (`mysql`, `sqlserver`, `postgresql`, `oracle`) and `ConnectionString` the connection string (the comment in the file has an example for each database); for Oracle, also set `Version` to the database's major version (such as `19`, `21`, `23`). Then, in the `NodeSetting` section, set `IP` to the IP address the master will be deployed on (the master port is 30000 and does not need to change). Right-click the project, choose Publish... and publish it to a local folder.
 
-Open `appsettings.json` in the root of the Hos.ScheduleMaster.QuartzHost project. Configure `DbConnector` here too, then, in the `NodeSetting` section, set the worker name `IdentityName`, set `IP` to the IP address it will be deployed on and `Port` to the port it listens on (30001 recommended). Right-click the project, choose Publish... and publish it to a local folder. To add more workers, configure `IdentityName`, `IP` and `Port` the same way, or override them with the startup arguments below. A worker writes its own information to the database when it starts, and it then shows up in the master.
+Open `appsettings.json` in the root of the Hos.ScheduleMaster.QuartzHost project. Configure `DbConnector` here too, then, in the `NodeSetting` section, set the worker name `IdentityName`, set `IP` to the IP address it will be deployed on and `Port` to the port it listens on (30001 recommended). Right-click the project, choose Publish... and publish it to a local folder. To add more workers, configure `IdentityName`, `IP` and `Port` the same way, or override them with the startup arguments below. A worker registers itself in the database when it starts, and it then shows up in the master. If it crashes or loses the database, the master shows it as offline after about 30 seconds (`NodeLease:LeaseSeconds`), and it comes back by itself when the problem is gone.
 
 When a task runs on several workers, they take a lock so that each run happens on only one of them. The `LockSetting` section of the worker's `appsettings.json` chooses where the lock lives: `Provider` is `default` (lock rows in the database) or `redis`. For Redis, set `Redis:ConnectionString` (such as `localhost:6379` or `redis:6379,password=xxx`); `Redis:ExpirySeconds` (30 by default) is how long a lock lasts without renewal: a running task keeps renewing it, and the locks of a worker that crashes expire after that time. Every worker of a master must use the same provider. If Redis cannot be reached, no worker runs the task, and a warning is written to the task's log.
 
@@ -128,14 +128,13 @@ The master and workers accept these arguments, which override `NodeSetting` in `
 
 | Argument | Description |
 | --- | --- |
-| `--identity=<name>` | Node name (`IdentityName`) |
+| `--identity=<name>` | Node name (`IdentityName`), different for every worker |
 | `--ip=<address>` | Address other nodes use to reach this node (`IP`) |
 | `--port=<port>` | Port other nodes use to reach this node (`Port`); in a container, the host port it is mapped to |
 | `--protocol=http` | Protocol (`Protocol`) |
-| `--priority=<number>` | Worker weight (`Priority`) |
+| `--priority=<number>` | Initial worker weight (`Priority`); once the worker is registered, change it in the console |
 | `--maxc=<number>` | Maximum number of concurrent tasks on a worker (`MaxConcurrency`) |
-| `--autor=false` | The worker does not register itself; it is added and connected manually in the master. The environment variable `SMCORE_AUTOR=false` does the same |
-| `--workerof=<name>` | In manual registration mode, the name of the master the worker belongs to; or set the environment variable `SMCORE_WORKEROF` |
+| `--autor=false` | A worker that registers for the first time stays idle until an administrator enables it in the console. The environment variable `SMCORE_AUTOR=false` does the same |
 
 A worker's listening address is set with the .NET `--urls` argument. Any other setting can be overridden with .NET environment variables, for example `DbConnector__Provider` and `DbConnector__ConnectionString`.
 

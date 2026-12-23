@@ -83,14 +83,8 @@
 
         protected override Task ExecuteAsync()
         {
-            if (DelayedTask.DelayPlanManager.IsEnabled)
-            {
-                DelayedTask.DelayPlanManager.Read();
-            }
-            else
-            {
-                _logger.LogWarning($"DelayPlanManager Is Unenabled.");
-            }
+            //There is no queue while the node is not running
+            DelayedTask.DelayPlanManager.Read();
             return Task.CompletedTask;
         }
     }

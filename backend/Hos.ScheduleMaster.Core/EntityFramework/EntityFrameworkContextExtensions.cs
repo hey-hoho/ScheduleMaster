@@ -18,10 +18,6 @@ namespace Microsoft.Extensions.DependencyInjection
             };
 
             services.AddDbContext<SmDbContext>();
-            using (var ctx = new SmDbContext())
-            {
-                ctx.CreateDatabase();
-            }
         }
 
         /// <summary>
@@ -62,8 +58,16 @@ namespace Microsoft.Extensions.DependencyInjection
                 db.ServerNodes.Select(x => x.NodeName).FirstOrDefault();
                 db.Schedules.Select(x => x.Id).FirstOrDefault();
                 string script = $"db/upgrade/3.0.0-{ConfigurationCache.DbConnector.Provider.ToString().ToLower()}.sql";
-                throw new InvalidOperationException($"The database was created by an older version. Stop the master and all workers, run {script} on it, then start again.", ex);
+                throw new SchemaOutOfDateException($"The database was created by an older version. Stop the master and all workers, run {script} on it, then start again.", ex);
             }
         }
+    }
+
+    /// <summary>
+    /// The tables come from an older version and need the upgrade script
+    /// </summary>
+    public class SchemaOutOfDateException : InvalidOperationException
+    {
+        public SchemaOutOfDateException(string message, Exception innerException) : base(message, innerException) { }
     }
 }

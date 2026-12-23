@@ -69,7 +69,7 @@ ASP.NET Core 10、EntityFramework Core 10、MySQL/SQL Server/PostgreSQL/Oracle�
 
 打开项目Hos.ScheduleMaster.Web根目录下的`appsettings.json`文件，先在`DbConnector`节点中配置数据库：`Provider`为数据库类型（`mysql`、`sqlserver`、`postgresql`、`oracle`），`ConnectionString`为连接字符串（文件中的注释有各数据库的示例），使用Oracle时还要把`Version`设置为数据库的主版本号（如`19`、`21`、`23`）。再找到`NodeSetting`节点，修改`IP`字段为master将要部署的ip地址（master端口为30000不用修改），在项目上右击选择发布...，发布到本地文件夹。
 
-打开项目Hos.ScheduleMaster.QuartzHost根目录下的`appsettings.json`文件，同样先配置`DbConnector`，再找到`NodeSetting`节点，设置worker的名称`IdentityName`，修改`IP`字段为将要部署的ip地址，`Port`字段为要监听的端口（推荐为30001），在项目上右击选择发布...，发布到本地文件夹。如果要新增worker，按同样方式配置`IdentityName、IP、Port`即可，也可以用下面的启动参数覆盖。worker在启动后会把自己的信息注入到数据库中，在master中可以看到。
+打开项目Hos.ScheduleMaster.QuartzHost根目录下的`appsettings.json`文件，同样先配置`DbConnector`，再找到`NodeSetting`节点，设置worker的名称`IdentityName`，修改`IP`字段为将要部署的ip地址，`Port`字段为要监听的端口（推荐为30001），在项目上右击选择发布...，发布到本地文件夹。如果要新增worker，按同样方式配置`IdentityName、IP、Port`即可，也可以用下面的启动参数覆盖。worker启动后会自动注册到数据库中，在master中可以看到。worker崩溃或连不上数据库时，约30秒（`NodeLease:LeaseSeconds`）后master会显示它下线，问题解决后自动恢复。
 
 任务在多个worker上运行时，worker之间通过抢锁保证每次只有一个worker运行。worker的`appsettings.json`中的`LockSetting`节点设置锁的实现方式：`Provider`为`default`（数据库中的锁记录）或`redis`。使用Redis时要设置`Redis:ConnectionString`（如`localhost:6379`、`redis:6379,password=xxx`）；`Redis:ExpirySeconds`（默认30）是锁在不续期时的有效时间，任务运行期间会自动续期，worker崩溃后它持有的锁在这个时间后自动失效。同一个master下的所有worker必须使用相同的实现方式。连不上Redis时所有worker都不运行该任务，并在任务日志中记录警告。
 
@@ -134,8 +134,7 @@ master和worker都可以用命令行参数覆盖`appsettings.json`中的`NodeSet
 | `--protocol=http` | 访问协议（`Protocol`） |
 | `--priority=数字` | worker的权重（`Priority`） |
 | `--maxc=数字` | worker的最大并发任务数（`MaxConcurrency`） |
-| `--autor=false` | worker不自动注册，由master手动添加和连接，也可以设置环境变量`SMCORE_AUTOR=false` |
-| `--workerof=名称` | 手动注册模式下所属master的名称，也可以设置环境变量`SMCORE_WORKEROF` |
+| `--autor=false` | worker首次注册后先保持空闲，等管理员在控制台启用，也可以设置环境变量`SMCORE_AUTOR=false` |
 
 worker的监听地址用.NET的`--urls`参数设置。其他配置项都可以用.NET的环境变量方式覆盖，例如`DbConnector__Provider`、`DbConnector__ConnectionString`。
 

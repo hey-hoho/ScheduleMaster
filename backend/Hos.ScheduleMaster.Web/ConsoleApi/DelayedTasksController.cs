@@ -205,7 +205,7 @@ namespace Hos.ScheduleMaster.Web.ConsoleApi
         {
             return Done(new
             {
-                Workers = _nodeService.QueryWorkerList().OrderBy(x => x.NodeName).Select(x => new { Name = x.NodeName, x.Status }),
+                Workers = _nodeService.QueryWorkerList().OrderBy(x => x.NodeName).Select(x => new { Name = x.NodeName, Status = (int)_nodeService.GetState(x) }),
                 Settings = DelayedSettings.Load()
             });
         }
@@ -248,10 +248,10 @@ namespace Hos.ScheduleMaster.Web.ConsoleApi
             var errors = form.Validate(DelayedSettings.Load().Absolute);
             if (!errors.ContainsKey("workers"))
             {
-                var workers = _nodeService.QueryWorkerList().ToDictionary(x => x.NodeName, x => x.Status);
+                var workers = _nodeService.QueryWorkerList().ToDictionary(x => x.NodeName, x => _nodeService.GetState(x));
                 var unknown = form.Workers.FirstOrDefault(x => !workers.ContainsKey(x));
                 if (unknown != null) errors["workers"] = $"节点 {unknown} 已经不存在，请重新选择";
-                else if (!form.Workers.Any(x => workers[x] == 2)) errors["workers"] = NodesController.NoWorker;
+                else if (!form.Workers.Any(x => workers[x] == NodeState.Running)) errors["workers"] = NodesController.NoWorker;
             }
             if (errors.Count > 0) return Invalid(errors);
 

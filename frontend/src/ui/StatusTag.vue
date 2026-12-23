@@ -13,7 +13,7 @@ const LOOKS = {
   task: { 0: ['已停止', GREY, 'M3 3h8v8H3z'], 1: ['运行中', BLUE, PLAY], 2: ['已暂停', AMBER, 'M3 2h3v10H3zM8 2h3v10H8z'] },
   run: { 0: ['正在运行', NAVY, CLOCK], 1: ['运行成功', BLUE, CHECK], 2: ['运行失败', RED, CROSS], 3: ['互斥取消', GREY, DASH] },
   delayed: { 0: ['已作废', GREY, DASH], 1: ['已创建', GREY, DOT], 2: ['已就绪', BLUE, CLOCK], 3: ['已完成', NAVY, CHECK], 4: ['异常', RED, CROSS] },
-  node: { 0: ['下线', RED, CROSS], 1: ['空闲', GREY, DOT], 2: ['运行中', BLUE, PLAY] },
+  node: { 0: ['下线', RED, CROSS], 1: ['空闲', GREY, DOT], 2: ['运行中', BLUE, PLAY], 3: ['正在退出', AMBER, DASH], 4: ['启动中', NAVY, CLOCK], 5: ['正在休息', AMBER, CLOCK] },
   log: { 1: ['信息', BLUE, 'M6 6h2v6H6zM6 2h2v2H6z'], 2: ['警告', AMBER, 'M7 1l6 12H1zM6.2 5h1.6v4H6.2zM6.2 10h1.6v1.5H6.2z'], 3: ['异常', RED, CROSS] },
   user: { 0: ['已锁定', AMBER, 'M4 6V4a3 3 0 016 0v2h1v7H3V6zM5.5 6h3V4a1.5 1.5 0 00-3 0z'], 1: ['有效', BLUE, CHECK] },
 } as const satisfies Record<string, Record<number, Look>>

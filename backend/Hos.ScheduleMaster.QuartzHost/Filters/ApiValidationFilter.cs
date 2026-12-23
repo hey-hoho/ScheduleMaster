@@ -12,6 +12,13 @@ namespace Hos.ScheduleMaster.QuartzHost.Filters
 {
     public class ApiValidationFilter : IActionFilter
     {
+        private readonly Lease.NodeLease _lease;
+
+        public ApiValidationFilter(Lease.NodeLease lease)
+        {
+            _lease = lease;
+        }
+
         public void OnActionExecuted(ActionExecutedContext context)
         {
         }
@@ -24,7 +31,7 @@ namespace Hos.ScheduleMaster.QuartzHost.Filters
                 return;
             }
             var secret = context.HttpContext.Request.Headers["sm_secret"].FirstOrDefault();
-            if (!IsValidSecret(Common.QuartzManager.AccessSecret, secret))
+            if (!IsValidSecret(_lease.Secret, secret))
             {
                 LogHelper.Warn($"worker api unauthorized request: {context.HttpContext.Request.Path}");
                 context.Result = new UnauthorizedResult();
@@ -32,7 +39,7 @@ namespace Hos.ScheduleMaster.QuartzHost.Filters
         }
 
         /// <summary>
-        /// Validate the access key; reject every request while not connected to master (empty key), and use a fixed-time comparison to avoid timing attacks
+        /// Validate the access key; reject every request while this process does not hold the node (empty key), and use a fixed-time comparison to avoid timing attacks
         /// </summary>
         private static bool IsValidSecret(string expected, string actual)
         {

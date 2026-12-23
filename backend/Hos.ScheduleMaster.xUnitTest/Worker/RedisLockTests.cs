@@ -1,5 +1,3 @@
-using Hos.ScheduleMaster.Core;
-using Hos.ScheduleMaster.Core.Models;
 using Hos.ScheduleMaster.QuartzHost.HosLock;
 using Hos.ScheduleMaster.xUnitTest.Infrastructure;
 using StackExchange.Redis;
@@ -19,9 +17,12 @@ namespace Hos.ScheduleMaster.xUnitTest.Worker
         private readonly string _prefix = $"schedulemaster:test:{Guid.NewGuid():N}:";
         private readonly string _sid = Guid.NewGuid().ToString();
         private readonly LockSetting _setting;
+        private readonly TestDatabase _database = new TestDatabase();
+        private readonly TestLeases _leases;
 
         public RedisLockTests()
         {
+            _leases = new TestLeases(_database);
             _setting = new LockSetting
             {
                 Provider = "redis",
@@ -32,7 +33,7 @@ namespace Hos.ScheduleMaster.xUnitTest.Worker
             options.AbortOnConnectFail = false;
             _redis = ConnectionMultiplexer.Connect(options);
             _db = _redis.GetDatabase();
-            ActAs("worker-a");
+            _leases.ActAs("worker-a");
         }
 
         public void Dispose()
@@ -45,16 +46,12 @@ namespace Hos.ScheduleMaster.xUnitTest.Worker
                 }
             }
             _redis.Dispose();
-        }
-
-        private static void ActAs(string node)
-        {
-            ConfigurationCache.SetNode(new ServerNodeEntity { NodeName = node, NodeType = "worker", AccessProtocol = "http", Host = $"{node}:30001" });
+            _database.Dispose();
         }
 
         private RedisKey Key => _prefix + _sid;
 
-        private RedisLock NewLock() => new RedisLock(_redis, _setting);
+        private RedisLock NewLock() => new RedisLock(_redis, _setting, _leases.Current);
 
         [RedisFact]
         public void TryGetLock_FreeLock_IsTakenByThisNode()
@@ -63,7 +60,7 @@ namespace Hos.ScheduleMaster.xUnitTest.Worker
 
             Assert.True(locker.TryGetLock(_sid));
 
-            Assert.Equal("worker-a", (string)_db.StringGet(Key));
+            Assert.Equal(_leases.Id("worker-a"), (string)_db.StringGet(Key));
             var ttl = _db.KeyTimeToLive(Key);
             Assert.NotNull(ttl);
             Assert.InRange(ttl.Value.TotalSeconds, 25, 30);
@@ -75,22 +72,22 @@ namespace Hos.ScheduleMaster.xUnitTest.Worker
             using (var first = NewLock())
             {
                 Assert.True(first.TryGetLock(_sid));
-                ActAs("worker-b");
+                _leases.ActAs("worker-b");
                 using (var second = NewLock())
                 {
                     Assert.False(second.TryGetLock(_sid));
                 }
 
-                Assert.Equal("worker-a", (string)_db.StringGet(Key));
-                ActAs("worker-a");
+                Assert.Equal(_leases.Id("worker-a"), (string)_db.StringGet(Key));
+                _leases.ActAs("worker-a");
             }
         }
 
         [RedisFact]
-        public void TryGetLock_LeftByThisNode_IsTakenOver()
+        public void TryGetLock_LeftByThisProcess_IsTakenOver()
         {
-            //A crash left the lock held by this node (#50)
-            _db.StringSet(Key, "worker-a", TimeSpan.FromMinutes(5));
+            //A failed release left the lock held by this process (#50)
+            _db.StringSet(Key, _leases.Id("worker-a"), TimeSpan.FromMinutes(5));
             using var locker = NewLock();
 
             Assert.True(locker.TryGetLock(_sid));
@@ -107,7 +104,7 @@ namespace Hos.ScheduleMaster.xUnitTest.Worker
             using var locker = NewLock();
 
             Assert.True(locker.TryGetLock(_sid));
-            Assert.Equal("worker-a", (string)_db.StringGet(Key));
+            Assert.Equal(_leases.Id("worker-a"), (string)_db.StringGet(Key));
         }
 
         [RedisFact]
@@ -119,12 +116,12 @@ namespace Hos.ScheduleMaster.xUnitTest.Worker
             }
 
             //A worker whose trigger fires a moment later must not run the same fire again
-            Assert.Equal("worker-a", (string)_db.StringGet(Key));
+            Assert.Equal(_leases.Id("worker-a"), (string)_db.StringGet(Key));
             Assert.InRange(_db.KeyTimeToLive(Key).Value.TotalMilliseconds, 1, RedisLock.ReleaseDelayMilliseconds);
             Thread.Sleep(RedisLock.ReleaseDelayMilliseconds + 300);
             Assert.False(_db.KeyExists(Key));
 
-            ActAs("worker-b");
+            _leases.ActAs("worker-b");
             using var next = NewLock();
             Assert.True(next.TryGetLock(_sid));
         }
@@ -135,15 +132,15 @@ namespace Hos.ScheduleMaster.xUnitTest.Worker
             using (var holder = NewLock())
             {
                 holder.TryGetLock(_sid);
-                ActAs("worker-b");
+                _leases.ActAs("worker-b");
                 using (var loser = NewLock())
                 {
                     Assert.False(loser.TryGetLock(_sid));
                 }
 
-                Assert.Equal("worker-a", (string)_db.StringGet(Key));
+                Assert.Equal(_leases.Id("worker-a"), (string)_db.StringGet(Key));
                 Assert.True(_db.KeyTimeToLive(Key).Value.TotalSeconds > 25);
-                ActAs("worker-a");
+                _leases.ActAs("worker-a");
             }
         }
 
@@ -171,14 +168,14 @@ namespace Hos.ScheduleMaster.xUnitTest.Worker
 
                 //A run three times longer than the expiry keeps the lock
                 Thread.Sleep(3000);
-                Assert.Equal("worker-a", (string)_db.StringGet(Key));
+                Assert.Equal(_leases.Id("worker-a"), (string)_db.StringGet(Key));
 
-                ActAs("worker-b");
+                _leases.ActAs("worker-b");
                 using (var other = NewLock())
                 {
                     Assert.False(other.TryGetLock(_sid));
                 }
-                ActAs("worker-a");
+                _leases.ActAs("worker-a");
             }
 
             //Released: no renewal after the run
@@ -194,17 +191,17 @@ namespace Hos.ScheduleMaster.xUnitTest.Worker
 
             foreach (var node in Enumerable.Range(0, 5).Select(i => $"worker-{i}"))
             {
-                ActAs(node);
+                _leases.ActAs(node);
                 var locker = NewLock();
                 lockers.Add(locker);
                 if (locker.TryGetLock(_sid)) winners++;
             }
 
             Assert.Equal(1, winners);
-            Assert.Equal("worker-0", (string)_db.StringGet(Key));
+            Assert.Equal(_leases.Id("worker-0"), (string)_db.StringGet(Key));
             lockers.ForEach(x => x.Dispose());
             Assert.True(_db.KeyTimeToLive(Key).Value.TotalMilliseconds <= RedisLock.ReleaseDelayMilliseconds);
-            ActAs("worker-a");
+            _leases.ActAs("worker-a");
         }
     }
 
@@ -217,7 +214,8 @@ namespace Hos.ScheduleMaster.xUnitTest.Worker
         [Fact]
         public void TryGetLock_RedisUnreachable_FailsWithoutThrowing()
         {
-            ConfigurationCache.SetNode(new ServerNodeEntity { NodeName = "worker-a", NodeType = "worker", AccessProtocol = "http", Host = "worker-a:30001" });
+            using var database = new TestDatabase();
+            var lease = new TestLeases(database).ActAs("worker-a");
             var setting = new LockSetting { Provider = "redis", Redis = new RedisLockSetting { ConnectionString = "127.0.0.1:1" } };
             //Nothing listens on port 1
             var options = ConfigurationOptions.Parse("127.0.0.1:1");
@@ -225,7 +223,7 @@ namespace Hos.ScheduleMaster.xUnitTest.Worker
             options.ConnectTimeout = 500;
             options.SyncTimeout = 500;
             using var unreachable = ConnectionMultiplexer.Connect(options);
-            using var locker = new RedisLock(unreachable, setting);
+            using var locker = new RedisLock(unreachable, setting, lease);
 
             Assert.False(locker.TryGetLock(Guid.NewGuid().ToString()));
         }

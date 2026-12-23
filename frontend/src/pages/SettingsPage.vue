@@ -34,7 +34,6 @@ const waits = computed(() => {
 })
 const GROUPS = computed<{ id: string; title: string; items: Item[] }[]>(() => [
   { id: 'system', title: '系统', items: [
-    { key: 'System_WorkerUnHealthTimes', name: '节点允许无响应次数', about: '健康检查连续失败达到这个次数，节点会被下线。默认 3', unit: '次' },
     { key: 'System_LogRetentionDays', name: '系统日志保留天数', about: '过期日志每小时自动清理一次。填 0 表示不清理', unit: '天' },
     { key: 'System_TraceRetentionDays', name: '运行记录保留天数', about: '填 0 表示不清理。首页的统计数字不受影响', unit: '天' },
   ] },

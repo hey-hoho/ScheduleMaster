@@ -13,7 +13,12 @@ This release moves the platform to .NET 10, fixes the long-standing package relo
 - MySQL now uses the official `MySql.EntityFrameworkCore` provider instead of Pomelo. `SslMode=None` in existing connection strings is still accepted and treated as `SslMode=Disabled`.
 - Oracle needs 19c or later; set `DbConnector:Version` to the major version (`19`, `21` or `23`).
 - Inside a .NET 10 container the worker listens on port 8080, so map the host port to 8080 instead of 80.
-- The worker API rejects requests without the access secret it got from the master, including while it is not connected.
+- The worker API rejects requests without the access secret that the worker wrote to its row in `servernodes`.
+- Workers of older versions do not work with this one, so upgrade all nodes together.
+- Workers always register themselves. `SMCORE_AUTOR=false` now means that a new worker stays idle until it is enabled in the console, and it needs its own `NodeSetting` like any other worker. `SMCORE_WORKEROF` is no longer used.
+- Two workers with the same `IdentityName` no longer run at the same time: the second one waits until the first has stopped.
+- A worker that was set to rest stays idle after a restart. The weight in `NodeSetting:Priority` is only the initial value; change it in the console afterwards.
+- The setting `System_WorkerUnHealthTimes` is no longer used; `NodeLease:LeaseSeconds` of the worker (30 by default) decides when it counts as offline.
 - New settings are added to existing databases when the master starts.
 - `servernodes` and `schedules` have new columns. Stop the master and all workers and run the script for your database in `db/upgrade/` before starting 3.0.0; without it the master and workers refuse to start and name the script to run.
 - Publishing the master needs Node.js 22 or later, because it builds the web console; `-p:BuildFrontend=false` publishes a console that was built elsewhere. Running the published master does not need Node.js.
@@ -27,7 +32,8 @@ This release moves the platform to .NET 10, fixes the long-standing package relo
 - End-to-end tests of the console, which run against a real master and two workers.
 - A cron expression builder on the task create and edit pages, with presets, parsing of an existing expression and a preview of the next run times; invalid expressions are rejected when the task is saved (#76).
 - Automatic cleanup of old system logs and run traces, set with `System_LogRetentionDays` and `System_TraceRetentionDays` (0, the default, keeps everything) (#66).
-- Manually registered workers are reconnected by the master after they restart, and started again if they were running (#69).
+- Workers hold their name with a lease in the database and renew it with heartbeats. A worker that crashed, restarted or lost the network comes back without anyone connecting it (#69), and one that is cut off from the database stops firing tasks before another process can take over its name.
+- `/health/ready` on the worker, which answers 200 only while it is registered, for readiness probes.
 - Oracle support, and the `DbConnector:Version` setting (#84).
 - A "send test email" button on the email settings page. It sends with the settings as they are in the form, before they are saved, and explains a failure: the server cannot be reached, the account or password is wrong, or the server refused the mail.
 - Redis as an alternative to the database for the lock that keeps a task from running on two workers at once, chosen with `LockSetting:Provider` (`default` or `redis`) in the worker's `appsettings.json`. A Redis lock is renewed while the task runs and expires on its own if the worker crashes.

@@ -6,18 +6,16 @@ using Xunit;
 namespace Hos.ScheduleMaster.xUnitTest.Utils
 {
     /// <summary>
-    /// Worker startup options from environment variables (the test host passes no --autor / --workerof arguments)
+    /// Worker startup options from environment variables (the test host passes no --autor argument)
     /// </summary>
     [Collection(GlobalStateCollection.Name)]
     public class AppCommandResolverTests : IDisposable
     {
         private readonly string _autor = Environment.GetEnvironmentVariable("SMCORE_AUTOR");
-        private readonly string _workerOf = Environment.GetEnvironmentVariable("SMCORE_WORKEROF");
 
         public void Dispose()
         {
             Environment.SetEnvironmentVariable("SMCORE_AUTOR", _autor);
-            Environment.SetEnvironmentVariable("SMCORE_WORKEROF", _workerOf);
         }
 
         [Theory]
@@ -30,16 +28,6 @@ namespace Hos.ScheduleMaster.xUnitTest.Utils
             Environment.SetEnvironmentVariable("SMCORE_AUTOR", value);
 
             Assert.Equal(expected, AppCommandResolver.IsAutoRegister());
-        }
-
-        [Fact]
-        public void GetTargetMasterName_ComesFromTheEnvironment()
-        {
-            Environment.SetEnvironmentVariable("SMCORE_WORKEROF", "master-1");
-            Assert.Equal("master-1", AppCommandResolver.GetTargetMasterName());
-
-            Environment.SetEnvironmentVariable("SMCORE_WORKEROF", null);
-            Assert.Null(AppCommandResolver.GetTargetMasterName());
         }
 
         [Fact]

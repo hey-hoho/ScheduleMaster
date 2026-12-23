@@ -6,6 +6,8 @@ using Hos.ScheduleMaster.Core;
 using Hos.ScheduleMaster.Core.Models;
 using Hos.ScheduleMaster.QuartzHost.Filters;
 using Hos.ScheduleMaster.QuartzHost.HosLock;
+using Hos.ScheduleMaster.QuartzHost.Lease;
+using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.HttpsPolicy;
@@ -37,10 +39,12 @@ namespace Hos.ScheduleMaster.QuartzHost
                 config.Filters.Add(typeof(ApiValidationFilter));
                 config.Filters.Add(typeof(GlobalExceptionFilter));
             });
-            services.AddHealthChecks();
+            services.AddHealthChecks().AddCheck<Lease.LeaseHealthCheck>("lease", tags: new[] { "ready" });
             services.AddHttpClient();
 
             services.AddScheduleMasterDb(Configuration);
+            //Lease on the node name
+            services.AddNodeLease(Configuration);
             //Task lock: database or Redis, from LockSetting
             services.AddHosLock(Configuration);
             services.AddTransient<Core.Interface.IScheduleService, Core.Services.ScheduleService>();
@@ -71,7 +75,10 @@ namespace Hos.ScheduleMaster.QuartzHost
             app.UseEndpoints(endpoints =>
             {
                 endpoints.MapControllers();
-                endpoints.MapHealthChecks("/health");
+                //The process is alive
+                endpoints.MapHealthChecks("/health", new HealthCheckOptions { Predicate = x => !x.Tags.Contains("ready") });
+                //It holds the node and can take requests from the master
+                endpoints.MapHealthChecks("/health/ready", new HealthCheckOptions { Predicate = x => x.Tags.Contains("ready") });
             });
 
             ConfigurationCache.RootServiceProvider = app.ApplicationServices;

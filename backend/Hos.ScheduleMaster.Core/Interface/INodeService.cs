@@ -25,32 +25,26 @@ namespace Hos.ScheduleMaster.Core.Interface
         ServerNodeEntity GetNodeByName(string name);
 
         /// <summary>
-        /// Add a node
+        /// The state of a node, which depends on its heartbeat and not only on what is stored
         /// </summary>
-        /// <param name="entity"></param>
+        /// <param name="node"></param>
         /// <returns></returns>
-        bool AddNode(ServerNodeEntity entity);
+        NodeState GetState(ServerNodeEntity node);
 
         /// <summary>
-        /// Edit a node
+        /// Set the weight of a worker. Its other settings come from its own configuration.
         /// </summary>
-        /// <param name="entity"></param>
+        /// <param name="name"></param>
+        /// <param name="priority"></param>
         /// <returns></returns>
-        bool EditNode(ServerNodeEntity entity);
+        bool SetPriority(string name, int priority);
 
         /// <summary>
-        /// Delete a node
+        /// Delete a worker that is offline
         /// </summary>
         /// <param name="name"></param>
         /// <returns></returns>
         bool DeleteNode(string name);
-
-        /// <summary>
-        /// Count workers with the given status
-        /// </summary>
-        /// <param name="status"></param>
-        /// <returns></returns>
-        int QueryWorkerCount(int? status);
 
         /// <summary>
         /// Get all workers
@@ -59,12 +53,12 @@ namespace Hos.ScheduleMaster.Core.Interface
         List<ServerNodeEntity> QueryWorkerList();
 
         /// <summary>
-        /// Operate on a node
+        /// Let a worker take tasks or rest. This also works while it is offline and applies once it is back.
         /// </summary>
         /// <param name="nodeName"></param>
-        /// <param name="status">1-connect 2-idle 3-running</param>
-        /// <returns></returns>
-        Task<bool> NodeSwich(string nodeName, int status);
+        /// <param name="run"></param>
+        /// <returns>The state of the node afterwards, null if there is no such worker</returns>
+        Task<NodeState?> SetDesiredState(string nodeName, bool run);
 
         /// <summary>
         /// Get the workers running the given task
@@ -86,10 +80,5 @@ namespace Hos.ScheduleMaster.Core.Interface
         /// <param name="size"></param>
         /// <returns></returns>
         List<ServerNodeEntity> GetAvaliableWorkerByPriority(Guid? sid, int size = 1);
-
-        /// <summary>
-        /// Worker health check
-        /// </summary>
-        void WorkerHealthCheck();
     }
 }

@@ -17,6 +17,10 @@ namespace Hos.ScheduleMaster.xUnitTest.Infrastructure
 
         public FakeHttpHandler Http { get; } = new FakeHttpHandler();
 
+        public ManualTime Time { get; } = new ManualTime();
+
+        public NodeMonitor Monitor { get; }
+
         public SmDbContext Db { get; }
 
         public NodeService Nodes { get; }
@@ -47,7 +51,8 @@ namespace Hos.ScheduleMaster.xUnitTest.Infrastructure
                 return service;
             }
 
-            Nodes = Init(new NodeService(new ServerClient(httpFactory), httpFactory));
+            Monitor = new NodeMonitor(Time);
+            Nodes = Init(new NodeService(new ServerClient(httpFactory), Monitor));
             Dispatcher = new WorkerDispatcher(new ScheduleServiceClient(httpFactory), new DelayedTaskServiceClient(httpFactory)) { _nodeService = Nodes };
             Schedules = Init(new ScheduleService { _nodeService = Nodes, _workerDispatcher = Dispatcher });
             DelayedTasks = Init(new DelayedTaskService { _nodeService = Nodes, _workerDispatcher = Dispatcher });
@@ -66,6 +71,9 @@ namespace Hos.ScheduleMaster.xUnitTest.Infrastructure
             return this;
         }
 
+        /// <summary>
+        /// Add a worker that is running (2), idle as wanted (1) or offline (0)
+        /// </summary>
         public ServerNodeEntity AddWorker(string name, int status = 2, int priority = 1, string secret = "secret")
         {
             var node = new ServerNodeEntity
@@ -77,12 +85,45 @@ namespace Hos.ScheduleMaster.xUnitTest.Infrastructure
                 Host = $"{name}:30001",
                 AccessSecret = secret,
                 Status = status,
+                DesiredState = status == 1 ? 1 : 2,
+                InstanceId = status == 0 ? null : InstanceOf(name),
+                HeartbeatSeq = 1,
                 Priority = priority,
                 MaxConcurrency = 20,
                 LastUpdateTime = DateTime.Now.AddMinutes(-10)
             };
             Database.Seed(node);
             return node;
+        }
+
+        public static string InstanceOf(string name) => $"instance-{name}";
+
+        public ServerNodeEntity GetNode(string name) => Database.Query(db => db.ServerNodes.SingleOrDefault(x => x.NodeName == name));
+
+        /// <summary>
+        /// Watch the heartbeats, as the job on the master does
+        /// </summary>
+        public void Watch()
+        {
+            using var db = Database.CreateContext();
+            Monitor.Check(db);
+        }
+
+        /// <summary>
+        /// Let the time pass with the checks of the master in between; the given workers send heartbeats
+        /// </summary>
+        public void Pass(int seconds, params string[] alive)
+        {
+            for (int i = 0; i < seconds; i += NodeMonitor.CheckSeconds)
+            {
+                Time.Advance(NodeMonitor.CheckSeconds);
+                using (var db = Database.CreateContext())
+                {
+                    foreach (var node in db.ServerNodes.Where(x => alive.Contains(x.NodeName))) node.HeartbeatSeq++;
+                    db.SaveChanges();
+                }
+                Watch();
+            }
         }
 
         public ScheduleEntity AddSchedule(ScheduleStatus status = ScheduleStatus.Stop, string title = "task", params string[] executors)
@@ -123,7 +164,7 @@ namespace Hos.ScheduleMaster.xUnitTest.Infrastructure
     }
 
     /// <summary>
-    /// Tests that change static state (ConfigurationCache, QuartzManager.AccessSecret, environment variables) run one at a time
+    /// Tests that change static state (ConfigurationCache, the scheduler in QuartzManager, environment variables) run one at a time
     /// </summary>
     [CollectionDefinition(Name, DisableParallelization = true)]
     public class GlobalStateCollection

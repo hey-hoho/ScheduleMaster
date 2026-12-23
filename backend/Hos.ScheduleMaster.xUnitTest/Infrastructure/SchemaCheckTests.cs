@@ -29,7 +29,7 @@ namespace Hos.ScheduleMaster.xUnitTest.Infrastructure
             using var db = _database.CreateContext();
             DropColumn(db, table, column);
 
-            var ex = Assert.Throws<InvalidOperationException>(() => db.CreateDatabase());
+            var ex = Assert.Throws<SchemaOutOfDateException>(() => db.CreateDatabase());
 
             Assert.Contains("db/upgrade/3.0.0-", ex.Message);
             Assert.NotNull(ex.InnerException);

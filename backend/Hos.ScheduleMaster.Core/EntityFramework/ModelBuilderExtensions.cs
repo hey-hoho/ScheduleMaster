@@ -112,17 +112,6 @@ namespace Hos.ScheduleMaster.Core.EntityFramework
                 {
                     CreateTime = DateTime.Now,
                     IsReuired = true,
-                    Key = "System_WorkerUnHealthTimes",
-                    Name = "Worker允许无响应次数",
-                    Value = "3",
-                    Group = "系统配置",
-                    Remark = "健康检查失败达到最大次数会被下线剔除，默认值是3",
-                    Sort = 1
-                },
-                new SystemConfigEntity()
-                {
-                    CreateTime = DateTime.Now,
-                    IsReuired = true,
                     Key = "DelayTask_DelayPattern",
                     Name = "延迟模式",
                     Value = "Relative",

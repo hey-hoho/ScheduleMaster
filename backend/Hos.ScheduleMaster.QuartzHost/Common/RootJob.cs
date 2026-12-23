@@ -27,6 +27,8 @@ namespace Hos.ScheduleMaster.QuartzHost.Common
             using (var scope = new ScopeDbContext())
             {
                 _tracer = scope.GetService<RunTracer>();
+                //Another process may have taken over this node, and it runs this fire then
+                if (!scope.GetService<Lease.NodeLease>().IsValid) throw new JobExecutionException("lease_expired");
                 var locker = scope.GetService<HosLock.IHosLock>();
                 if (locker.TryGetLock(context.JobDetail.Key.Name))
                 {

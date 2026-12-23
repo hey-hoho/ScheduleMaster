@@ -5,9 +5,6 @@ using Microsoft.EntityFrameworkCore;
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Net;
-using System.Text;
-using System.Net.Http;
 using Hos.ScheduleMaster.Core.Services.RemoteCaller;
 using System.Threading.Tasks;
 
@@ -16,14 +13,14 @@ namespace Hos.ScheduleMaster.Core.Services
     [ServiceMapTo(typeof(INodeService))]
     public class NodeService : BaseService, INodeService
     {
-        public ServerClient _serverClient;
+        private readonly ServerClient _serverClient;
 
-        private readonly IHttpClientFactory _httpClientFactory;
+        private readonly NodeMonitor _monitor;
 
-        public NodeService(ServerClient serverClient, IHttpClientFactory httpClientFactory)
+        public NodeService(ServerClient serverClient, NodeMonitor monitor)
         {
             _serverClient = serverClient;
-            _httpClientFactory = httpClientFactory;
+            _monitor = monitor;
         }
 
         /// <summary>
@@ -47,69 +44,45 @@ namespace Hos.ScheduleMaster.Core.Services
         }
 
         /// <summary>
-        /// Add a node
+        /// The state of a node, which depends on its heartbeat and not only on what is stored
         /// </summary>
-        /// <param name="entity"></param>
+        public NodeState GetState(ServerNodeEntity node) => _monitor.GetState(node);
+
+        /// <summary>
+        /// Set the weight of a worker. Its other settings come from its own configuration.
+        /// </summary>
+        /// <param name="name"></param>
+        /// <param name="priority"></param>
         /// <returns></returns>
-        public bool AddNode(ServerNodeEntity entity)
+        public bool SetPriority(string name, int priority)
         {
-            entity.Status = 0;
-            _repositoryFactory.ServerNodes.Add(entity);
-            return _unitOfWork.Commit() > 0;
+            return _repositoryFactory.ServerNodes.Table
+                .Where(x => x.NodeName == name && x.NodeType == "worker")
+                .ExecuteUpdate(s => s.SetProperty(x => x.Priority, priority)) > 0;
         }
 
         /// <summary>
-        /// Edit a node
-        /// </summary>
-        /// <param name="entity"></param>
-        /// <returns></returns>
-        public bool EditNode(ServerNodeEntity entity)
-        {
-            entity.LastUpdateTime = DateTime.Now;
-            _repositoryFactory.ServerNodes.UpdateBy(x => x.NodeName == entity.NodeName, new
-            {
-                entity.AccessProtocol,
-                entity.Host,
-                entity.LastUpdateTime,
-                entity.MachineName,
-                //entity.NodeType,
-                entity.Priority,
-                entity.MaxConcurrency
-            });
-            return _unitOfWork.Commit() > 0;
-        }
-
-        /// <summary>
-        /// Delete a node
+        /// Delete a worker that is offline
         /// </summary>
         /// <param name="name"></param>
         /// <returns></returns>
         public bool DeleteNode(string name)
         {
-            var entity = GetNodeByName(name);
-            if (entity == null || entity.Status == 2)
+            var node = ReadNode(name);
+            if (node == null || node.NodeType == "master" || _monitor.GetState(node) != NodeState.Offline)
             {
                 return false;
             }
-            _repositoryFactory.ServerNodes.DeleteBy(x => x.NodeName == name);
-            _repositoryFactory.ScheduleExecutors.DeleteBy(x => x.WorkerName == name);
-            return _unitOfWork.Commit() > 0;
+            //Delete it only as it was seen, so that a worker that came back in the meantime stays
+            int deleted = _repositoryFactory.ServerNodes.Table
+                .Where(x => x.NodeName == name && x.InstanceId == node.InstanceId && x.HeartbeatSeq == node.HeartbeatSeq)
+                .ExecuteDelete();
+            if (deleted == 0) return false;
+            _repositoryFactory.ScheduleExecutors.Table.Where(x => x.WorkerName == name).ExecuteDelete();
+            return true;
         }
 
-        /// <summary>
-        /// Count workers with the given status
-        /// </summary>
-        /// <param name="status"></param>
-        /// <returns></returns>
-        public int QueryWorkerCount(int? status)
-        {
-            var query = _repositoryFactory.ServerNodes.Where(x => x.NodeType == "worker");
-            if (status.HasValue)
-            {
-                query = query.Where(x => x.Status == status.Value);
-            }
-            return query.Count();
-        }
+        private ServerNodeEntity ReadNode(string name) => _repositoryFactory.ServerNodes.TableNoTracking.FirstOrDefault(x => x.NodeName == name);
 
         /// <summary>
         /// Get all workers
@@ -122,51 +95,26 @@ namespace Hos.ScheduleMaster.Core.Services
         }
 
         /// <summary>
-        /// Operate on a node
+        /// Let a worker take tasks or rest. This also works while it is offline and applies once it is back.
         /// </summary>
         /// <param name="nodeName"></param>
-        /// <param name="status">1-connect 2-idle 3-running</param>
-        /// <returns></returns>
-        public async Task<bool> NodeSwich(string nodeName, int status)
+        /// <param name="run"></param>
+        /// <returns>The state of the node afterwards, null if there is no such worker</returns>
+        public async Task<NodeState?> SetDesiredState(string nodeName, bool run)
         {
-            var node = GetNodeByName(nodeName);
-            if (node == null || node.NodeType == "master") return false;
-
-            _serverClient.Server = node;
-            switch (status)
+            int desired = (int)(run ? NodeState.Running : NodeState.Idle);
+            int updated = await _repositoryFactory.ServerNodes.Table
+                .Where(x => x.NodeName == nodeName && x.NodeType == "worker")
+                .ExecuteUpdateAsync(s => s.SetProperty(x => x.DesiredState, desired));
+            var node = updated > 0 ? ReadNode(nodeName) : null;
+            if (node == null) return null;
+            if (_monitor.IsOnline(node))
             {
-                case 1:
-                    {
-                        if (node.Status != 0) return false;
-                        var result = await _serverClient.Connect();
-                        if (result.success)
-                        {
-                            _repositoryFactory.ServerNodes.UpdateBy(x => x.NodeName == nodeName, x => new ServerNodeEntity
-                            {
-                                AccessSecret = result.content,
-                                LastUpdateTime = DateTime.Now,
-                                Status = 1//Connected, set to idle
-                            });
-                            await _unitOfWork.CommitAsync();
-                        }
-                        else
-                        {
-                            Log.LogHelper.Warn($"{nodeName}连接异常：{result.content}");
-                        }
-                        return result.success;
-                    }
-                case 2:
-                    {
-                        if (node.Status != 2) return false;
-                        return await _serverClient.Shutdown();
-                    }
-                case 3:
-                    {
-                        if (node.Status != 1) return false;
-                        return await _serverClient.StartUp();
-                    }
-                default: return false;
+                //Only makes it faster: the worker reads its row every few seconds anyway
+                _serverClient.Server = node;
+                if (await _serverClient.Sync()) node = ReadNode(nodeName);
             }
+            return node == null ? null : _monitor.GetState(node);
         }
 
         /// <summary>
@@ -176,11 +124,8 @@ namespace Hos.ScheduleMaster.Core.Services
         /// <returns></returns>
         public List<ServerNodeEntity> GetAvaliableWorkerForSchedule(Guid sid)
         {
-            var query = from n in _repositoryFactory.ServerNodes.Table
-                        where n.NodeType == "worker" && n.Status == 2
-                        && (from e in _repositoryFactory.ScheduleExecutors.Table where e.ScheduleId == sid && n.NodeName == e.WorkerName select 1).Any()
-                        select n;
-            return query.AsNoTracking().ToList();
+            var workers = _repositoryFactory.ScheduleExecutors.TableNoTracking.Where(x => x.ScheduleId == sid).Select(x => x.WorkerName).ToHashSet();
+            return GetAllAvaliableWorker().Where(x => workers.Contains(x.NodeName)).ToList();
         }
 
         /// <summary>
@@ -189,10 +134,8 @@ namespace Hos.ScheduleMaster.Core.Services
         /// <returns></returns>
         public List<ServerNodeEntity> GetAllAvaliableWorker()
         {
-            var query = from n in _repositoryFactory.ServerNodes.Table
-                        where n.NodeType == "worker" && n.Status == 2
-                        select n;
-            return query.AsNoTracking().ToList();
+            return _repositoryFactory.ServerNodes.TableNoTracking.Where(x => x.NodeType == "worker").ToList()
+                .Where(x => _monitor.GetState(x) == NodeState.Running).ToList();
         }
 
         /// <summary>
@@ -239,112 +182,5 @@ namespace Hos.ScheduleMaster.Core.Services
             return list[list.Count - 1];
         }
 
-
-        /// <summary>
-        /// Worker health check
-        /// </summary>
-        public void WorkerHealthCheck()
-        {
-            var workers = _repositoryFactory.ServerNodes.WhereNoTracking(x => x.NodeType == "worker" && x.Status != 0).ToList();
-            if (!workers.Any())
-            {
-                return;
-            }
-            //Maximum number of failures allowed
-            int allowMaxFailed = ConfigurationCache.GetField<int>("System_WorkerUnHealthTimes");
-            if (allowMaxFailed <= 0) allowMaxFailed = 3;
-            //Check nodes in parallel, each with its own client (a shared client used to overwrite the target node in async callbacks)
-            Task.WaitAll(workers.Select(w => CheckWorker(w, allowMaxFailed)).ToArray());
-        }
-
-        private async Task CheckWorker(ServerNodeEntity w, int allowMaxFailed)
-        {
-            try
-            {
-                using (var scope = new Core.ScopeDbContext())
-                {
-                    var db = scope.GetDbContext();
-                    var client = new ServerClient(_httpClientFactory) { Server = w };
-                    //Initialize the counter
-                    ConfigurationCache.WorkerUnHealthCounter.TryAdd(w.NodeName, 0);
-                    var status = await client.CheckHealth();
-                    if (status == WorkerHealthStatus.Disconnected && await Reconnect(db, client, w))
-                    {
-                        ConfigurationCache.WorkerUnHealthCounter[w.NodeName] = 0;
-                        return;
-                    }
-                    if (status == WorkerHealthStatus.Healthy)
-                    {
-                        w.LastUpdateTime = DateTime.Now;
-                        db.ServerNodes.Update(w);
-                        await db.SaveChangesAsync();
-                        ConfigurationCache.WorkerUnHealthCounter[w.NodeName] = 0;
-                        return;
-                    }
-                    //Get the failure count
-                    int failedCount = ConfigurationCache.WorkerUnHealthCounter[w.NodeName] + 1;
-                    if (failedCount >= allowMaxFailed)
-                    {
-                        w.Status = 0;//Mark offline; the check may fail because of network glitches etc. while the worker process is still running
-                        w.AccessSecret = null;
-                        db.ServerNodes.Update(w);
-                        //Release the locks held by the node
-                        var locks = db.ScheduleLocks.Where(x => x.LockedNode == w.NodeName && x.Status == 1).ToList();
-                        locks.ForEach(x =>
-                        {
-                            x.Status = 0;
-                            x.LockedNode = null;
-                            x.LockedTime = null;
-                        });
-                        await db.SaveChangesAsync();
-                        Log.LogHelper.Warn($"节点[{w.NodeName}]连续{failedCount}次健康检查失败，已标记为下线。");
-                        //Reset the counter
-                        ConfigurationCache.WorkerUnHealthCounter[w.NodeName] = 0;
-                    }
-                    else
-                    {
-                        ConfigurationCache.WorkerUnHealthCounter[w.NodeName] = failedCount;
-                    }
-                }
-            }
-            catch (Exception ex)
-            {
-                Log.LogHelper.Error($"节点[{w.NodeName}]健康检查异常", ex);
-            }
-        }
-
-        /// <summary>
-        /// The worker process is running but has lost its connection to the master (happens after a manually registered node restarts):
-        /// reconnect it automatically and restore the state it had before (#69)
-        /// </summary>
-        private async Task<bool> Reconnect(SmDbContext db, ServerClient client, ServerNodeEntity w)
-        {
-            bool wasRunning = w.Status == 2;
-            var result = await client.Connect();
-            if (!result.success)
-            {
-                Log.LogHelper.Warn($"节点[{w.NodeName}]已断开连接，自动重连失败：{result.content}");
-                return false;
-            }
-            w.AccessSecret = result.content;
-            w.Status = 1;
-            w.LastUpdateTime = DateTime.Now;
-            db.ServerNodes.Update(w);
-            await db.SaveChangesAsync();
-            Log.LogHelper.Info($"节点[{w.NodeName}]已断开连接，已自动重新连接。");
-            if (wasRunning)
-            {
-                //Once started, the worker updates its node status and resumes its running tasks itself
-                if (await client.StartUp())
-                {
-                    Log.LogHelper.Info($"节点[{w.NodeName}]已自动恢复运行。");
-                }
-                else
-                {
-                    Log.LogHelper.Warn($"节点[{w.NodeName}]自动恢复运行失败，请手动启动。");
-                }
-            }
-            return true;
-        }
     }
 }

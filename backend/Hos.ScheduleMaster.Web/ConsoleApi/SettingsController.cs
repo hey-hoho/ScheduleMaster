@@ -32,7 +32,6 @@ namespace Hos.ScheduleMaster.Web.ConsoleApi
         /// </summary>
         private static readonly Dictionary<string, (int Min, int Max)> Numbers = new Dictionary<string, (int, int)>
         {
-            ["System_WorkerUnHealthTimes"] = (1, 100),
             ["System_LogRetentionDays"] = (0, 36500),
             ["System_TraceRetentionDays"] = (0, 36500),
             ["Http_RequestTimeout"] = (1, 86400),

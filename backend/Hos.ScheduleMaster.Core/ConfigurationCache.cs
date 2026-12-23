@@ -15,14 +15,11 @@ namespace Hos.ScheduleMaster.Core
 
         private static ConcurrentDictionary<string, string> _cacheContainer;
 
-        public static ConcurrentDictionary<string, int> WorkerUnHealthCounter;
-
         static ConfigurationCache()
         {
             //Start with a capacity of 100 to avoid frequent resizing as configs grow; 100 is enough in practice
             //Concurrency level 1 means only one thread updates at a time
             _cacheContainer = new ConcurrentDictionary<string, string>(1, 100);
-            WorkerUnHealthCounter = new ConcurrentDictionary<string, int>(1, 16);
         }
 
         /// <summary>
@@ -140,7 +137,7 @@ namespace Hos.ScheduleMaster.Core
         private static List<string> CommandLineArgs = Environment.GetCommandLineArgs().ToList();
 
         /// <summary>
-        /// Whether the app registers its node automatically
+        /// Whether a worker that registers for the first time starts to take tasks right away; if not, it stays idle until an administrator enables it
         /// </summary>
         /// <returns></returns>
         public static bool IsAutoRegister()
@@ -154,23 +151,6 @@ namespace Hos.ScheduleMaster.Core
                 option = cmdArg;
             }
             return option != "false";
-        }
-
-        /// <summary>
-        /// Name of the master to bind to when not registering automatically
-        /// </summary>
-        /// <returns></returns>
-        public static string GetTargetMasterName()
-        {
-            //Read the environment variable first
-            string option = Environment.GetEnvironmentVariable("SMCORE_WORKEROF");
-            //Then check whether it is also set in the command-line arguments
-            string cmdArg = GetCommandLineArgsValue("workerof");
-            if (!string.IsNullOrEmpty(cmdArg))
-            {
-                option = cmdArg;
-            }
-            return option;
         }
 
         /// <summary>

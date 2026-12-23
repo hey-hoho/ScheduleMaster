@@ -13,16 +13,20 @@ namespace Hos.ScheduleMaster.QuartzHost.AppStart
 
         private readonly ILogger<AppLifetimeHostedService> _logger;
 
+        private readonly Lease.NodeLifecycle _lifecycle;
+
         public AppLifetimeHostedService(
             IHostApplicationLifetime appLifetime,
             IConfiguration configuration,
             IServiceProvider serviceProvider,
-            ILogger<AppLifetimeHostedService> logger)
+            ILogger<AppLifetimeHostedService> logger,
+            Lease.NodeLifecycle lifecycle)
         {
             _appLifetime = appLifetime;
             _configuration = configuration;
             _serviceProvider = serviceProvider;
             _logger = logger;
+            _lifecycle = lifecycle;
         }
 
         public Task StartAsync(CancellationToken cancellationToken)
@@ -45,29 +49,19 @@ namespace Hos.ScheduleMaster.QuartzHost.AppStart
                 System.IO.Directory.CreateDirectory(pluginBasePath);
             }
 
-            //Load the global cache
-            ConfigurationCache.Reload();
+            //Set the node info
+            ConfigurationCache.SetNode(_configuration);
             //Initialize the log manager
             Core.Log.LogManager.Init();
-            //Check whether to register the node automatically from the config file
-            if (AppCommandResolver.IsAutoRegister())
-            {
-                _logger.LogInformation("enabled auto register...");
-                //Set the node info
-                ConfigurationCache.SetNode(_configuration);
-                //Initialize Quartz
-                Common.QuartzManager.InitScheduler().Wait();
-                //Initialize the delay queue container
-                DelayedTask.DelayPlanManager.Init();
-            }
+            //Join as a node; from here on NodeLifecycle starts and stops the scheduling
+            _lifecycle.Start();
         }
 
         private void OnStopping()
         {
             _logger.LogInformation("Hosted service OnStopping");
 
-            Common.QuartzManager.Shutdown(true).Wait();
-            DelayedTask.DelayPlanManager.Clear();
+            _lifecycle.Stop().Wait();
             Core.Log.LogManager.Shutdown();
         }
 
