@@ -18,6 +18,7 @@ create table scheduledelayeds
   delayabsolutetime datetime(6)                   not null,
   createtime        datetime(6)                   not null,
   createusername    varchar(50) charset utf8mb4   null,
+  duetime           datetime(6)                   null,
   executetime       datetime(6)                   null,
   finishtime        datetime(6)                   null,
   status            int                           not null,
@@ -65,7 +66,8 @@ create table schedulelocks
 		primary key,
 	status int not null,
 	lockedtime datetime(6) null,
-	lockednode varchar(100) charset utf8mb4 null
+	lockednode varchar(100) charset utf8mb4 null,
+	lastfire bigint not null default 0
 )
 ;
 

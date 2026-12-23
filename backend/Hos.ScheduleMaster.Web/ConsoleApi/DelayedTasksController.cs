@@ -36,13 +36,13 @@ namespace Hos.ScheduleMaster.Web.ConsoleApi
         }
 
         /// <summary>
-        /// When a ready task will run. Null when that cannot be told: a reset is not recorded on the task
+        /// When a ready task will run. Null when that cannot be told: before version 3.0.0 a reset was not recorded on the task
         /// </summary>
         public DateTime? DueTime(ScheduleDelayedEntity task, DateTime now)
         {
             if (task.Status != (int)ScheduleDelayStatus.Ready) return null;
-            var due = task.FailedRetrys > 0 && task.ExecuteTime.HasValue
-                ? task.ExecuteTime.Value.AddSeconds(RetrySeconds * task.FailedRetrys)
+            var due = task.DueTime.HasValue ? task.DueTime.Value
+                : task.FailedRetrys > 0 && task.ExecuteTime.HasValue ? task.ExecuteTime.Value.AddSeconds(RetrySeconds * task.FailedRetrys)
                 : Absolute ? task.DelayAbsoluteTime : task.CreateTime.AddSeconds(task.DelayTimeSpan);
             //The queue of the worker may be a moment late
             return due >= now.AddSeconds(-5) ? due : null;
@@ -196,7 +196,7 @@ namespace Hos.ScheduleMaster.Web.ConsoleApi
             {
                 From = now,
                 More = rows.Count > DueLimit,
-                Rows = rows.Take(DueLimit).Select(x => new { x.Id, x.Topic, x.ContentKey, Time = settings.Absolute ? x.DelayAbsoluteTime : x.CreateTime.AddSeconds(x.DelayTimeSpan) })
+                Rows = rows.Take(DueLimit).Select(x => new { x.Id, x.Topic, x.ContentKey, Time = x.DueTime ?? (settings.Absolute ? x.DelayAbsoluteTime : x.CreateTime.AddSeconds(x.DelayTimeSpan)) })
             });
         }
 

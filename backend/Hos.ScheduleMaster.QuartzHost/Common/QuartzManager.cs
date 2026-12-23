@@ -308,13 +308,14 @@ namespace Hos.ScheduleMaster.QuartzHost.Common
         ///Run the task once now
         /// </summary>
         /// <param name="sid"></param>
-        public static async Task<bool> RunOnce(Guid sid)
+        /// <param name="previousResult">Result of the task that triggers it</param>
+        public static async Task<bool> RunOnce(Guid sid, object previousResult = null)
         {
             JobKey jk = new JobKey(sid.ToString().ToLower());
             var scheduler = _scheduler;
             //While the tasks are held back it would run at some later time
             if (scheduler == null || _closing || scheduler.InStandbyMode || !await scheduler.CheckExists(jk)) return false;
-            await scheduler.TriggerJob(jk);
+            await scheduler.TriggerJob(jk, new JobDataMap { new KeyValuePair<string, object>("PreviousResult", previousResult) });
             return true;
         }
 
@@ -454,8 +455,6 @@ namespace Hos.ScheduleMaster.QuartzHost.Common
                 return (IOperableTrigger)TriggerBuilder.Create()
                     .WithIdentity(jobKey)
                     .StartAt(start)
-                    .WithSimpleSchedule(x => x
-                    .WithRepeatCount(1).WithIntervalInMinutes(1))
                     .EndAt(end)
                     .Build();
             }
@@ -601,20 +600,7 @@ namespace Hos.ScheduleMaster.QuartzHost.Common
                 OnSuccess(Guid.Parse(job.Key.Name), planned, nextTime);
 
                 //Trigger child tasks
-                Task.Run(async () =>
-                 {
-                     foreach (var item in instance.Children)
-                     {
-                         var jobkey = new JobKey(item.Key.ToString());
-                         if (await context.Scheduler.CheckExists(jobkey))
-                         {
-                             JobDataMap map = new JobDataMap{
-                                 new KeyValuePair<string, object>("PreviousResult", context.Result)
-                             };
-                             await context.Scheduler.TriggerJob(jobkey, map);
-                         }
-                     }
-                 });
+                Task.Run(() => NextTasks.Trigger(context.Scheduler, instance, context.Result));
             }
             else if (jobException is BusinessRunException)
             {

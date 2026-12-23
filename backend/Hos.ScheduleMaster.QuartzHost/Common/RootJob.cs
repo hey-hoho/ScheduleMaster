@@ -32,6 +32,10 @@ namespace Hos.ScheduleMaster.QuartzHost.Common
                 var locker = scope.GetService<HosLock.IHosLock>();
                 if (locker.TryGetLock(context.JobDetail.Key.Name))
                 {
+                    if (PlannedTime(context) is { } fire && !await HosLock.FireRecord.TryTake(scope.GetDbContext(), _sid, fire))
+                    {
+                        throw new JobExecutionException("already_fired");
+                    }
                     await InnerRun(context);
                 }
                 else
@@ -39,6 +43,17 @@ namespace Hos.ScheduleMaster.QuartzHost.Common
                     throw new JobExecutionException("lock_failed");
                 }
             }
+        }
+
+        /// <summary>
+        /// The time that this fire was planned for, null for a run asked for by hand or by another task
+        /// </summary>
+        private static DateTimeOffset? PlannedTime(IJobExecutionContext context)
+        {
+            if (context.Trigger.Key.Name != context.JobDetail.Key.Name) return null;
+            //A one-time task without a start time starts at a different moment on each node, but the time the master has written is the same
+            if (context.JobDetail.JobDataMap["instance"] is IHosSchedule { Main: { RunLoop: false, NextRunTime: { } once } }) return new DateTimeOffset(once);
+            return context.ScheduledFireTimeUtc;
         }
 
         private async Task InnerRun(IJobExecutionContext context)

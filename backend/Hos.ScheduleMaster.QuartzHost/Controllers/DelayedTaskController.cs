@@ -58,7 +58,6 @@ namespace Hos.ScheduleMaster.QuartzHost.Controllers
                         entity.FinishTime = DateTime.Now;
                         entity.Status = (int)ScheduleDelayStatus.Successed;
                         entity.Remark += " | 手动执行回调成功";
-                        db.Update(entity);
                         await db.SaveChangesAsync();
                         return Ok();
                     }

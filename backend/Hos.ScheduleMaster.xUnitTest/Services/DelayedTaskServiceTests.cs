@@ -96,6 +96,52 @@ namespace Hos.ScheduleMaster.xUnitTest.Services
         }
 
         [Fact]
+        public async Task Start_SavesWhenItIsDue()
+        {
+            _m.AddWorker("w1");
+            var task = Seed(ScheduleDelayStatus.Failed, "w1");
+
+            Assert.True((await _m.DelayedTasks.Start(task.Id)).Success);
+
+            var saved = _m.Database.Query(db => db.ScheduleDelayeds.Single());
+            Assert.Equal((int)ScheduleDelayStatus.Ready, saved.Status);
+            Assert.InRange((saved.DueTime.Value - DateTime.Now).TotalSeconds, 50, 60);
+        }
+
+        [Theory]
+        [InlineData(ScheduleDelayStatus.Successed)]
+        [InlineData(ScheduleDelayStatus.Deleted)]
+        public async Task Start_FinishedOrCancelledBeforeTheWorkersAnswer_StaysSo(ScheduleDelayStatus status)
+        {
+            _m.AddWorker("w1");
+            var task = Seed(ScheduleDelayStatus.Created, "w1");
+            _m.Http.Responder = _ =>
+            {
+                _m.Database.Query(db => { db.ScheduleDelayeds.Single().Status = (int)status; return db.SaveChanges(); });
+                return new HttpResponseMessage(HttpStatusCode.OK);
+            };
+
+            await _m.DelayedTasks.Start(task.Id);
+
+            Assert.Equal((int)status, StatusOf(task.Id));
+        }
+
+        [Fact]
+        public async Task Start_WorkerRefuses_KeepsTheStatusItHad()
+        {
+            _m.AddWorker("w1");
+            var task = Seed(ScheduleDelayStatus.Failed, "w1");
+            _m.Http.Responder = _ => FakeHttpHandler.Status(HttpStatusCode.BadRequest);
+
+            Assert.False((await _m.DelayedTasks.Start(task.Id)).Success);
+            Assert.Equal((int)ScheduleDelayStatus.Failed, StatusOf(task.Id));
+
+            var ready = Seed(ScheduleDelayStatus.Ready, "w1");
+            Assert.False((await _m.DelayedTasks.Start(ready.Id)).Success);
+            Assert.Equal((int)ScheduleDelayStatus.Ready, StatusOf(ready.Id));
+        }
+
+        [Fact]
         public async Task Execute_RunsOnOneWorker()
         {
             _m.AddWorker("w1");

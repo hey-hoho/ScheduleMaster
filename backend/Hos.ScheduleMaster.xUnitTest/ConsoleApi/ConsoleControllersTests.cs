@@ -270,7 +270,7 @@ namespace Hos.ScheduleMaster.xUnitTest.ConsoleApi
         }
 
         [Fact]
-        public void DueTime_AfterAReset_IsUnknown()
+        public void DueTime_IsTheSavedOneOrWorkedOutForOlderTasks()
         {
             var now = DateTime.Now;
             var settings = new DelayedSettings { RetryTimes = 3, RetrySeconds = 10 };
@@ -285,6 +285,9 @@ namespace Hos.ScheduleMaster.xUnitTest.ConsoleApi
 
             task.ExecuteTime = now.AddHours(-1);
             Assert.Null(settings.DueTime(task, now));
+
+            task.DueTime = now.AddMinutes(5);
+            Assert.Equal(now.AddMinutes(5), settings.DueTime(task, now));
         }
 
         private NodesController Nodes() => As(new NodesController { _nodeService = _m.Nodes, _queryService = _m.Queries });

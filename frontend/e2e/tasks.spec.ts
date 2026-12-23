@@ -1,4 +1,4 @@
-import { call, dialog, expect, LOCK_HELD, removeTask, runResult, taskForm, test, toast, unique } from './fixtures'
+import { call, dialog, expect, removeTask, runResult, taskForm, test, toast, unique } from './fixtures'
 import { TARGET } from './env'
 import { fileURLToPath } from 'node:url'
 
@@ -125,7 +125,7 @@ test('运行失败：仪表盘提醒，日志说明原因，修好后恢复', as
   await page.goto('/tasks?tab=failed')
   await expect(page.getByRole('row').filter({ hasText: title })).toContainText('失败，看原因')
   target.ok = true
-  await page.waitForTimeout(LOCK_HELD)
+
   await call(request, 'post', `tasks/${id}/run`, {})
   expect(await runResult(request, id, 2)).toBe(1)
   await page.goto(`/tasks/${id}/logs`)
@@ -135,6 +135,30 @@ test('运行失败：仪表盘提醒，日志说明原因，修好后恢复', as
   await expect(page.locator('.runs tbody tr')).toHaveCount(1)
   await expect(page.getByRole('heading', { name: /这次没有跑成功/ })).toBeVisible()
   target.ok = false
+})
+
+test('接口返回错误状态码：记为失败，不触发后置任务', async ({ page, request, target }) => {
+  target.ok = false
+  target.calls.length = 0
+  const { id: next } = await call<{ id: string }>(request, 'post', 'tasks', taskForm({ title: unique('不该触发'), url: `${TARGET}/ok?never` }))
+  const { id } = await call<{ id: string }>(request, 'post', 'tasks', taskForm({ title: unique('返回 500'), url: `${TARGET}/fail`, nexts: [next] }))
+  made.push(id, next)
+  await call(request, 'post', `tasks/${id}/run`, {})
+  expect(await runResult(request, id)).toBe(2)
+  await page.goto(`/tasks/${id}/logs`)
+  await expect(page.getByRole('heading', { name: /这次没有跑成功/ })).toBeVisible()
+  await expect(page.getByText('响应码是500，不是2xx').first()).toBeVisible()
+  expect(target.calls.map((x) => x.url)).toEqual(['/fail'])
+})
+
+test('后置任务在另一个节点上，也会触发', async ({ request, target }) => {
+  target.calls.length = 0
+  const { id: next } = await call<{ id: string }>(request, 'post', 'tasks', taskForm({ title: unique('另一个节点'), url: `${TARGET}/ok?elsewhere`, workers: ['worker2'] }))
+  const { id } = await call<{ id: string }>(request, 'post', 'tasks', taskForm({ title: unique('前一个任务'), url: `${TARGET}/ok?first`, workers: ['worker1'], nexts: [next] }))
+  made.push(id, next)
+  await call(request, 'post', `tasks/${id}/run`, {})
+  await expect.poll(() => target.calls.map((x) => x.url), { timeout: 20_000 }).toEqual(['/ok?first', '/ok?elsewhere'])
+  expect(await runResult(request, next)).toBe(1)
 })
 
 test('启动时有节点没有响应：说明哪个节点稍后加载', async ({ page, request }) => {

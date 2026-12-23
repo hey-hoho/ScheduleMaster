@@ -11,7 +11,7 @@
 
         private volatile int _currentSlot = 0;
 
-        private bool _isClearing = false;
+
 
         private int _count = 0;
 
@@ -38,7 +38,7 @@
 
         public bool Insert(T item, int delaySeconds)
         {
-            if (_isClearing) return false;
+
 
             lock (_lockObj)
             {
@@ -55,6 +55,11 @@
         }
 
         public bool Remove(string slotKey)
+        {
+            lock (_lockObj) return RemoveItem(slotKey);
+        }
+
+        private bool RemoveItem(string slotKey)
         {
             var item = _queue.SelectMany(x => x).FirstOrDefault(x => x.Key == slotKey);
             if (item == null) return false;
@@ -73,16 +78,20 @@
 
         public void Clear()
         {
-            _isClearing = true;
-            Parallel.For(0, _queue.Length, (i) =>
+            lock (_lockObj)
             {
-                _queue[i]?.Clear();
-            });
-            _count = 0;
-            _isClearing = false;
+                foreach (var list in _queue) list.Clear();
+                _count = 0;
+            }
         }
 
         public void Read()
+        {
+            //Many tasks can be added at the same time, such as after a restart
+            lock (_lockObj) ReadSlot();
+        }
+
+        private void ReadSlot()
         {
             if (_queue.Length > _currentSlot)
             {

@@ -403,13 +403,15 @@ namespace Hos.ScheduleMaster.Core.Services
             {
                 return ServiceResult(ResultStatus.Failed, "执行节点都不在运行中！");
             }
-            //The task is stopped, so reset its lock, in case a lock left by a failed node keeps the task from ever running (#50)
+            //The task is stopped, so reset its lock, in case a lock left by a failed node keeps the task from ever running (#50).
+            //A one-time task that is started again may have the same time as before, so forget the last fire too.
             await _repositoryFactory.ScheduleLocks.Table
-                .Where(x => x.ScheduleId == model.Id && x.Status != 0 && _repositoryFactory.Schedules.Table.Any(s => s.Id == x.ScheduleId && s.Status == (int)ScheduleStatus.Stop))
+                .Where(x => x.ScheduleId == model.Id && _repositoryFactory.Schedules.Table.Any(s => s.Id == x.ScheduleId && s.Status == (int)ScheduleStatus.Stop))
                 .ExecuteUpdateAsync(s => s
                     .SetProperty(x => x.Status, 0)
                     .SetProperty(x => x.LockedNode, (string)null)
-                    .SetProperty(x => x.LockedTime, (DateTime?)null));
+                    .SetProperty(x => x.LockedTime, (DateTime?)null)
+                    .SetProperty(x => x.LastFire, 0L));
             //The new generation makes every worker load the task again, also one that missed the last stop.
             //The time of a one-time task is cleared by its run, so that no other worker runs it again.
             DateTime? next = model.RunLoop ? null : model.StartDate ?? DateTime.Now;

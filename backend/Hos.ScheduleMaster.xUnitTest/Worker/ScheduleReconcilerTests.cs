@@ -1,5 +1,6 @@
 using Hos.ScheduleMaster.Core;
 using Hos.ScheduleMaster.Core.Models;
+using Hos.ScheduleMaster.Core.Services.RemoteCaller;
 using Hos.ScheduleMaster.QuartzHost.Common;
 using Hos.ScheduleMaster.QuartzHost.Controllers;
 using Hos.ScheduleMaster.QuartzHost.DelayedTask;
@@ -37,6 +38,7 @@ namespace Hos.ScheduleMaster.xUnitTest.Worker
             services.AddScoped<RunTracer>();
             services.AddTransient<IHosLock, DatabaseLock>();
             services.AddSingleton<IHttpClientFactory>(new FakeHttpClientFactory(_m.Http));
+            services.AddTransient<ScheduleServiceClient>();
             ConfigurationCache.RootServiceProvider = services.BuildServiceProvider();
             _tasks = new ScheduleReconciler(_m.Database.CreateContext, lease, _time, NullLogger<ScheduleReconciler>.Instance);
         }
@@ -45,6 +47,7 @@ namespace Hos.ScheduleMaster.xUnitTest.Worker
 
         public async Task DisposeAsync()
         {
+            DelayPlanManager.Clear();
             await QuartzManager.Shutdown(true);
             _m.Dispose();
         }
@@ -163,6 +166,108 @@ namespace Hos.ScheduleMaster.xUnitTest.Worker
             Change(id, x => (x.Generation, x.NextRunTime) = (2, DateTime.Now));
             await _tasks.SyncAll();
             await Until(() => Task.FromResult(_m.GetSchedule(id).TotalRunCount == 2));
+        }
+
+        [Fact]
+        public async Task Fire_TakenByAnotherNode_IsNotRunAgain()
+        {
+            var next = DateTime.Now;
+            var id = AddOnce(null, next);
+            _m.Database.Query(db => { db.ScheduleLocks.Single().LastFire = new DateTimeOffset(next).ToUnixTimeMilliseconds(); return db.SaveChanges(); });
+
+            await _tasks.SyncAll();
+            await Until(async () => await Loaded(id) == null);
+            await Task.Delay(300);
+
+            Assert.Equal((0, 0), _m.Database.Query(db => (db.Schedules.Single().TotalRunCount, db.ScheduleTraces.Count())));
+            Assert.Equal(0, _m.Database.Query(db => db.ScheduleLocks.Single().Status));
+        }
+
+        [Fact]
+        public async Task FireRecord_LetsEachFireBeTakenOnce()
+        {
+            var id = Add();
+            var now = DateTimeOffset.UtcNow;
+            async Task<bool> Take(DateTimeOffset fire)
+            {
+                using var db = _m.Database.CreateContext();
+                return await FireRecord.TryTake(db, id, fire);
+            }
+
+            Assert.True(await Take(now));
+            Assert.False(await Take(now));
+            Assert.False(await Take(now.AddSeconds(-5)));
+            Assert.True(await Take(now.AddSeconds(1)));
+            //Written by a node whose clock is an hour ahead
+            Assert.True(await Take(now.AddHours(1)));
+            Assert.True(await Take(now.AddSeconds(2)));
+            Assert.False(await Take(now.AddSeconds(2)));
+        }
+
+        private async Task RunWithNext(params Guid[] next)
+        {
+            var id = Add();
+            _m.Database.Seed(next.Select(x => new ScheduleReferenceEntity { ScheduleId = id, ChildId = x }).ToArray<object>());
+            await _tasks.Sync(id);
+            Assert.True(await QuartzManager.RunOnce(id));
+            await Until(() => Task.FromResult(_m.GetSchedule(id).TotalRunCount == 1));
+        }
+
+        [Fact]
+        public async Task NextTask_OnThisNode_RunsHere()
+        {
+            var next = Add();
+            await _tasks.Sync(next);
+
+            await RunWithNext(next);
+
+            await Until(() => Task.FromResult(_m.GetSchedule(next).TotalRunCount == 1));
+            Assert.Empty(_m.Http.Requests);
+        }
+
+        [Fact]
+        public async Task NextTask_OnOtherNodes_RunsOnOneOfThem()
+        {
+            foreach (var name in new[] { "w2", "w3", "w4" }) _m.AddWorker(name);
+            //The one that was heard of last is tried first, but cannot be reached
+            _m.Database.Query(db => { db.ServerNodes.Single(x => x.NodeName == "w3").LastUpdateTime = DateTime.Now; return db.SaveChanges(); });
+            var next = Add(worker: "w2");
+            _m.Database.Seed(new ScheduleExecutorEntity { ScheduleId = next, WorkerName = "w3" });
+            _m.Http.Responder = x => x.RequestUri.Host == "w3" ? throw new HttpRequestException(HttpRequestError.ConnectionError) : new HttpResponseMessage();
+
+            await RunWithNext(next);
+
+            await Until(() => Task.FromResult(_m.Http.Requests.Count == 2));
+            Assert.Equal(new[] { "w3:30001/api/quartz/runonce", "w2:30001/api/quartz/runonce" }, _m.Http.Calls);
+            Assert.Equal($"sid={next}", _m.Http.Requests[1].Body);
+        }
+
+        [Fact]
+        public async Task NextTask_NodeMayHaveRunIt_OthersAreNotAsked()
+        {
+            _m.AddWorker("w2");
+            _m.AddWorker("w3");
+            var next = Add(worker: "w2");
+            _m.Database.Seed(new ScheduleExecutorEntity { ScheduleId = next, WorkerName = "w3" });
+            _m.Http.Responder = _ => FakeHttpHandler.Status(System.Net.HttpStatusCode.InternalServerError);
+
+            await RunWithNext(next);
+
+            await Until(() => Task.FromResult(_m.Http.Requests.Count > 0));
+            await Task.Delay(300);
+            Assert.Single(_m.Http.Requests);
+        }
+
+        [Fact]
+        public async Task NextTask_NotRunning_IsNotTriggered()
+        {
+            _m.AddWorker("w2");
+            var next = Add(x => x.Status = 0, "w2");
+
+            await RunWithNext(next);
+
+            await Task.Delay(500);
+            Assert.Empty(_m.Http.Requests);
         }
 
         [Fact]
@@ -294,6 +399,109 @@ namespace Hos.ScheduleMaster.xUnitTest.Worker
             Assert.Equal(503, ((IStatusCodeActionResult)await api.Sync(Add())).StatusCode);
         }
 
+        private ScheduleDelayedEntity AddDelayed(Action<ScheduleDelayedEntity> change = null)
+        {
+            var task = new ScheduleDelayedEntity
+            {
+                SourceApp = "shop", Topic = "order", ContentKey = "1", CreateTime = DateTime.Now, DelayTimeSpan = 40, DelayAbsoluteTime = DateTime.Now,
+                Status = (int)ScheduleDelayStatus.Ready, NotifyUrl = "http://shop/notify", NotifyDataType = "application/json", NotifyBody = "{}"
+            };
+            change?.Invoke(task);
+            _m.Database.Seed(task, new ScheduleLockEntity { ScheduleId = task.Id }, new ScheduleExecutorEntity { ScheduleId = task.Id, WorkerName = "w1" });
+            return task;
+        }
+
+        private ScheduleDelayedEntity Delayed() => _m.Database.Query(db => db.ScheduleDelayeds.Single());
+
+        private static void Read(int times)
+        {
+            for (int i = 0; i < times; i++) DelayPlanManager.Read();
+        }
+
+        public static TheoryData<int?, int, int, int> Restarts => new()
+        {
+            //Due in, created before, retries, seconds that are left
+            { 30, 100, 0, 30 },
+            { -500, 600, 0, 1 },
+            { 30, 100, 2, 30 },
+            //Without a saved time
+            { null, 15, 0, 25 },
+            { null, 600, 0, 1 },
+            { null, 600, 2, 15 }
+        };
+
+        [Theory]
+        [MemberData(nameof(Restarts))]
+        public async Task DelayedTask_AfterARestart_WaitsForTheRest(int? due, int created, int retries, int left)
+        {
+            var now = DateTime.Now;
+            AddDelayed(x =>
+            {
+                (x.DueTime, x.CreateTime, x.FailedRetrys) = (due.HasValue ? now.AddSeconds(due.Value) : null, now.AddSeconds(-created), retries);
+                if (retries > 0) x.ExecuteTime = now.AddSeconds(-5);
+            });
+            _m.Http.Responder = _ => FakeHttpHandler.Status(System.Net.HttpStatusCode.OK, "success");
+
+            DelayPlanManager.Init();
+            Assert.Equal(1, DelayPlanManager.Count);
+            //Preparing the test may take a moment
+            Read(Math.Max(left - 3, 0));
+            Assert.Equal(1, DelayPlanManager.Count);
+            Read(5);
+            Assert.Equal(0, DelayPlanManager.Count);
+
+            await Until(() => Task.FromResult(Delayed().Status == (int)ScheduleDelayStatus.Successed));
+            Assert.Single(_m.Http.Requests);
+        }
+
+        [Theory]
+        [InlineData(System.Net.HttpStatusCode.OK)]
+        [InlineData(System.Net.HttpStatusCode.InternalServerError)]
+        public async Task DelayedTask_CancelledDuringTheCallback_StaysCancelled(System.Net.HttpStatusCode answer)
+        {
+            var task = AddDelayed(x => x.DueTime = DateTime.Now.AddHours(1));
+            DelayPlanManager.Init();
+            DelayPlanManager.Remove(task.Id.ToString());
+            _m.Http.Responder = _ =>
+            {
+                _m.Database.Query(db => { db.ScheduleDelayeds.Single().Status = (int)ScheduleDelayStatus.Deleted; return db.SaveChanges(); });
+                return FakeHttpHandler.Status(answer, "success");
+            };
+
+            await DelayPlanManager.NotifyExecutedEvent(PlanOf(task));
+
+            Assert.Equal(((int)ScheduleDelayStatus.Deleted, 0), (Delayed().Status, Delayed().FailedRetrys));
+            Assert.Equal(0, DelayPlanManager.Count);
+        }
+
+        [Fact]
+        public async Task DelayedTask_Fails_IsTriedAgainOnlyByTheNodeThatRanIt()
+        {
+            var task = AddDelayed(x => x.DueTime = DateTime.Now.AddHours(1));
+            DelayPlanManager.Init();
+            DelayPlanManager.Remove(task.Id.ToString());
+            _m.Http.Responder = _ => FakeHttpHandler.Status(System.Net.HttpStatusCode.InternalServerError);
+
+            await DelayPlanManager.NotifyExecutedEvent(PlanOf(task));
+            Assert.Equal(1, DelayPlanManager.Count);
+            Assert.Equal((1, 2), (Delayed().FailedRetrys, Delayed().Status));
+            Assert.InRange((Delayed().DueTime.Value - DateTime.Now).TotalSeconds, 5, 10);
+
+            //The same attempt on another node, which comes a moment later
+            await DelayPlanManager.NotifyExecutedEvent(PlanOf(task));
+            Assert.Single(_m.Http.Requests);
+            Assert.Equal((1, 1), (Delayed().FailedRetrys, DelayPlanManager.Count));
+
+            var last = PlanOf(task);
+            last.Attempt = 3;
+            _m.Database.Query(db => { db.ScheduleDelayeds.Single().FailedRetrys = 3; return db.SaveChanges(); });
+            await DelayPlanManager.NotifyExecutedEvent(last);
+            Assert.Equal((int)ScheduleDelayStatus.Failed, Delayed().Status);
+            Assert.Contains("3", Delayed().Remark);
+        }
+
+        private static NotifyPlan PlanOf(ScheduleDelayedEntity task) => new NotifyPlan { Key = task.Id.ToString(), NotifyUrl = task.NotifyUrl, NotifyDataType = task.NotifyDataType, NotifyBody = task.NotifyBody };
+
         [Theory]
         [InlineData(ScheduleDelayStatus.Ready, 1)]
         [InlineData(ScheduleDelayStatus.Created, 1)]
@@ -301,15 +509,10 @@ namespace Hos.ScheduleMaster.xUnitTest.Worker
         [InlineData(ScheduleDelayStatus.Successed, 0)]
         public async Task DelayedTask_VoidedOrDone_IsNotSent(ScheduleDelayStatus status, int calls)
         {
-            var task = new ScheduleDelayedEntity
-            {
-                Id = Guid.NewGuid(), SourceApp = "shop", Topic = "order", ContentKey = "1", CreateTime = DateTime.Now, DelayAbsoluteTime = DateTime.Now,
-                Status = (int)status, NotifyUrl = "http://shop/notify", NotifyDataType = "application/json", NotifyBody = "{}"
-            };
-            _m.Database.Seed(task, new ScheduleLockEntity { ScheduleId = task.Id });
+            var task = AddDelayed(x => x.Status = (int)status);
             _m.Http.Responder = _ => FakeHttpHandler.Status(System.Net.HttpStatusCode.OK, "success");
 
-            await DelayPlanManager.NotifyExecutedEvent(new NotifyPlan { Key = task.Id.ToString(), NotifyUrl = task.NotifyUrl, NotifyDataType = task.NotifyDataType, NotifyBody = task.NotifyBody });
+            await DelayPlanManager.NotifyExecutedEvent(PlanOf(task));
 
             Assert.Equal(calls, _m.Http.Requests.Count);
         }

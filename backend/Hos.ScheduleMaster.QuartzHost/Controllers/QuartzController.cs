@@ -31,10 +31,13 @@ namespace Hos.ScheduleMaster.QuartzHost.Controllers
             };
         }
 
+        /// <param name="sid"></param>
+        /// <param name="previousResult">Result of the task that triggers it, as JSON; empty when it is run by hand</param>
         [HttpPost]
-        public async Task<IActionResult> RunOnce([FromForm]Guid sid)
+        public async Task<IActionResult> RunOnce([FromForm]Guid sid, [FromForm]string previousResult = null)
         {
-            bool success = await QuartzManager.RunOnce(sid);
+            object previous = string.IsNullOrEmpty(previousResult) ? null : System.Text.Json.JsonSerializer.Deserialize<System.Text.Json.JsonElement>(previousResult);
+            bool success = await QuartzManager.RunOnce(sid, previous);
             if (success) return Ok();
             return BadRequest();
         }

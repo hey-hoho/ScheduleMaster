@@ -21,20 +21,28 @@ namespace Hos.ScheduleMaster.Core.Services.RemoteCaller
         /// <summary>
         /// Ask a worker to bring a task to what the database says. Can be called for several workers at the same time.
         /// </summary>
-        public Task<WorkerAnswer> Sync(ServerNodeEntity node, Guid sid) => Ask(node, "/api/quartz/sync", sid, SyncTimeout);
+        public Task<WorkerAnswer> Sync(ServerNodeEntity node, Guid sid) => Ask(node, "/api/quartz/sync", CreateRequestContent(sid), SyncTimeout);
 
         /// <summary>
         /// Run a task once on this worker
         /// </summary>
-        public Task<WorkerAnswer> RunOnce(ServerNodeEntity node, Guid sid) => Ask(node, "/api/quartz/runonce", sid, SyncTimeout);
+        /// <param name="node"></param>
+        /// <param name="sid"></param>
+        /// <param name="previousResult">Result of the task that triggers it, as JSON</param>
+        public Task<WorkerAnswer> RunOnce(ServerNodeEntity node, Guid sid, string previousResult = null)
+        {
+            var args = new Dictionary<string, string> { ["sid"] = sid.ToString() };
+            if (previousResult != null) args["previousResult"] = previousResult;
+            return Ask(node, "/api/quartz/runonce", new FormUrlEncodedContent(args), SyncTimeout);
+        }
 
-        private async Task<WorkerAnswer> Ask(ServerNodeEntity node, string router, Guid sid, TimeSpan timeout)
+        private async Task<WorkerAnswer> Ask(ServerNodeEntity node, string router, HttpContent content, TimeSpan timeout)
         {
             HttpClient client = CreateClient(node);
             client.Timeout = timeout;
             try
             {
-                using var response = await client.PostAsync(router, CreateRequestContent(sid));
+                using var response = await client.PostAsync(router, content);
                 if (await ClientResponse(response)) return new WorkerAnswer(node, WorkerReply.Done);
                 return response.StatusCode switch
                 {

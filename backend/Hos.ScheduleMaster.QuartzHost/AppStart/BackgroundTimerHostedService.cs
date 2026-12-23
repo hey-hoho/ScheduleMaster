@@ -35,6 +35,11 @@
 
         protected abstract Task ExecuteAsync();
 
+        /// <summary>
+        /// How long to wait before the first run; random, so that the nodes do not all ask the database at the same time
+        /// </summary>
+        protected virtual TimeSpan FirstDelay => TimeSpan.FromSeconds(Random.Shared.Next(10));
+
         public virtual void Dispose()
         {
             _timer?.Dispose();
@@ -43,7 +48,7 @@
         public Task StartAsync(CancellationToken cancellationToken)
         {
             //Logger.LogInformation("Service is starting.");
-            _timer.Change(TimeSpan.FromSeconds(new Random().Next(10)), _period);
+            _timer.Change(FirstDelay, _period);
             return Task.CompletedTask;
         }
 
@@ -80,6 +85,11 @@
         {
             _logger = logger;
         }
+
+        /// <summary>
+        /// The queue must move from the start, or the tasks restored after a restart would be late
+        /// </summary>
+        protected override TimeSpan FirstDelay => TimeSpan.Zero;
 
         protected override Task ExecuteAsync()
         {

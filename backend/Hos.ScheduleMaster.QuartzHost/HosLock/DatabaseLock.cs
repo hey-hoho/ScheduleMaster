@@ -27,7 +27,6 @@ namespace Hos.ScheduleMaster.QuartzHost.HosLock
         {
             if (_isLocked)
             {
-                System.Threading.Thread.Sleep(1000);
                 //Let EF generate the SQL so each database provider handles differences such as table name casing and Guid storage format (hand-written SQL does not match on Oracle)
                 //Leave the lock alone if it was released in the meantime and another process holds it now
                 _dbContext.ScheduleLocks

@@ -170,7 +170,7 @@ namespace Hos.ScheduleMaster.xUnitTest.Worker
 
             Assert.Equal(1, winners);
             Assert.Equal(_leases.Id("worker-0"), Lock().LockedNode);
-            //Only the first locker holds the lock, so only its release waits
+
             lockers.ForEach(x => x.Dispose());
             Assert.Equal(0, Lock().Status);
         }

@@ -108,17 +108,13 @@ namespace Hos.ScheduleMaster.xUnitTest.Worker
         }
 
         [RedisFact]
-        public void Dispose_KeepsTheLockOneMoreSecond()
+        public void Dispose_ReleasesTheLockItHolds()
         {
             using (var locker = NewLock())
             {
                 locker.TryGetLock(_sid);
             }
 
-            //A worker whose trigger fires a moment later must not run the same fire again
-            Assert.Equal(_leases.Id("worker-a"), (string)_db.StringGet(Key));
-            Assert.InRange(_db.KeyTimeToLive(Key).Value.TotalMilliseconds, 1, RedisLock.ReleaseDelayMilliseconds);
-            Thread.Sleep(RedisLock.ReleaseDelayMilliseconds + 300);
             Assert.False(_db.KeyExists(Key));
 
             _leases.ActAs("worker-b");
@@ -179,7 +175,7 @@ namespace Hos.ScheduleMaster.xUnitTest.Worker
             }
 
             //Released: no renewal after the run
-            Thread.Sleep(RedisLock.ReleaseDelayMilliseconds + 500);
+            Thread.Sleep(500);
             Assert.False(_db.KeyExists(Key));
         }
 
@@ -200,7 +196,7 @@ namespace Hos.ScheduleMaster.xUnitTest.Worker
             Assert.Equal(1, winners);
             Assert.Equal(_leases.Id("worker-0"), (string)_db.StringGet(Key));
             lockers.ForEach(x => x.Dispose());
-            Assert.True(_db.KeyTimeToLive(Key).Value.TotalMilliseconds <= RedisLock.ReleaseDelayMilliseconds);
+            Assert.False(_db.KeyExists(Key));
             _leases.ActAs("worker-a");
         }
     }

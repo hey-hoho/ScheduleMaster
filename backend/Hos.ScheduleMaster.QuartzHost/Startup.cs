@@ -49,6 +49,8 @@ namespace Hos.ScheduleMaster.QuartzHost
             services.AddHosLock(Configuration);
             services.AddTransient<Core.Interface.IScheduleService, Core.Services.ScheduleService>();
             services.AddScoped<Common.RunTracer>();
+            //Triggers next tasks on other workers
+            services.AddTransient<Core.Services.RemoteCaller.ScheduleServiceClient>();
 
             services.AddHostedService<AppStart.AppLifetimeHostedService>();
             services.AddHostedService<AppStart.ConfigurationRefreshService>();

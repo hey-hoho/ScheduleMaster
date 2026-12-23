@@ -266,6 +266,7 @@ namespace Hos.ScheduleMaster.Core.Services
                     DelayTimeSpan = x.DelayTimeSpan,
                     DelayAbsoluteTime = x.DelayAbsoluteTime,
                     CreateTime = x.CreateTime,
+                    DueTime = x.DueTime,
                     ExecuteTime = x.ExecuteTime,
                     FinishTime = x.FinishTime,
                     FailedRetrys = x.FailedRetrys,
@@ -286,10 +287,11 @@ namespace Hos.ScheduleMaster.Core.Services
             var ready = _repositoryFactory.ScheduleDelayeds.TableNoTracking.Where(x => x.Status == (int)ScheduleDelayStatus.Ready);
             if (absolute)
             {
-                return ready.Where(x => x.DelayAbsoluteTime >= from && x.DelayAbsoluteTime < to).OrderBy(x => x.DelayAbsoluteTime).Take(limit).ToList();
+                return ready.Where(x => (x.DueTime ?? x.DelayAbsoluteTime) >= from && (x.DueTime ?? x.DelayAbsoluteTime) < to)
+                    .OrderBy(x => x.DueTime ?? x.DelayAbsoluteTime).Take(limit).ToList();
             }
-            return ready.Where(x => x.CreateTime.AddSeconds(x.DelayTimeSpan) >= from && x.CreateTime.AddSeconds(x.DelayTimeSpan) < to)
-                .OrderBy(x => x.CreateTime.AddSeconds(x.DelayTimeSpan)).Take(limit).ToList();
+            return ready.Where(x => (x.DueTime ?? x.CreateTime.AddSeconds(x.DelayTimeSpan)) >= from && (x.DueTime ?? x.CreateTime.AddSeconds(x.DelayTimeSpan)) < to)
+                .OrderBy(x => x.DueTime ?? x.CreateTime.AddSeconds(x.DelayTimeSpan)).Take(limit).ToList();
         }
 
         public int CountDelayedFailed(DateTime since)

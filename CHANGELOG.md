@@ -20,7 +20,8 @@ This release moves the platform to .NET 10, fixes the long-standing package relo
 - A worker that was set to rest stays idle after a restart. The weight in `NodeSetting:Priority` is only the initial value; change it in the console afterwards.
 - The setting `System_WorkerUnHealthTimes` is no longer used; `NodeLease:LeaseSeconds` of the worker (30 by default) decides when it counts as offline.
 - New settings are added to existing databases when the master starts.
-- `servernodes` and `schedules` have new columns. Stop the master and all workers and run the script for your database in `db/upgrade/` before starting 3.0.0; without it the master and workers refuse to start and name the script to run.
+- An HTTP task now fails when the status code of the response is not 2xx: its keepers get the alert mail and its next tasks are not triggered. Check that the addresses of your tasks do not answer with another code on success.
+- `servernodes`, `schedules`, `schedulelocks` and `scheduledelayeds` have new columns. Stop the master and all workers and run the script for your database in `db/upgrade/` before starting 3.0.0; without it the master and workers refuse to start and name the script to run.
 - Publishing the master needs Node.js 22 or later, because it builds the web console; `-p:BuildFrontend=false` publishes a console that was built elsewhere. Running the published master does not need Node.js.
 - The .NET solution moved from `src/` to `backend/`, and the SQL scripts from `src/db/` to `db/`.
 
@@ -73,6 +74,13 @@ This release moves the platform to .NET 10, fixes the long-standing package relo
 - Running a task by hand cleared its next run time.
 - A delayed task that was cancelled, or already called back by hand, could still call back from a worker that had missed the request.
 - A task started right at the turn of a minute could be removed from its worker again while the console showed it as running.
+- HTTP tasks were recorded as successful when the server answered with an error such as 404 or 500.
+- After a restart of its worker a delayed task waited for its whole delay again, and with absolute times one that came due in the meantime never ran. It now waits for the rest of the time, and an overdue one runs at once.
+- A delayed task that was cancelled during its callback could become active again.
+- A next task was silently skipped when it was not assigned to the node that ran the task before it. It now runs on one of its own nodes, and a warning is logged when no node can run it.
+- When the clocks of the workers differed by more than a second, the same planned run could happen on more than one of them; a short task also held its thread for another second to avoid that. The planned time of each run is now recorded in the database, also with the Redis lock.
+- A one-time task with an end time could run a second time a minute later.
+- Delayed tasks could be lost or late when many were added at the same time.
 - Deleted users still got the alert mails of the tasks they had been watching.
 - On Oracle, creating the first user after installation failed, and logs with a message or stack trace over 2000 characters were lost, together with the others written at the same time; such texts are now shortened.
 

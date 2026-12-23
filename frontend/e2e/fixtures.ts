@@ -120,8 +120,7 @@ export async function fits(page: Page) {
   expect(content, 'width of the content').toBeLessThanOrEqual(width!)
 }
 
-/** A worker keeps the lock of a task for a second after a run; the other worker skips the task until then */
-export const LOCK_HELD = 2000
+
 
 /** The time some seconds from now, as the API takes it. The master runs on this machine. */
 export const fromNow = (seconds: number) => new Date(Date.now() + seconds * 1000 - new Date().getTimezoneOffset() * 60_000).toISOString().slice(0, 19).replace('T', ' ')

@@ -191,6 +191,10 @@ namespace Hos.ScheduleMaster.xUnitTest.Services
 
             Assert.Equal(new[] { "soon" }, _m.Queries.QueryDelayedDue(now, now.AddHours(1), false, 10).Select(x => x.ContentKey));
             Assert.Equal(new[] { "later" }, _m.Queries.QueryDelayedDue(now, now.AddHours(1), true, 10).Select(x => x.ContentKey));
+
+            //After a reset the saved time counts
+            _m.Database.Query(db => { db.ScheduleDelayeds.Single(x => x.ContentKey == "later").DueTime = now.AddMinutes(1); return db.SaveChanges(); });
+            Assert.Equal(new[] { "later", "soon" }, _m.Queries.QueryDelayedDue(now, now.AddHours(1), false, 10).Select(x => x.ContentKey));
         }
 
         private void Delayed(string topic, string key, ScheduleDelayStatus status, DateTime created, int seconds, string worker, DateTime? absolute = null)

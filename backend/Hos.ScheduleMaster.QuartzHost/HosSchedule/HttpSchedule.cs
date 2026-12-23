@@ -119,12 +119,12 @@ namespace Hos.ScheduleMaster.QuartzHost.HosSchedule
                     RequestUri = new Uri(_option.RequestUrl)
                 };
 
-                var response = await httpClient.SendAsync(httpRequest, CancellationToken);
-                if (response.IsSuccessStatusCode)
+                using var response = await httpClient.SendAsync(httpRequest, CancellationToken);
+                context.WriteLog($"请求结束，响应码：{response.StatusCode.GetHashCode().ToString()}，响应内容：{(response.Content.Headers.ContentType?.MediaType == "text/html" ? "html文档" : await response.Content.ReadAsStringAsync())}");
+                if (!response.IsSuccessStatusCode)
                 {
-                    context.WriteLog($"请求结束，响应码：{response.StatusCode.GetHashCode().ToString()}，响应内容：{(response.Content.Headers.ContentType?.MediaType == "text/html" ? "html文档" : await response.Content.ReadAsStringAsync())}");
+                    throw new HttpRequestException($"响应码是{(int)response.StatusCode}，不是2xx", null, response.StatusCode);
                 }
-                response.Dispose();
             }
 
         }

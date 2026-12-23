@@ -8,3 +8,7 @@ ALTER TABLE servernodes ADD
     leaseseconds int NOT NULL DEFAULT 30;
 
 ALTER TABLE schedules ADD generation bigint NOT NULL DEFAULT 0;
+
+ALTER TABLE schedulelocks ADD lastfire bigint NOT NULL DEFAULT 0;
+
+ALTER TABLE scheduledelayeds ADD duetime datetime2 NULL;

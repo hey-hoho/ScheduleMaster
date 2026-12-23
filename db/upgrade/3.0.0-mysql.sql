@@ -8,3 +8,7 @@ ALTER TABLE servernodes
     ADD COLUMN leaseseconds int NOT NULL DEFAULT 30;
 
 ALTER TABLE schedules ADD COLUMN generation bigint NOT NULL DEFAULT 0;
+
+ALTER TABLE schedulelocks ADD COLUMN lastfire bigint NOT NULL DEFAULT 0;
+
+ALTER TABLE scheduledelayeds ADD COLUMN duetime datetime(6) NULL;

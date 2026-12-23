@@ -5,17 +5,12 @@ namespace Hos.ScheduleMaster.QuartzHost.HosLock
 {
     /// <summary>
     /// Task lock on Redis, with the same rules as <see cref="DatabaseLock"/>:
-    /// the lock is free or already held by this process (left by a failed release, see #50), and it is kept one more second after the run.
+    /// the lock is free or already held by this process (left by a failed release, see #50).
     /// Unlike the database lock it expires on its own, so a worker that crashes cannot keep a task from running;
     /// while a task runs the lock is renewed so that it does not expire under it.
     /// </summary>
     public class RedisLock : IHosLock
     {
-        /// <summary>
-        /// How long the lock is kept after the run, so that a worker whose trigger fires a moment later does not run the same fire again
-        /// </summary>
-        internal const int ReleaseDelayMilliseconds = 1000;
-
         //KEYS[1] lock key, ARGV[1] owner, ARGV[2] expiry in ms
         private const string AcquireScript = @"
 local owner = redis.call('GET', KEYS[1])
@@ -29,6 +24,12 @@ return 0";
         private const string ExpireScript = @"
 if redis.call('GET', KEYS[1]) == ARGV[1] then
     return redis.call('PEXPIRE', KEYS[1], ARGV[2])
+end
+return 0";
+
+        private const string ReleaseScript = @"
+if redis.call('GET', KEYS[1]) == ARGV[1] then
+    return redis.call('DEL', KEYS[1])
 end
 return 0";
 
@@ -118,7 +119,7 @@ return 0";
                 _renewTimer = null;
                 try
                 {
-                    SetExpiry(ReleaseDelayMilliseconds);
+                    _redis.GetDatabase().ScriptEvaluate(ReleaseScript, new[] { _key }, new RedisValue[] { _owner });
                 }
                 catch (Exception ex)
                 {

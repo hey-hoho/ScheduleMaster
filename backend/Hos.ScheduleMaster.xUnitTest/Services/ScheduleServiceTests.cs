@@ -217,6 +217,7 @@ namespace Hos.ScheduleMaster.xUnitTest.Services
                 l.Status = 1;
                 l.LockedNode = "ghost-node";
                 l.LockedTime = DateTime.Now.AddHours(-1);
+                l.LastFire = 5;
                 return db.SaveChanges();
             });
 
@@ -226,6 +227,7 @@ namespace Hos.ScheduleMaster.xUnitTest.Services
             Assert.Equal(0, lockEntity.Status);
             Assert.Null(lockEntity.LockedNode);
             Assert.Null(lockEntity.LockedTime);
+            Assert.Equal(0, lockEntity.LastFire);
         }
 
         [Fact]

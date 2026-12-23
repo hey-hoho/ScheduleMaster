@@ -23,6 +23,12 @@ namespace Hos.ScheduleMaster.Core.Models
         [Column("lockednode")]
         [MaxLength(100)]
         public string LockedNode { get; set; }
+
+        /// <summary>
+        /// The planned time of the last fire that a node has taken, in milliseconds since 1970 (UTC). Keeps other nodes from running the same fire again.
+        /// </summary>
+        [Column("lastfire")]
+        public long LastFire { get; set; }
     }
 
 }

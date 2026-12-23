@@ -48,6 +48,18 @@ namespace Hos.ScheduleMaster.xUnitTest.Worker
             Assert.Equal(new[] { "target/run" }, _http.Calls);
         }
 
+        [Theory]
+        [InlineData(HttpStatusCode.NotFound)]
+        [InlineData(HttpStatusCode.InternalServerError)]
+        public void Run_WhenTheAnswerIsAnError_Throws(HttpStatusCode code)
+        {
+            _http.Responder = _ => FakeHttpHandler.Status(code, "no");
+
+            var ex = Assert.Throws<AggregateException>(Run);
+
+            Assert.Contains(((int)code).ToString(), ex.InnerException.Message);
+        }
+
         [Fact]
         public void Run_WhenTheRequestFails_Throws()
         {

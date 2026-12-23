@@ -51,12 +51,16 @@ namespace Microsoft.Extensions.DependencyInjection
             {
                 db.ServerNodes.Select(x => new { x.DesiredState, x.InstanceId, x.HeartbeatSeq, x.LeaseSeconds }).FirstOrDefault();
                 db.Schedules.Select(x => new { x.Generation }).FirstOrDefault();
+                db.ScheduleLocks.Select(x => new { x.LastFire }).FirstOrDefault();
+                db.ScheduleDelayeds.Select(x => new { x.DueTime }).FirstOrDefault();
             }
             catch (DbException ex)
             {
                 //If columns that have always been there cannot be read either, the problem is not the schema version
                 db.ServerNodes.Select(x => x.NodeName).FirstOrDefault();
                 db.Schedules.Select(x => x.Id).FirstOrDefault();
+                db.ScheduleLocks.Select(x => x.Status).FirstOrDefault();
+                db.ScheduleDelayeds.Select(x => x.Status).FirstOrDefault();
                 string script = $"db/upgrade/3.0.0-{ConfigurationCache.DbConnector.Provider.ToString().ToLower()}.sql";
                 throw new SchemaOutOfDateException($"The database was created by an older version. Stop the master and all workers, run {script} on it, then start again.", ex);
             }

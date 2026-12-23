@@ -128,6 +128,30 @@ namespace Hos.ScheduleMaster.xUnitTest.Worker
         }
 
         [Fact]
+        public async Task ManyThreadsAtOnce_NothingIsLost()
+        {
+            var queue = new DelayQueue<DelayQueueSlot>(3);
+            using var stop = new CancellationTokenSource();
+            var reader = Task.Run(() => { while (!stop.IsCancellationRequested) queue.Read(); });
+
+            await Task.WhenAll(Enumerable.Range(0, 4).Select(t => Task.Run(() =>
+            {
+                for (int i = 0; i < 2000; i++)
+                {
+                    queue.Insert(Item($"{t}-{i}"), i % 7);
+                    queue.Remove("none");
+                }
+            })));
+            for (int i = 0; i < 200 && _fired.Count < 8000; i++) await Task.Delay(50);
+            stop.Cancel();
+            await reader;
+
+            Assert.Equal(8000, _fired.Distinct().Count());
+            Assert.Equal(8000, _fired.Count);
+            Assert.True(queue.IsEmpty);
+        }
+
+        [Fact]
         public void Insert_RecordsTheDelay()
         {
             var queue = new DelayQueue<DelayQueueSlot>(5);

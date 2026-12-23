@@ -71,6 +71,12 @@ namespace Hos.ScheduleMaster.Core.Models
         public string CreateUserName { get; set; }
 
         /// <summary>
+        /// When it is to run next, also after a reset or a failed run. Null for tasks that were started before version 3.0.0.
+        /// </summary>
+        [Column("duetime")]
+        public DateTime? DueTime { get; set; }
+
+        /// <summary>
         /// Last run time
         /// </summary>
         [Column("executetime")]

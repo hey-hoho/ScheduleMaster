@@ -1,4 +1,4 @@
-import { call, expect, fits, fromNow, LOCK_HELD, removeTask, runResult, shoot, taskForm, test, unique } from './fixtures'
+import { call, expect, fits, fromNow, removeTask, runResult, shoot, taskForm, test, unique } from './fixtures'
 import { TARGET } from './env'
 
 /** Opens every page with data in it, checks its heading and layout, and takes the pictures */
@@ -23,8 +23,9 @@ test.beforeAll(async ({ playwright, baseURL, target }) => {
   stopped = await add({ title: '年度数据迁移', url: `${TARGET}/ok?move`, runLoop: false, startDate: '2030-01-01 02:00:00', runNow: false })
   const paused = await add({ title: '会员积分过期清理', url: `${TARGET}/ok?points`, cron: '0 30 1 * * ?' })
   await call(request, 'post', `tasks/${paused}/pause`, {})
-  for (const id of [ok, ok, ok, failed]) { await call(request, 'post', `tasks/${id}/run`, {}); await new Promise((r) => setTimeout(r, LOCK_HELD)) }
-  await runResult(request, ok, 3)
+  // A task does not run twice at the same time
+  for (const count of [1, 2, 3]) { await call(request, 'post', `tasks/${ok}/run`, {}); await runResult(request, ok, count) }
+  await call(request, 'post', `tasks/${failed}/run`, {})
   expect(await runResult(request, failed)).toBe(2)
 
   const later = (seconds: number) => ({ delaySeconds: seconds, delayTime: fromNow(seconds) })
