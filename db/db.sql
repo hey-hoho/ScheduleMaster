@@ -98,7 +98,8 @@ create table schedules
 	createusername varchar(50) charset utf8mb4 null,
 	lastruntime datetime(6) null,
 	nextruntime datetime(6) null,
-	totalruncount int not null
+	totalruncount int not null,
+	generation bigint not null default 0
 )
 ;
 
@@ -126,8 +127,12 @@ create table servernodes
 	accesssecret varchar(50) charset utf8mb4 null,
 	lastupdatetime datetime(6) null,
 	status int not null,
-	priority int not null
-	maxconcurrency int not null
+	priority int not null,
+	maxconcurrency int not null,
+	desiredstate int not null default 2,
+	instanceid varchar(32) charset utf8mb4 null,
+	heartbeatseq bigint not null default 0,
+	leaseseconds int not null default 30
 )
 ;
 

@@ -1,0 +1,10 @@
+-- Upgrades a MySQL database created by a version before 3.0.0.
+-- Stop the master and all workers first, back up the database, and run this once.
+
+ALTER TABLE servernodes
+    ADD COLUMN desiredstate int NOT NULL DEFAULT 2,
+    ADD COLUMN instanceid varchar(32) CHARACTER SET utf8mb4 NULL,
+    ADD COLUMN heartbeatseq bigint NOT NULL DEFAULT 0,
+    ADD COLUMN leaseseconds int NOT NULL DEFAULT 30;
+
+ALTER TABLE schedules ADD COLUMN generation bigint NOT NULL DEFAULT 0;

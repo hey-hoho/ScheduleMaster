@@ -15,6 +15,7 @@ This release moves the platform to .NET 10, fixes the long-standing package relo
 - Inside a .NET 10 container the worker listens on port 8080, so map the host port to 8080 instead of 80.
 - The worker API rejects requests without the access secret it got from the master, including while it is not connected.
 - New settings are added to existing databases when the master starts.
+- `servernodes` and `schedules` have new columns. Stop the master and all workers and run the script for your database in `db/upgrade/` before starting 3.0.0; without it the master and workers refuse to start and name the script to run.
 - Publishing the master needs Node.js 22 or later, because it builds the web console; `-p:BuildFrontend=false` publishes a console that was built elsewhere. Running the published master does not need Node.js.
 - The .NET solution moved from `src/` to `backend/`, and the SQL scripts from `src/db/` to `db/`.
 

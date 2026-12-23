@@ -134,6 +134,12 @@ namespace Hos.ScheduleMaster.Core.Models
         [Column("totalruncount")]
         public int TotalRunCount { get; set; }
 
+        /// <summary>
+        /// Goes up each time the task is started, so that a worker can tell that the instance it loaded is out of date
+        /// </summary>
+        [Column("generation")]
+        public long Generation { get; set; }
+
 
     }
 

@@ -78,5 +78,30 @@ namespace Hos.ScheduleMaster.Core.Models
         /// </summary>
         [Column("maxconcurrency")]
         public int MaxConcurrency { get; set; }
+
+        /// <summary>
+        /// State the administrator wants the node to be in, 1-idle, 2-running
+        /// </summary>
+        [Column("desiredstate")]
+        public int DesiredState { get; set; } = 2;
+
+        /// <summary>
+        /// Id of the process that holds the node name, null when no process does
+        /// </summary>
+        [Column("instanceid")]
+        [MaxLength(32)]
+        public string InstanceId { get; set; }
+
+        /// <summary>
+        /// Goes up with every heartbeat; a node whose value stops changing is offline
+        /// </summary>
+        [Column("heartbeatseq")]
+        public long HeartbeatSeq { get; set; }
+
+        /// <summary>
+        /// Seconds without a heartbeat after which the node counts as offline and its name can be taken over
+        /// </summary>
+        [Column("leaseseconds")]
+        public int LeaseSeconds { get; set; } = 30;
     }
 }
