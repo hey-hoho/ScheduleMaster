@@ -19,7 +19,7 @@ ScheduleMaster is an open-source distributed job scheduling system. It is built 
 - [x] Dynamic task management: create, start, stop, pause, resume, delete and more;
 - [x] High availability, cross-platform multi-node deployment;
 - [x] Data safety: a task is never scheduled by several instances at once;
-- [x] Automatic recovery from node failures: task locks left by a crashed node are reclaimed, and manually registered workers reconnect after a restart;
+- [x] Automatic recovery from node failures: a worker that crashed, restarted or lost the network joins again and loads its tasks by itself, and leftover task locks are released;
 - [x] Custom parameters;
 - [x] Task plugins are written on .NET 10 by referencing the `ScheduleMaster` NuGet package;
 - [x] Custom configuration files with hot reload;
