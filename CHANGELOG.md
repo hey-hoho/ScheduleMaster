@@ -19,9 +19,9 @@ This release moves the platform to .NET 10, fixes the long-standing package relo
 - Two workers with the same `IdentityName` no longer run at the same time: the second one waits until the first has stopped.
 - A worker that was set to rest stays idle after a restart. The weight in `NodeSetting:Priority` is only the initial value; change it in the console afterwards.
 - The setting `System_WorkerUnHealthTimes` is no longer used; `NodeLease:LeaseSeconds` of the worker (30 by default) decides when it counts as offline.
-- New settings are added to existing databases when the master starts.
+- New settings are added to existing databases when the master starts. An upgraded database keeps all its system logs; set `System_LogRetentionDays` to have old ones deleted automatically, as new installations do after 90 days.
 - An HTTP task now fails when the status code of the response is not 2xx: its keepers get the alert mail and its next tasks are not triggered. Check that the addresses of your tasks do not answer with another code on success.
-- `servernodes`, `schedules`, `schedulelocks` and `scheduledelayeds` have new columns. Stop the master and all workers and run the script for your database in `db/upgrade/` before starting 3.0.0; without it the master and workers refuse to start and name the script to run.
+- `servernodes`, `schedules`, `schedulelocks` and `scheduledelayeds` have new columns, and `systemlogs` has a new index. Stop the master and all workers and run the script for your database in `db/upgrade/` before starting 3.0.0; without it the master and workers refuse to start and name the script to run.
 - Publishing the master needs Node.js 22 or later, because it builds the web console; `-p:BuildFrontend=false` publishes a console that was built elsewhere. Running the published master does not need Node.js.
 - The .NET solution moved from `src/` to `backend/`, and the SQL scripts from `src/db/` to `db/`.
 
@@ -32,7 +32,7 @@ This release moves the platform to .NET 10, fixes the long-standing package relo
 - A home page for the worker that shows whether it is connected, how many tasks it is running and holds, and how long it has been up. It needs no login, so it shows no addresses or task names.
 - End-to-end tests of the console, which run against a real master and two workers.
 - A cron expression builder on the task create and edit pages, with presets, parsing of an existing expression and a preview of the next run times; invalid expressions are rejected when the task is saved (#76).
-- Automatic cleanup of old system logs and run traces, set with `System_LogRetentionDays` and `System_TraceRetentionDays` (0, the default, keeps everything) (#66).
+- Automatic cleanup of old system logs and run traces, set with `System_LogRetentionDays` (90 by default) and `System_TraceRetentionDays` (0 by default); 0 keeps everything (#66).
 - Workers hold their name with a lease in the database and renew it with heartbeats. A worker that crashed, restarted or lost the network comes back without anyone connecting it (#69), and one that is cut off from the database stops firing tasks before another process can take over its name.
 - Workers compare their tasks with the database every 10 seconds. Stopping, pausing, resuming, editing and starting a task no longer fail because a worker does not answer; it catches up by itself, and the console names the nodes that load a started task later.
 - `/health/ready` on the worker, which answers 200 only while it is registered, for readiness probes.
@@ -45,6 +45,7 @@ This release moves the platform to .NET 10, fixes the long-standing package relo
 
 ### Changed
 
+- An index on the task and time of the system logs, so that the logs of one task are found quickly in a big table.
 - The master serves the console as static files and answers it with JSON under `/console-api`; the Razor pages, jQuery and the theme skins are gone. The open API under `/api` is unchanged.
 - Upgraded to .NET 10, EF Core 10, Quartz 3.22, Npgsql 10 and Oracle.EntityFrameworkCore 10.23 (earlier upgraded from .NET Core 3.1 to .NET 6 in #84).
 - Updated MailKit to 4.16.0 and Newtonsoft.Json to 13.0.4.

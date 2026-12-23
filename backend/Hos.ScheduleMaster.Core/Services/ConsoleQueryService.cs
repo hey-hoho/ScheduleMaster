@@ -301,15 +301,8 @@ namespace Hos.ScheduleMaster.Core.Services
 
         public List<SystemLogEntity> QueryDelayedLogs(Guid id, int limit)
         {
-            var created = _repositoryFactory.ScheduleDelayeds.TableNoTracking.Where(x => x.Id == id).Select(x => (DateTime?)x.CreateTime).FirstOrDefault();
-            if (created == null)
-            {
-                return new List<SystemLogEntity>();
-            }
-            //The log table has an index on the time but not on the task, so start at the creation of the task
-            var since = created.Value.AddMinutes(-1);
             return _repositoryFactory.SystemLogs.TableNoTracking
-                .Where(x => x.CreateTime >= since && x.ScheduleId == id)
+                .Where(x => x.ScheduleId == id)
                 .OrderBy(x => x.CreateTime).ThenBy(x => x.Id).Take(limit).ToList();
         }
     }

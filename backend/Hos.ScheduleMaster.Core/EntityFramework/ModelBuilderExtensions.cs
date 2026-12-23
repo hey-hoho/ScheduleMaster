@@ -147,9 +147,9 @@ namespace Hos.ScheduleMaster.Core.EntityFramework
                     IsReuired = true,
                     Key = "System_LogRetentionDays",
                     Name = "系统日志保留天数",
-                    Value = "0",
+                    Value = "90",
                     Group = "系统配置",
-                    Remark = "超过天数的系统日志会被自动清理（每小时检查一次），0表示不自动清理",
+                    Remark = "超过天数的系统日志会被自动清理（每小时检查一次），0表示不自动清理，默认值是90",
                     Sort = 2
                 },
                 new SystemConfigEntity()
@@ -177,6 +177,8 @@ namespace Hos.ScheduleMaster.Core.EntityFramework
             var missing = DefaultSystemConfigs().Where(x => !existKeys.Contains(x.Key)).ToList();
             if (missing.Any())
             {
+                //Until now this database has kept all logs. Do not delete them just because it was upgraded.
+                foreach (var item in missing.Where(x => x.Key == "System_LogRetentionDays")) item.Value = "0";
                 db.SystemConfigs.AddRange(missing);
                 db.SaveChanges();
             }
@@ -323,6 +325,7 @@ namespace Hos.ScheduleMaster.Core.EntityFramework
 
             builder.Entity<SystemLogEntity>().HasIndex(p => p.TraceId).HasDatabaseName("systemlogs_traceid_index");
             builder.Entity<SystemLogEntity>().HasIndex(p => p.CreateTime).HasDatabaseName("systemlogs_createtime_index");
+            builder.Entity<SystemLogEntity>().HasIndex(p => new { p.ScheduleId, p.CreateTime }).HasDatabaseName("systemlogs_scheduleid_index");
 
             builder.Entity<ScheduleDelayedEntity>().HasIndex(p => p.CreateTime).HasDatabaseName("scheduledelayeds_createtime_index");
             builder.Entity<ScheduleDelayedEntity>().HasIndex(p => p.ContentKey).HasDatabaseName("scheduledelayeds_contentkey_index");

@@ -225,7 +225,7 @@ namespace Hos.ScheduleMaster.xUnitTest.Utils
             var configs = ModelBuilderExtensions.DefaultSystemConfigs().ToList();
 
             Assert.Equal(configs.Count, configs.Select(x => x.Key).Distinct().Count());
-            Assert.Equal("0", configs.Single(x => x.Key == "System_LogRetentionDays").Value);
+            Assert.Equal("90", configs.Single(x => x.Key == "System_LogRetentionDays").Value);
             Assert.Equal("0", configs.Single(x => x.Key == "System_TraceRetentionDays").Value);
         }
     }

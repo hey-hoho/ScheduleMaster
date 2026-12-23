@@ -157,6 +157,18 @@ namespace Hos.ScheduleMaster.xUnitTest.Services
         }
 
         [Fact]
+        public void CleanExpiredData_NewDatabase_KeepsLogsFor90DaysAndAllTraces()
+        {
+            ConfigurationCache.Reload();
+            AddLogs(2, DateTime.Now.AddDays(-91), "old");
+            AddLogs(2, DateTime.Now.AddDays(-89), "recent");
+            AddTraces(2, DateTime.Now.AddDays(-91));
+
+            Assert.Equal((2, 0), _m.System.CleanExpiredData());
+            Assert.Equal((0, 2), (Count("old"), Count("recent")));
+        }
+
+        [Fact]
         public void CleanExpiredData_DeletesMoreThanOneBatch()
         {
             SetRetention(1, 0);
@@ -200,6 +212,7 @@ namespace Hos.ScheduleMaster.xUnitTest.Services
             Assert.Equal(0, _m.Database.Query(db => ModelBuilderExtensions.EnsureSystemConfigs(db)));
             //Existing values are not reset
             Assert.Equal("99", _m.Database.Query(db => db.SystemConfigs.Single(x => x.Key == "Http_RequestTimeout").Value));
+            //An upgraded database keeps its logs
             Assert.Equal("0", _m.Database.Query(db => db.SystemConfigs.Single(x => x.Key == "System_LogRetentionDays").Value));
         }
 

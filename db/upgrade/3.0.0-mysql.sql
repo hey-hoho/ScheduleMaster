@@ -12,3 +12,6 @@ ALTER TABLE schedules ADD COLUMN generation bigint NOT NULL DEFAULT 0;
 ALTER TABLE schedulelocks ADD COLUMN lastfire bigint NOT NULL DEFAULT 0;
 
 ALTER TABLE scheduledelayeds ADD COLUMN duetime datetime(6) NULL;
+
+-- Finds the logs of one task. On a big log table this may take a while; old logs can be deleted first.
+CREATE INDEX systemlogs_scheduleid_index ON systemlogs (scheduleid, createtime);
