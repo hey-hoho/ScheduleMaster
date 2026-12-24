@@ -10,6 +10,7 @@ import InlineAlert from '../ui/InlineAlert.vue'
 import LoadState from '../ui/LoadState.vue'
 import RunStrip from '../ui/RunStrip.vue'
 import StatusTag from '../ui/StatusTag.vue'
+import TrailBar from '../ui/TrailBar.vue'
 import NotFoundPage from './NotFoundPage.vue'
 
 const id = useRoute().params.id as string
@@ -39,12 +40,14 @@ const { remove: removeTask } = useTaskActions(() => router.push('/tasks'))
 <template>
   <NotFoundPage v-if="missing" />
   <template v-else-if="!data || !v">
+    <TrailBar :up="[['任务列表', '/tasks']]" at="任务详情" />
     <h1>任务详情</h1>
     <section class="card"><LoadState :message="message" @retry="reload()" /></section>
   </template>
   <template v-else>
+    <TrailBar :up="[['任务列表', '/tasks']]" :at="v.title" />
     <div class="head">
-      <div><RouterLink to="/tasks">任务列表</RouterLink><h1>{{ v.title }}</h1><p class="lead">{{ lead }}</p></div>
+      <div><h1>{{ v.title }}</h1><p class="lead">{{ lead }}</p></div>
       <div class="row">
         <RouterLink class="btn" :to="`/tasks/${id}/logs`">运行日志</RouterLink>
         <template v-if="v.status === TaskStatus.running">
@@ -119,9 +122,9 @@ const { remove: removeTask } = useTaskActions(() => router.push('/tasks'))
         </template>
       </div>
       <div class="side">
-        <section class="card dark">
+        <section class="card">
           <h2>运行情况</h2>
-          <div class="dark-rows">
+          <div class="rows">
             <div><span>累计运行</span><span><strong class="total">{{ v.runCount.toLocaleString('en-US') }}</strong> 次</span></div>
             <div><span>上次运行</span><span>{{ v.lastRun ? `${spokenText(parse(v.lastRun)!)}，${RESULT[v.lastResult ?? 0] ?? ''}` : '从未运行' }}</span></div>
             <div><span>下次运行</span><span>{{ v.nextRun ? spokenText(parse(v.nextRun)!) : '未安排' }}</span></div>
@@ -147,7 +150,7 @@ const { remove: removeTask } = useTaskActions(() => router.push('/tasks'))
 .strip { background: var(--page); margin-top: 6px; }
 .day i { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--navy); }
 .day b { position: absolute; top: 0; background: var(--yellow); font-family: var(--num); line-height: 24px; padding: 0 10px; white-space: nowrap; }
-.facts, .dark-rows { margin-top: 8px; }
+.facts, .rows { margin-top: 8px; }
 .facts .link { padding: 0 6px; }
 .sub { margin: 20px 0 8px; }
 .total { font-family: var(--num); font-size: 22px; }

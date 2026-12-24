@@ -101,7 +101,7 @@ const cards = computed(() => (data.value?.attention ?? []).map(card))
     </section>
 
     <div class="bottom">
-      <section class="card dark next" aria-labelledby="next">
+      <section class="card next" aria-labelledby="next">
         <h2 id="next">接下来运行</h2>
         <ol v-if="data.upcoming.length">
           <li v-for="u in data.upcoming" :key="u.id + u.time">
@@ -157,14 +157,17 @@ const cards = computed(() => (data.value?.attention ?? []).map(card))
 .bottom { display: flex; flex-wrap: wrap; gap: 24px; align-items: stretch; }
 .next { flex: 1.2 1 400px; }
 .next ol { list-style: none; margin: 12px 0 0; padding: 0; }
-.next li { display: grid; grid-template-columns: 76px minmax(0, 1fr) auto; gap: 12px; align-items: baseline; padding: 11px 0; border-top: 1px solid var(--navy-line); }
-.when { font-family: var(--num); font-size: 24px; line-height: 1.2; font-weight: 600; color: var(--yellow); font-variant-numeric: tabular-nums; }
+.next li { display: grid; grid-template-columns: 76px minmax(0, 1fr) auto; gap: 12px; align-items: baseline; padding: 11px 0; }
+/* The very next one stands out */
+.next li:first-child { padding: 11px 12px; margin: 0 -12px; border-radius: 7px; background: var(--pale); }
+.next li:nth-child(n + 3) { border-top: 1px solid var(--line); }
+.when { font-family: var(--num); font-size: 24px; line-height: 1.2; font-weight: 600; font-variant-numeric: tabular-nums; }
 .what { font-size: 15px; overflow-wrap: anywhere; }
-.what a { color: #fff; text-decoration: none; margin-right: 10px; }
+.what a { color: var(--navy); text-decoration: none; margin-right: 10px; }
 .what small { display: inline-block; }
 .what a:hover { text-decoration: underline; }
-.next small { color: var(--navy-muted); font-size: 13px; }
-.none { margin-top: 12px; color: var(--navy-muted); }
+.next small { color: var(--muted); font-size: 13px; }
+.none { margin-top: 12px; color: var(--muted); }
 .crabs { flex: 1.35 1 440px; display: flex; flex-direction: column; justify-content: space-between; }
 .crabs .title { padding: 24px 24px 0; }
 .crabs .title p { margin-top: 4px; }

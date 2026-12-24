@@ -7,6 +7,7 @@ import { session } from '../lib/session'
 import { useErrors, useLoad, useUnsaved } from '../lib/use'
 import FormField from '../ui/FormField.vue'
 import LoadState from '../ui/LoadState.vue'
+import TrailBar from '../ui/TrailBar.vue'
 import NotFoundPage from './NotFoundPage.vue'
 
 const id = useRoute().params.id as string | undefined
@@ -44,7 +45,8 @@ async function save() {
 <template>
   <NotFoundPage v-if="missing" />
   <template v-else>
-    <div class="head"><div><RouterLink to="/users">账号管理</RouterLink><h1>{{ id ? '编辑用户' : '创建用户' }}</h1></div><div class="row"><RouterLink class="btn" to="/users">返回</RouterLink><button v-if="data" type="submit" form="user" class="btn primary">保存用户</button></div></div>
+    <TrailBar :up="[['账号管理', '/users']]" :at="id ? '编辑用户' : '创建用户'" />
+    <div class="head"><h1>{{ id ? '编辑用户' : '创建用户' }}</h1><div class="row"><RouterLink class="btn" to="/users">返回</RouterLink><button v-if="data" type="submit" form="user" class="btn primary">保存用户</button></div></div>
     <section v-if="!data" class="card"><LoadState :message="message" @retry="reload()" /></section>
     <div v-else class="split">
       <form id="user" class="card wide" novalidate autocomplete="off" @submit.prevent="save">

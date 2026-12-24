@@ -10,6 +10,7 @@ import FormField from '../ui/FormField.vue'
 import KindIcon from '../ui/KindIcon.vue'
 import LoadState from '../ui/LoadState.vue'
 import ParamRows from '../ui/ParamRows.vue'
+import TrailBar from '../ui/TrailBar.vue'
 import WorkerChecks from '../ui/WorkerChecks.vue'
 
 const FORM_TYPE = 'application/x-www-form-urlencoded'
@@ -71,8 +72,9 @@ async function save() {
 </script>
 
 <template>
+  <TrailBar :up="[['延时任务', '/delayed']]" at="创建延时任务" />
   <div class="head">
-    <div><RouterLink to="/delayed">延时任务</RouterLink><h1>创建延时任务</h1></div>
+    <h1>创建延时任务</h1>
     <div class="row"><RouterLink class="btn" to="/delayed">返回</RouterLink><button v-if="data" type="submit" form="delayed" class="btn primary" :aria-disabled="saving"><KindIcon v-if="saving" kind="load" :size="16" />保存任务</button></div>
   </div>
   <section v-if="!data" class="card"><LoadState :message="message" @retry="reload()" /></section>
@@ -106,10 +108,9 @@ async function save() {
       </section>
     </form>
     <div class="side">
-      <section class="card dark">
+      <section class="card">
         <h2>执行预览</h2>
-        <p class="when">{{ fullText(at) }}</p>
-        <p class="faint">假设现在 {{ clockText(Math.floor(now / MINUTE) * MINUTE) }} 创建</p>
+        <div class="result"><p>{{ fullText(at) }}</p><p>假设现在 {{ clockText(Math.floor(now / MINUTE) * MINUTE) }} 创建</p></div>
         <ol>
           <li><strong>到时间后</strong><span>向回调地址发送 POST 请求</span></li>
           <li><strong>算作成功</strong><span>响应状态码是 2xx，并且内容包含 success</span></li>
@@ -125,10 +126,9 @@ async function save() {
 <style scoped>
 .sentence { background: var(--page); border-radius: 8px; padding: 18px 22px; font-size: 24px; line-height: 1.6; font-weight: 700; }
 .sentence span { border-bottom: 4px solid var(--yellow); }
-.when { margin-top: 8px; font-size: 26px; line-height: 1.35; font-weight: 700; color: var(--yellow); }
-.faint { margin: 4px 0 16px; color: var(--navy-muted); }
-ol { list-style: none; margin: 0; padding: 0; }
-li { padding: 12px 0; border-top: 1px solid var(--navy-line); }
+ol { list-style: none; margin: 8px 0 0; padding: 0; }
+li { padding: 12px 0; }
+li + li { border-top: 1px solid var(--line); }
 li strong { display: block; }
-li span { color: var(--navy-muted); }
+li span { color: var(--muted); }
 </style>

@@ -12,6 +12,7 @@ import FormField from '../ui/FormField.vue'
 import KindIcon from '../ui/KindIcon.vue'
 import LoadState from '../ui/LoadState.vue'
 import ParamRows from '../ui/ParamRows.vue'
+import TrailBar from '../ui/TrailBar.vue'
 import WorkerChecks from '../ui/WorkerChecks.vue'
 import NotFoundPage from './NotFoundPage.vue'
 
@@ -32,6 +33,8 @@ const once = ref(`${dateText(tomorrow)}T10:00`)
 const { errors, show, clear, fail } = useErrors()
 const options = shallowRef<TaskOptions>()
 const status = ref<number>(TaskStatus.stopped)
+/** The name the task has now, whatever is typed */
+const saved = ref('')
 
 const { data, message, missing, reload } = useLoad(async () => {
   const [found, task] = await Promise.all([api.taskOptions(), id ? api.task(id) : undefined])
@@ -39,6 +42,7 @@ const { data, message, missing, reload } = useLoad(async () => {
   if (task) {
     const { view } = task
     status.value = view.status
+    saved.value = view.title
     Object.assign(form, {
       title: view.title, remark: task.remark ?? '', metaType: view.metaType, runLoop: view.runLoop, cron: view.cron ?? '',
       startDate: view.runLoop ? view.startDate : null, endDate: view.runLoop ? view.endDate : null,
@@ -185,8 +189,9 @@ async function save() {
 <template>
   <NotFoundPage v-if="missing" />
   <template v-else>
+    <TrailBar :up="id ? [['任务列表', '/tasks'], [saved || '任务详情', `/tasks/${id}`]] : [['任务列表', '/tasks']]" :at="id ? '编辑任务' : '创建任务'" />
     <div class="head">
-      <div><RouterLink to="/tasks">任务列表</RouterLink><h1>{{ id ? '编辑任务' : '创建任务' }}</h1></div>
+      <h1>{{ id ? '编辑任务' : '创建任务' }}</h1>
       <div class="row">
         <RouterLink class="btn" :to="id ? `/tasks/${id}` : '/tasks'">返回</RouterLink>
         <button v-if="data && status === TaskStatus.stopped" type="submit" form="task" class="btn primary" :aria-disabled="saving"><KindIcon v-if="saving" kind="load" :size="16" />保存任务</button>
@@ -287,15 +292,15 @@ async function save() {
         </fieldset>
       </form>
 
-      <aside class="card dark preview" aria-label="运行预览">
-        <div><h2>运行预览</h2><p class="words" :class="{ wrong: form.runLoop && previewError }" aria-live="polite">{{ words }}</p><p class="faint">{{ amount }}</p></div>
+      <aside class="card preview" aria-label="运行预览">
+        <div><h2>运行预览</h2><div class="result"><p :class="{ wrong: form.runLoop && previewError }" aria-live="polite">{{ words }}</p><p v-if="amount">{{ amount }}</p></div></div>
         <div>
-          <svg viewBox="0 0 1440 48" preserveAspectRatio="none" role="img" aria-label="一天内的运行时刻"><path :d="slots.map((x) => `M${x * SLOT_MINUTES + 2} 10V38`).join('')" stroke="#FFCB2E" stroke-width="2" vector-effect="non-scaling-stroke" /></svg>
+          <svg viewBox="0 0 1440 48" preserveAspectRatio="none" role="img" aria-label="一天内的运行时刻"><path :d="slots.map((x) => `M${x * SLOT_MINUTES + 2} 10V38`).join('')" stroke="currentColor" stroke-width="2" vector-effect="non-scaling-stroke" /></svg>
           <div class="scale"><span v-for="h in ['00:00', '06:00', '12:00', '18:00', '24:00']" :key="h">{{ h }}</span></div>
         </div>
         <div v-if="times.length">
           <strong>接下来的运行时间</strong>
-          <ol><li v-for="t in times" :key="t"><span class="faint">{{ dayName(t) }}</span><span class="num">{{ clockText(t, true) }}</span></li></ol>
+          <ol><li v-for="t in times" :key="t"><span class="muted">{{ dayName(t) }}</span><span class="num">{{ clockText(t, true) }}</span></li></ol>
         </div>
       </aside>
     </div>
@@ -319,13 +324,11 @@ legend + * { clear: both; }
 .request { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 12px; }
 .chosen { display: inline-flex; align-items: center; min-height: 40px; padding: 0 6px 0 14px; border: 1px solid var(--navy); border-radius: 7px; font-weight: 700; }
 .preview { flex: 1 1 380px; display: flex; flex-direction: column; gap: 20px; position: sticky; top: 16px; }
-.words { margin-top: 8px; font-size: 26px; line-height: 1.35; font-weight: 700; color: var(--yellow); overflow-wrap: anywhere; }
-.words.wrong { font-size: 18px; color: #ffb4a6; }
-.faint { color: var(--navy-muted); }
-svg { display: block; width: 100%; height: 48px; background: #243469; }
-.scale { display: flex; justify-content: space-between; font-family: var(--num); font-size: 13px; color: var(--navy-muted); padding-top: 6px; }
+.result .wrong { font-size: 18px; color: var(--danger); }
+svg { display: block; width: 100%; height: 48px; border-radius: 6px; background: var(--page); }
+.scale { display: flex; justify-content: space-between; font-family: var(--num); font-size: 13px; color: var(--muted); padding-top: 6px; }
 ol { list-style: none; margin: 8px 0 0; padding: 0; }
-li { display: flex; justify-content: space-between; align-items: baseline; padding: 10px 0; border-top: 1px solid var(--navy-line); }
+li { display: flex; justify-content: space-between; align-items: baseline; padding: 10px 0; border-top: 1px solid var(--line); }
 li .num { font-size: 20px; line-height: 1.2; }
 @media (max-width: 900px) { .preview { position: static; } }
 @media (max-width: 480px) { .sentence { font-size: 19px; padding: 14px 16px; } }

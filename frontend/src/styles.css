@@ -1,11 +1,10 @@
 :root {
   --navy: #14224f;
   --navy-2: #2a3b73;
-  --navy-line: #33457f;
-  --navy-muted: #b9c5e6;
   --yellow: #ffcb2e;
   --sea: #a9d3de;
   --sand: #ffe7a3;
+  --pale: #fff1c2;
   --page: #e8f0f5;
   --line: #d5dbe8;
   --line-2: #a9b5d3;
@@ -50,11 +49,10 @@ main:focus, h1:focus { outline: none; box-shadow: none; }
 /* Layout */
 .page { max-width: 1376px; margin: 0 auto; padding: 32px; display: flex; flex-direction: column; gap: 28px; }
 .card { background: #fff; border-radius: 10px; padding: 24px; min-width: 0; }
-.card.dark { background: var(--navy); color: #fff; }
+.card.pale { background: var(--pale); }
 .card.sea { background: var(--sea); padding: 0; overflow: hidden; }
 .head { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 16px; }
 .head .lead { margin-top: 4px; color: var(--muted); font-size: 15px; }
-.head h1 { margin-top: 4px; }
 .row { display: flex; flex-wrap: wrap; gap: 12px; }
 .pills { display: flex; flex-wrap: wrap; gap: 8px; }
 .split { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; }
@@ -131,14 +129,19 @@ textarea.input { height: auto; padding: 10px 12px; resize: vertical; }
 .table .actions { display: flex; flex-wrap: wrap; justify-content: flex-end; }
 .table .cron { font-weight: 500; }
 
+/* What a preview comes to */
+.result { margin: 12px 0 0; padding: 14px 16px; border-radius: 8px; background: var(--pale); }
+.result p:first-child { min-height: 1.35em; font-size: 26px; line-height: 1.35; font-weight: 700; overflow-wrap: anywhere; }
+.result p + p { margin-top: 4px; }
+
 /* Definition lists */
 .facts { margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 0 32px; }
 .facts > div { padding: 11px 0; border-bottom: 1px solid var(--line); min-width: 0; }
 .facts dt { font-size: 13px; color: var(--muted); }
 .facts dd { margin: 2px 0 0; font-size: 15px; overflow-wrap: anywhere; }
-.dark-rows > div { display: flex; justify-content: space-between; gap: 16px; padding: 11px 0; border-top: 1px solid var(--navy-line); }
-.dark-rows > div > :first-child { color: var(--navy-muted); flex: none; }
-.dark-rows > div > :last-child { text-align: right; overflow-wrap: anywhere; }
+.rows > div { display: flex; justify-content: space-between; gap: 16px; padding: 11px 0; border-top: 1px solid var(--line); }
+.rows > div > :first-child { color: var(--muted); flex: none; }
+.rows > div > :last-child { text-align: right; overflow-wrap: anywhere; }
 
 pre { margin: 0; padding: 12px 14px; background: var(--page); border-radius: 7px; overflow-x: auto; font: 13px/1.6 Consolas, 'Courier New', monospace; }
 details > summary { cursor: pointer; }

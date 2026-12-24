@@ -11,6 +11,7 @@ const route = useRoute()
   <RouterView v-if="route.meta.open" />
   <template v-else-if="route.matched.length">
     <AppHeader />
+    <div id="trail" />
     <main id="main" class="page" tabindex="-1">
       <!-- Another task on the same page starts afresh -->
       <RouterView :key="route.path" />

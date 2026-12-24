@@ -29,7 +29,7 @@ const VERSIONS: { version: string; note: string; groups: [string, string[]][] }[
       </section>
     </div>
     <div class="side">
-      <section class="card dark"><h2>升级到 3.0.0 之前</h2><ul><li>主节点和工作节点都要安装 .NET 10 运行环境</li><li>引用 ScheduleMaster 包的任务程序要改为 .NET 10</li><li>Oracle 需要 19c 或更高版本</li><li>工作节点的容器端口从 80 改为 8080</li></ul></section>
+      <section class="card pale"><h2>升级到 3.0.0 之前</h2><ul><li>主节点和工作节点都要安装 .NET 10 运行环境</li><li>引用 ScheduleMaster 包的任务程序要改为 .NET 10</li><li>Oracle 需要 19c 或更高版本</li><li>工作节点的容器端口从 80 改为 8080</li></ul></section>
     </div>
   </div>
 </template>
@@ -39,5 +39,5 @@ const VERSIONS: { version: string; note: string; groups: [string, string[]][] }[
 .title h2 { font: 700 26px/1.3 var(--num); }
 h3 { margin: 20px 0 6px; font-size: 15px; }
 ul { margin: 0; padding-left: 20px; font-size: 15px; line-height: 1.8; }
-.dark ul { margin-top: 12px; font-size: 14px; }
+.pale ul { margin-top: 12px; font-size: 14px; }
 </style>

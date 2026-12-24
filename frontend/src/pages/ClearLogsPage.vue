@@ -6,6 +6,7 @@ import { LOG_TABS } from '../lib/format'
 import { dateText, DAY, now, parse, startOfDay } from '../lib/time'
 import { useErrors, useLoad } from '../lib/use'
 import FormField from '../ui/FormField.vue'
+import TrailBar from '../ui/TrailBar.vue'
 
 const PRESETS = [['week', '一周前'], ['1', '一月前'], ['3', '三月前'], ['6', '半年前'], ['12', '一年前'], ['24', '两年前'], ['custom', '自定义']] as const
 const { data } = useLoad(api.taskOptions)
@@ -58,7 +59,8 @@ async function submit() {
 </script>
 
 <template>
-  <div class="head"><div><RouterLink to="/logs">系统日志</RouterLink><h1>清理日志</h1></div></div>
+  <TrailBar :up="[['系统日志', '/logs']]" at="清理日志" />
+  <div class="head"><h1>清理日志</h1></div>
   <div class="split">
     <form class="card stack wide" novalidate @submit.prevent="submit">
       <div class="grid-2">

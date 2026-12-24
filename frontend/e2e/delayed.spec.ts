@@ -69,7 +69,7 @@ test('延时任务：立即执行、失败、作废、重置', async ({ page, re
   await dialog(page).getByRole('button', { name: '立即执行' }).click()
   await expect(toast(page, '回调成功')).toBeVisible()
   await expect(page.getByRole('heading', { name: '回调成功' })).toBeVisible()
-  await expect(page.locator('ol').first()).toContainText('手动执行')
+  await expect(page.locator('main ol').first()).toContainText('手动执行')
   target.ok = false
   expect(id).toBeTruthy()
 })

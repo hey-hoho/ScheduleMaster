@@ -10,6 +10,7 @@ import { useLoad } from '../lib/use'
 import EventLine, { type Event } from '../ui/EventLine.vue'
 import LoadState from '../ui/LoadState.vue'
 import StatusTag from '../ui/StatusTag.vue'
+import TrailBar from '../ui/TrailBar.vue'
 import NotFoundPage from './NotFoundPage.vue'
 
 const id = useRoute().params.id as string
@@ -45,10 +46,11 @@ const events = computed<Event[]>(() => {
 
 <template>
   <NotFoundPage v-if="missing" />
-  <template v-else-if="!data"><h1>延时任务详情</h1><section class="card"><LoadState :message="message" @retry="reload()" /></section></template>
+  <template v-else-if="!data"><TrailBar :up="[['延时任务', '/delayed']]" at="延时任务详情" /><h1>延时任务详情</h1><section class="card"><LoadState :message="message" @retry="reload()" /></section></template>
   <template v-else>
+    <TrailBar :up="[['延时任务', '/delayed']]" :at="data.topic" />
     <div class="head">
-      <div><RouterLink to="/delayed">延时任务</RouterLink><h1>{{ data.topic }}</h1><p class="lead">业务关键字 {{ data.contentKey }}，来自{{ data.sourceApp }}</p></div>
+      <div><h1>{{ data.topic }}</h1><p class="lead">业务关键字 {{ data.contentKey }}，来自{{ data.sourceApp }}</p></div>
       <div class="row">
         <button v-if="data.status === DelayedStatus.ready || data.status === DelayedStatus.created" type="button" class="btn" @click="actions.void(data)">作废</button>
         <button v-if="data.status !== DelayedStatus.ready" type="button" class="btn" @click="actions.reset(data)">重置</button>

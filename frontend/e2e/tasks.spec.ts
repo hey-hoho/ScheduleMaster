@@ -14,7 +14,7 @@ test('HTTP 任务：创建、运行、看日志、暂停、停止、编辑、删
   await expect(page.getByText('请填写请求地址')).toBeVisible()
   await expect(page.getByLabel('任务名称')).toBeFocused()
 
-  const words = page.locator('.words')
+  const words = page.locator('.preview [aria-live]')
   await page.getByRole('button', { name: '每隔几分钟' }).click()
   await page.getByLabel('间隔分钟数').selectOption('10')
   await expect(page.getByLabel('Cron 表达式')).toHaveValue('0 0/10 * * * ?')
@@ -188,7 +188,7 @@ test('只运行一次的任务，运行成功后触发后置任务', async ({ pa
   // The clock of the page follows the master
   const at = await page.evaluate(() => { const d = new Date(Date.now() + 8000); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 19) })
   await page.locator('.sentence').getByLabel('运行时间').fill(at)
-  await expect(page.locator('.words')).toContainText('运行一次')
+  await expect(page.locator('.preview [aria-live]')).toContainText('运行一次')
   await page.getByLabel('请求地址').fill(`${TARGET}/ok?once`)
   await page.getByLabel('后置任务').selectOption({ label: after })
   await expect(page.locator('.chosen')).toContainText(after)

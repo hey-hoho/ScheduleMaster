@@ -20,7 +20,7 @@ defineEmits<{ close: [] }>()
 
 <style scoped>
 .alert { display: flex; gap: 12px; align-items: flex-start; border-radius: 8px; padding: 14px 16px; background: #e3eafb; }
-.warn { background: #fff1c2; }
+.warn { background: var(--pale); }
 .err { background: #fbe3df; }
 .ok { background: #ddf0f4; }
 .body { flex: 1 1 auto; min-width: 0; display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: center; justify-content: space-between; }

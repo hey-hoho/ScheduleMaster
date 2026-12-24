@@ -13,6 +13,7 @@ import EventLine, { type Event } from '../ui/EventLine.vue'
 import LoadState from '../ui/LoadState.vue'
 import PagerBar from '../ui/PagerBar.vue'
 import StatusTag from '../ui/StatusTag.vue'
+import TrailBar from '../ui/TrailBar.vue'
 import NotFoundPage from './NotFoundPage.vue'
 
 const id = useRoute().params.id as string
@@ -113,8 +114,9 @@ async function enlarge(log: Log) {
 <template>
   <NotFoundPage v-if="task.missing.value" />
   <template v-else>
+    <TrailBar :up="[['任务列表', '/tasks'], [view?.title ?? '任务详情', `/tasks/${id}`]]" at="运行日志" />
     <div class="head">
-      <div><RouterLink :to="`/tasks/${id}`">任务详情</RouterLink><h1>{{ view ? `${view.title}的运行日志` : '运行日志' }}</h1></div>
+      <h1>{{ view ? `${view.title}的运行日志` : '运行日志' }}</h1>
       <div v-if="view" class="row">
         <button v-if="view.status === TaskStatus.running" type="button" class="btn" @click="actions.pause(view)">暂停任务</button>
         <button v-if="view.status === TaskStatus.running" type="button" class="btn primary" @click="actions.run(view)">立即运行</button>
