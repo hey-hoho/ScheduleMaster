@@ -72,6 +72,8 @@ This release moves the platform to .NET 10, fixes the long-standing package relo
 - AES decryption cut off long strings.
 - The worker's configuration refresh could fail when it ran before the app had started.
 - An HTTP task or a delayed task callback was recorded as failed when the response had no `Content-Type`, although it had succeeded.
+- On MySQL and Oracle a task that was running when the database connection stopped answering never ran again until the worker was restarted. Every database call now ends, after 40 seconds at the latest unless the connection string allows a longer timeout.
+- A task that had run without an error was reported as failed when its result could not be saved.
 - A one-time task without a start time ran again whenever the master or a worker restarted.
 - Running a task by hand cleared its next run time.
 - A delayed task that was cancelled, or already called back by hand, could still call back from a worker that had missed the request.

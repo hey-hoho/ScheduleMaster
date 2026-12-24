@@ -1,6 +1,7 @@
 ﻿using Hos.ScheduleMaster.Core.Common;
 using Hos.ScheduleMaster.Core.Models;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 using System.ComponentModel.DataAnnotations.Schema;
 using System.Reflection;
 
@@ -185,6 +186,10 @@ namespace Hos.ScheduleMaster.Core.EntityFramework
             return missing.Count;
         }
 
+        //PostgreSQL and SQL Server end a call on a connection that hangs by themselves
+        private static readonly CallTimeoutInterceptor MySqlTimeout = new CallTimeoutInterceptor(limitRows: false);
+        internal static readonly CallTimeoutInterceptor OracleTimeout = new CallTimeoutInterceptor(limitRows: true);
+
         /// <summary>
         /// Configure the database provider
         /// </summary>
@@ -203,11 +208,13 @@ namespace Hos.ScheduleMaster.Core.EntityFramework
                     builder.UseNpgsql(conn);
                     break;
                 case DbProvider.Oracle:
-                    builder.UseOracle(conn, b => b.UseOracleSQLCompatibility(GetOracleCompatibility(ver)));
+                    //The other drivers have this timeout by default
+                    builder.UseOracle(conn, b => b.UseOracleSQLCompatibility(GetOracleCompatibility(ver)).CommandTimeout(30)).AddInterceptors(OracleTimeout)
+                        .ReplaceService<IRelationalTransactionFactory, OracleTransactionFactoryWithTimeout>();
                     break;
                 case DbProvider.MySQL:
                 default:
-                    builder.UseMySQL(NormalizeMySqlConnectionString(conn));
+                    builder.UseMySQL(NormalizeMySqlConnectionString(conn)).AddInterceptors(MySqlTimeout);
                     break;
             }
             return builder;

@@ -35,6 +35,19 @@ namespace Hos.ScheduleMaster.Core.Models
 			optionsBuilder.UseDatabase();
 		}
 
+		/// <summary>
+		/// The connection of a call that was given up is still in use. It is closed when that call ends, and nothing else needs to be disposed.
+		/// </summary>
+		public override void Dispose()
+		{
+			if (!CallTimeoutInterceptor.IsAbandoned(this)) base.Dispose();
+		}
+
+		public override ValueTask DisposeAsync()
+		{
+			return CallTimeoutInterceptor.IsAbandoned(this) ? ValueTask.CompletedTask : base.DisposeAsync();
+		}
+
 		protected override void OnModelCreating(ModelBuilder modelBuilder)
 		{
             base.OnModelCreating(modelBuilder);		

@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Linq;
+using Hos.ScheduleMaster.Core.Log;
 using Hos.ScheduleMaster.Core.Models;
 using Microsoft.EntityFrameworkCore;
 
@@ -29,12 +30,20 @@ namespace Hos.ScheduleMaster.QuartzHost.HosLock
             {
                 //Let EF generate the SQL so each database provider handles differences such as table name casing and Guid storage format (hand-written SQL does not match on Oracle)
                 //Leave the lock alone if it was released in the meantime and another process holds it now
-                _dbContext.ScheduleLocks
-                    .Where(x => x.ScheduleId == _key && x.LockedNode == _owner)
-                    .ExecuteUpdate(s => s
-                        .SetProperty(x => x.Status, 0)
-                        .SetProperty(x => x.LockedTime, (DateTime?)null)
-                        .SetProperty(x => x.LockedNode, (string)null));
+                try
+                {
+                    _dbContext.ScheduleLocks
+                        .Where(x => x.ScheduleId == _key && x.LockedNode == _owner)
+                        .ExecuteUpdate(s => s
+                            .SetProperty(x => x.Status, 0)
+                            .SetProperty(x => x.LockedTime, (DateTime?)null)
+                            .SetProperty(x => x.LockedNode, (string)null));
+                }
+                catch (Exception ex)
+                {
+                    //This process can take it again at the next run, and it is released when the node leaves
+                    LogHelper.Warn($"任务锁释放失败：{(ex.InnerException ?? ex).Message}", _key);
+                }
             }
         }
 

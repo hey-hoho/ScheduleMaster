@@ -78,7 +78,7 @@ namespace Hos.ScheduleMaster.QuartzHost.Common
                     //Run
                     OnExecuting(tctx);
 
-                    double elapsed = await _tracer.Complete(ScheduleRunResult.Success);
+                    double elapsed = await SaveResult(ScheduleRunResult.Success, traceId);
 
                     LogHelper.Info($"任务[{instance.Main.Title}]运行成功！用时{elapsed.ToString()}ms", _sid, traceId);
                     //Save the run result for triggering child tasks
@@ -86,14 +86,14 @@ namespace Hos.ScheduleMaster.QuartzHost.Common
                 }
                 catch (RunConflictException conflict)
                 {
-                    await _tracer.Complete(ScheduleRunResult.Conflict);
+                    await SaveResult(ScheduleRunResult.Conflict, traceId);
                     LogHelper.Warn($"任务[{instance.Main.Title}]{conflict.Message}。", _sid);
                     //Leave it to JobListener; it must not count as a successful run
                     throw new JobExecutionException(conflict, false);
                 }
                 catch (Exception e)
                 {
-                    await _tracer.Complete(ScheduleRunResult.Failed);
+                    await SaveResult(ScheduleRunResult.Failed, traceId);
 
                     LogHelper.Error($"任务\"{instance.Main.Title}\"运行失败！", e, _sid, traceId);
                     //Exceptions thrown here are caught in JobListener's JobWasExecuted event
@@ -104,6 +104,22 @@ namespace Hos.ScheduleMaster.QuartzHost.Common
                 {
                     OnExecuted(tctx);
                 }
+            }
+        }
+
+        /// <summary>
+        /// Without the database the record stays open, but that does not change how the run itself ended
+        /// </summary>
+        private async Task<double> SaveResult(ScheduleRunResult result, Guid traceId)
+        {
+            try
+            {
+                return await _tracer.Complete(result);
+            }
+            catch (Exception ex)
+            {
+                LogHelper.Error("任务的运行记录没有保存。", ex, _sid, traceId);
+                return _tracer.Elapsed;
             }
         }
 

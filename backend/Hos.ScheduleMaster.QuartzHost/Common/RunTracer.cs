@@ -84,6 +84,11 @@ namespace Hos.ScheduleMaster.QuartzHost.Common
             _stopwatch.Restart();
         }
 
+        /// <summary>
+        /// Milliseconds of the run
+        /// </summary>
+        public double Elapsed => Math.Round(_stopwatch.Elapsed.TotalMilliseconds, 3);
+
         public async Task<double> Complete(ScheduleRunResult result)
         {
             if (_traceId == Guid.Empty) return 0;
@@ -119,7 +124,7 @@ namespace Hos.ScheduleMaster.QuartzHost.Common
                         .SetProperty(x => x.LastUpdateTime, now));
             }
 
-            return Math.Round(_stopwatch.Elapsed.TotalMilliseconds, 3);
+            return Elapsed;
         }
     }
 }
