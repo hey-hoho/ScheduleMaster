@@ -5,6 +5,7 @@ import { api } from '../lib/api'
 import { ask } from '../lib/feedback'
 import { session } from '../lib/session'
 import { useErrors } from '../lib/use'
+import BackLink from '../ui/BackLink.vue'
 import FormField from '../ui/FormField.vue'
 
 const router = useRouter()
@@ -35,7 +36,7 @@ async function save() {
 </script>
 
 <template>
-  <div class="head"><h1>修改密码</h1><div class="row"><RouterLink class="btn" to="/">返回</RouterLink><button type="submit" form="password" class="btn primary">保存新密码</button></div></div>
+  <div class="head"><h1>修改密码</h1><div class="row"><BackLink to="/" /><button type="submit" form="password" class="btn primary">保存新密码</button></div></div>
   <div class="split">
     <form id="password" class="card wide" novalidate @submit.prevent="save">
       <div class="stack narrow">

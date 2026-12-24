@@ -6,6 +6,7 @@ import { waits } from '../lib/delayed'
 import { drop, toast } from '../lib/feedback'
 import { clockText, durationText, fromInput, fullText, MINUTE, now, parse, SECOND, toInput } from '../lib/time'
 import { useErrors, useLoad, useUnsaved } from '../lib/use'
+import BackLink from '../ui/BackLink.vue'
 import FormField from '../ui/FormField.vue'
 import KindIcon from '../ui/KindIcon.vue'
 import LoadState from '../ui/LoadState.vue'
@@ -75,7 +76,7 @@ async function save() {
   <TrailBar :up="[['延时任务', '/delayed']]" at="创建延时任务" />
   <div class="head">
     <h1>创建延时任务</h1>
-    <div class="row"><RouterLink class="btn" to="/delayed">返回</RouterLink><button v-if="data" type="submit" form="delayed" class="btn primary" :aria-disabled="saving"><KindIcon v-if="saving" kind="load" :size="16" />保存任务</button></div>
+    <div class="row"><BackLink to="/delayed" /><button v-if="data" type="submit" form="delayed" class="btn primary" :aria-disabled="saving"><KindIcon v-if="saving" kind="load" :size="16" />保存任务</button></div>
   </div>
   <section v-if="!data" class="card"><LoadState :message="message" @retry="reload()" /></section>
   <div v-else class="split">
@@ -124,10 +125,10 @@ async function save() {
 </template>
 
 <style scoped>
-.sentence { background: var(--page); border-radius: 8px; padding: 18px 22px; font-size: 24px; line-height: 1.6; font-weight: 700; }
-.sentence span { border-bottom: 4px solid var(--yellow); }
+.sentence { background: var(--page); border-radius: 8px; padding: 12px 16px; font-size: 18px; line-height: 1.6; font-weight: 700; }
+.sentence span { border-bottom: 3px solid var(--yellow); }
 ol { list-style: none; margin: 8px 0 0; padding: 0; }
-li { padding: 12px 0; }
+li { padding: 8px 0; }
 li + li { border-top: 1px solid var(--line); }
 li strong { display: block; }
 li span { color: var(--muted); }

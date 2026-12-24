@@ -20,24 +20,20 @@ const VERSIONS: { version: string; note: string; groups: [string, string[]][] }[
 </script>
 
 <template>
-  <div class="head"><h1>新变化</h1><RouterLink class="btn" to="/about">关于产品</RouterLink></div>
-  <div class="split">
-    <div class="wide">
-      <section v-for="v in VERSIONS" :key="v.version" class="card">
-        <div class="title"><h2>{{ v.version }}</h2><span class="muted">{{ v.note }}</span></div>
-        <template v-for="[name, lines] in v.groups" :key="name"><h3>{{ name }}</h3><ul><li v-for="x in lines" :key="x">{{ x }}</li></ul></template>
-      </section>
-    </div>
-    <div class="side">
-      <section class="card pale"><h2>升级到 3.0.0 之前</h2><ul><li>主节点和工作节点都要安装 .NET 10 运行环境</li><li>引用 ScheduleMaster 包的任务程序要改为 .NET 10</li><li>Oracle 需要 19c 或更高版本</li><li>工作节点的容器端口从 80 改为 8080</li></ul></section>
-    </div>
-  </div>
+  <section class="before"><h3>升级到 3.0.0 之前</h3><ul><li>主节点和工作节点都要安装 .NET 10 运行环境</li><li>引用 ScheduleMaster 包的任务程序要改为 .NET 10</li><li>Oracle 需要 19c 或更高版本</li><li>工作节点的容器端口从 80 改为 8080</li></ul></section>
+  <section v-for="v in VERSIONS" :key="v.version" class="version">
+    <div class="title"><h3>{{ v.version }}</h3><span class="muted">{{ v.note }}</span></div>
+    <template v-for="[name, lines] in v.groups" :key="name"><h4>{{ name }}</h4><ul><li v-for="x in lines" :key="x">{{ x }}</li></ul></template>
+  </section>
 </template>
 
 <style scoped>
+.before { background: var(--pale); border-radius: 8px; padding: 12px 16px; }
+.before h3 { margin: 0 0 4px; font-size: 15px; }
+.version { padding-top: 16px; }
+.version + .version { margin-top: 16px; border-top: 1px solid var(--line); }
 .title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 12px; }
-.title h2 { font: 700 26px/1.3 var(--num); }
-h3 { margin: 20px 0 6px; font-size: 15px; }
-ul { margin: 0; padding-left: 20px; font-size: 15px; line-height: 1.8; }
-.pale ul { margin-top: 12px; font-size: 14px; }
+.title h3 { margin: 0; font: 700 20px/1.3 var(--num); }
+h4 { margin: 10px 0 2px; font-size: 14px; }
+ul { margin: 0; padding-left: 20px; line-height: 1.8; }
 </style>

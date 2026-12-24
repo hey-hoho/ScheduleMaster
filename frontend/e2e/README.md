@@ -31,4 +31,4 @@ To test several databases at once, start one master with its workers for each an
 
 ## Screenshots
 
-`pages.spec.ts` opens every page at desktop and phone size and saves it to `e2e/screenshots/desktop` and `e2e/screenshots/mobile`. Git ignores them.
+`pages.spec.ts` opens every page at desktop, wide screen and phone size and saves it to `e2e/screenshots/desktop`, `e2e/screenshots/wide` and `e2e/screenshots/mobile`. Git ignores them.

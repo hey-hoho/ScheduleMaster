@@ -144,8 +144,8 @@ const topics = computed(() => {
 .ruler div { position: relative; height: 22px; font-family: var(--num); font-size: 13px; font-weight: 600; color: var(--muted); }
 .ruler div span { position: absolute; white-space: nowrap; }
 .ruler .now { background: var(--yellow); color: var(--navy); padding: 0 8px; }
-.marks { position: relative; height: 46px; }
-.marks a { position: absolute; top: 9px; height: 28px; border-left: 3px solid var(--navy); padding-left: 7px; line-height: 28px; font: 600 13px/28px var(--num); white-space: nowrap; color: var(--navy); text-decoration: none; }
+.marks { position: relative; height: 40px; }
+.marks a { position: absolute; top: 6px; height: 28px; border-left: 3px solid var(--navy); padding-left: 7px; line-height: 28px; font: 600 13px/28px var(--num); white-space: nowrap; color: var(--navy); text-decoration: none; }
 .marks a:hover { background: #fff4cc; z-index: 1; }
 .center { justify-content: center; }
 </style>

@@ -12,7 +12,7 @@ function run(item: Toast) {
 <template>
   <div class="toasts" role="status" aria-live="polite">
     <div v-for="t in toasts" :key="t.id" class="toast" :data-kind="t.kind" @mouseenter="hold(t)" @mouseleave="arm(t)" @focusin="hold(t)" @focusout="arm(t)">
-      <KindIcon :kind="t.kind" :size="26" />
+      <KindIcon :kind="t.kind" :size="24" />
       <div class="body">
         <strong>{{ t.title }}</strong>
         <span v-if="t.text">{{ t.text }}</span>
@@ -26,7 +26,7 @@ function run(item: Toast) {
 <style scoped>
 .toasts {
   /* Below the buttons at the top of a page */
-  position: fixed; top: 172px; right: 24px; z-index: 60; width: 380px; max-width: calc(100% - 32px);
+  position: fixed; top: 164px; right: var(--edge); z-index: 60; width: 380px; max-width: calc(100% - 32px);
   display: flex; flex-direction: column; gap: 10px; pointer-events: none;
 }
 .toast {
@@ -34,7 +34,7 @@ function run(item: Toast) {
   padding: 14px 12px 14px 16px; box-shadow: 0 8px 24px rgba(20, 34, 79, 0.2); pointer-events: auto; animation: in 0.2s ease-out;
 }
 .body { flex: 1; min-width: 0; padding-top: 2px; overflow-wrap: anywhere; }
-.body strong { display: block; font-size: 15px; }
+.body strong { display: block; }
 .body span { display: block; font-size: 13px; color: var(--muted); }
 .action { flex: none; height: 28px; border: 0; background: transparent; padding: 0 6px; color: var(--link); font-weight: 700; }
 @keyframes in { from { transform: translateX(24px); } }

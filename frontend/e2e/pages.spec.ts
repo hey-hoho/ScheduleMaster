@@ -1,5 +1,5 @@
-import { call, expect, fits, fromNow, removeTask, runResult, shoot, taskForm, test, unique } from './fixtures'
-import { TARGET } from './env'
+import { call, dialog, expect, fits, fromNow, removeTask, runResult, shoot, taskForm, test, unique } from './fixtures'
+import { SHOTS, TARGET } from './env'
 
 /** Opens every page with data in it, checks its heading and layout, and takes the pictures */
 const made = { tasks: [] as string[], delayed: [] as string[], user: 0 }
@@ -68,12 +68,10 @@ const PAGES: [name: string, path: () => string, heading: RegExp][] = [
   ['18-编辑用户', () => `/users/${made.user}`, /^编辑用户$/],
   ['19-系统设置', () => '/settings', /^系统设置$/],
   ['20-修改密码', () => '/password', /^修改密码$/],
-  ['21-关于产品', () => '/about', /^关于产品$/],
-  ['22-新变化', () => '/changes', /^新变化$/],
   ['23-找不到页面', () => '/no/such/page', /^找不到这个页面$/],
 ]
 
-for (const [size, folder, viewport] of [['桌面', 'desktop', { width: 1440, height: 900 }], ['手机', 'mobile', { width: 390, height: 844 }]] as const) {
+for (const [size, folder, viewport] of [['桌面', 'desktop', { width: 1440, height: 900 }], ['宽屏', 'wide', { width: 1920, height: 1080 }], ['手机', 'mobile', { width: 390, height: 844 }]] as const) {
   test(`${size}上每个页面都能打开，内容不超出屏幕`, async ({ page }) => {
     test.setTimeout(180_000)
     await page.setViewportSize(viewport)
@@ -87,6 +85,15 @@ for (const [size, folder, viewport] of [['桌面', 'desktop', { width: 1440, hei
         await shoot(page, `${folder}/${name}`)
         await fits(page)
       })
+    }
+    await page.goto('/')
+    for (const [name, title] of [['21-关于产品', '关于产品'], ['22-新变化', '新变化']] as const) {
+      await page.getByLabel(/的账号菜单$/).click()
+      await page.getByRole('button', { name: title }).click()
+      await expect(dialog(page).getByRole('heading', { level: 2 })).toHaveText(title)
+      await page.screenshot({ path: `${SHOTS}/${folder}/${name}.png`, animations: 'disabled' })
+      await fits(page)
+      await dialog(page).getByRole('button', { name: '关闭' }).last().click()
     }
   })
 

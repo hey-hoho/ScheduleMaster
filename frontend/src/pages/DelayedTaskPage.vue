@@ -7,6 +7,7 @@ import { dueText, useDelayedActions } from '../lib/delayed'
 import { splitLog } from '../lib/format'
 import { clockText, dateText, durationText, parse } from '../lib/time'
 import { useLoad } from '../lib/use'
+import BackLink from '../ui/BackLink.vue'
 import EventLine, { type Event } from '../ui/EventLine.vue'
 import LoadState from '../ui/LoadState.vue'
 import StatusTag from '../ui/StatusTag.vue'
@@ -38,7 +39,7 @@ const events = computed<Event[]>(() => {
     { time: time(t.createTime), title: '任务创建', text: `延迟 ${t.delayTimeSpan} 秒` },
     ...t.logs.map((log) => {
       const [title, why] = splitLog(log.message)
-      return { time: time(log.time), title, text: [log.node && `节点 ${log.node}`, why].filter(Boolean).join('，'), bad: log.category === LogCategory.error }
+      return { time: time(log.time), title, text: [log.node && `节点 ${log.node}`, why].filter(Boolean).join('，'), bad: log.category === LogCategory.error, good: /执行成功。?$/.test(title) }
     }),
   ]
 })
@@ -46,12 +47,13 @@ const events = computed<Event[]>(() => {
 
 <template>
   <NotFoundPage v-if="missing" />
-  <template v-else-if="!data"><TrailBar :up="[['延时任务', '/delayed']]" at="延时任务详情" /><h1>延时任务详情</h1><section class="card"><LoadState :message="message" @retry="reload()" /></section></template>
+  <template v-else-if="!data"><TrailBar :up="[['延时任务', '/delayed']]" at="延时任务详情" /><div class="head"><h1>延时任务详情</h1><BackLink to="/delayed" /></div><section class="card"><LoadState :message="message" @retry="reload()" /></section></template>
   <template v-else>
     <TrailBar :up="[['延时任务', '/delayed']]" :at="data.topic" />
     <div class="head">
       <div><h1>{{ data.topic }}</h1><p class="lead">业务关键字 {{ data.contentKey }}，来自{{ data.sourceApp }}</p></div>
       <div class="row">
+        <BackLink to="/delayed" />
         <button v-if="data.status === DelayedStatus.ready || data.status === DelayedStatus.created" type="button" class="btn" @click="actions.void(data)">作废</button>
         <button v-if="data.status !== DelayedStatus.ready" type="button" class="btn" @click="actions.reset(data)">重置</button>
         <button v-if="data.status !== DelayedStatus.voided && data.status !== DelayedStatus.done" type="button" class="btn primary" @click="actions.execute(data)">立即执行</button>
@@ -59,7 +61,7 @@ const events = computed<Event[]>(() => {
     </div>
     <div class="split">
       <section class="card main">
-        <div class="title"><img :src="crab" alt="" class="crab" :class="{ failed: data.status === DelayedStatus.failed, offline: data.status === DelayedStatus.voided }" width="68" height="68" /><div><h2>{{ heading[0] }}</h2><p>{{ heading[1] }}</p></div></div>
+        <div class="title"><img :src="crab" alt="" class="crab" :class="{ failed: data.status === DelayedStatus.failed, offline: data.status === DelayedStatus.voided }" width="56" height="56" /><div><h2>{{ heading[0] }}</h2><p>{{ heading[1] }}</p></div></div>
         <EventLine :events="events" />
       </section>
       <div class="side">
@@ -86,10 +88,10 @@ const events = computed<Event[]>(() => {
 
 <style scoped>
 .main { flex: 1.25 1 540px; }
-.title { display: flex; gap: 18px; align-items: center; padding-bottom: 22px; }
+.title { display: flex; gap: 14px; align-items: center; padding-bottom: 16px; }
 .title img { flex: none; }
-.title h2 { font-size: 24px; line-height: 1.35; }
-.title p { margin-top: 2px; font-size: 15px; }
+.title h2 { font-size: 18px; line-height: 1.35; }
+.title p { margin-top: 2px; }
 .facts { margin-top: 8px; grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr)); }
 .full { grid-column: 1 / -1; }
 .body { font-family: Consolas, monospace; font-size: 13px; white-space: pre-wrap; }

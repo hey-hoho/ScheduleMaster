@@ -6,6 +6,7 @@ import { copy } from '../lib/feedback'
 import { dayPercent, hasRunsToday, onceText, ruleText, typeText, useTaskActions, vShowNow } from '../lib/tasks'
 import { clockText, distanceText, now, parse, spokenText } from '../lib/time'
 import { useLoad } from '../lib/use'
+import BackLink from '../ui/BackLink.vue'
 import InlineAlert from '../ui/InlineAlert.vue'
 import LoadState from '../ui/LoadState.vue'
 import RunStrip from '../ui/RunStrip.vue'
@@ -41,7 +42,7 @@ const { remove: removeTask } = useTaskActions(() => router.push('/tasks'))
   <NotFoundPage v-if="missing" />
   <template v-else-if="!data || !v">
     <TrailBar :up="[['任务列表', '/tasks']]" at="任务详情" />
-    <h1>任务详情</h1>
+    <div class="head"><h1>任务详情</h1><BackLink to="/tasks" /></div>
     <section class="card"><LoadState :message="message" @retry="reload()" /></section>
   </template>
   <template v-else>
@@ -49,6 +50,7 @@ const { remove: removeTask } = useTaskActions(() => router.push('/tasks'))
     <div class="head">
       <div><h1>{{ v.title }}</h1><p class="lead">{{ lead }}</p></div>
       <div class="row">
+        <BackLink to="/tasks" />
         <RouterLink class="btn" :to="`/tasks/${id}/logs`">运行日志</RouterLink>
         <template v-if="v.status === TaskStatus.running">
           <button type="button" class="btn" @click="actions.pause(v)">暂停</button>
@@ -75,7 +77,7 @@ const { remove: removeTask } = useTaskActions(() => router.push('/tasks'))
       <div v-if="hasRunsToday(v.today)" v-show-now class="scroll">
         <div class="day">
           <div class="hours"><span v-for="h in HOURS" :key="h" :style="{ left: `${(h / 24) * 100}%` }">{{ String(h).padStart(2, '0') }}:00</span></div>
-          <div class="strip"><RunStrip :today="v.today" :height="56" :label="`${v.title}今天的运行时刻`" /></div>
+          <div class="strip"><RunStrip :today="v.today" :height="44" :label="`${v.title}今天的运行时刻`" /></div>
           <i :style="{ left: dayPercent() }" /><b :style="now % 86400000 > 79200000 ? { right: `calc(100% - ${dayPercent()})` } : { left: dayPercent() }">现在 {{ clockText(now) }}</b>
         </div>
       </div>
@@ -126,7 +128,7 @@ const { remove: removeTask } = useTaskActions(() => router.push('/tasks'))
           <h2>运行情况</h2>
           <div class="rows">
             <div><span>累计运行</span><span><strong class="total">{{ v.runCount.toLocaleString('en-US') }}</strong> 次</span></div>
-            <div><span>上次运行</span><span>{{ v.lastRun ? `${spokenText(parse(v.lastRun)!)}，${RESULT[v.lastResult ?? 0] ?? ''}` : '从未运行' }}</span></div>
+            <div><span>上次运行</span><span v-if="v.lastRun">{{ spokenText(parse(v.lastRun)!) }}<template v-if="RESULT[v.lastResult ?? 0]">，<b :class="{ good: v.lastResult === RunResult.success, bad: v.lastResult === RunResult.failed }">{{ RESULT[v.lastResult ?? 0] }}</b></template></span><span v-else>从未运行</span></div>
             <div><span>下次运行</span><span>{{ v.nextRun ? spokenText(parse(v.nextRun)!) : '未安排' }}</span></div>
             <div><span>执行节点</span><span>{{ v.workers.join('、') || '没有执行节点' }}</span></div>
           </div>
@@ -150,9 +152,12 @@ const { remove: removeTask } = useTaskActions(() => router.push('/tasks'))
 .hours span { position: absolute; }
 .strip { background: var(--page); margin-top: 6px; }
 .day i { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--navy); }
-.day b { position: absolute; top: 0; background: var(--yellow); font-family: var(--num); line-height: 24px; padding: 0 10px; white-space: nowrap; }
-.facts, .rows { margin-top: 8px; }
+.day b { position: absolute; top: 0; background: var(--yellow); font-family: var(--num); font-size: 13px; line-height: 22px; padding: 0 8px; white-space: nowrap; }
+.facts, .rows { margin-top: 6px; }
 .facts .link { padding: 0 6px; }
-.sub { margin: 20px 0 8px; }
-.total { font-family: var(--num); font-size: 22px; }
+.sub { margin: 16px 0 6px; }
+.rows b { font-weight: 500; }
+.rows .good { color: var(--good-text); }
+.rows .bad { color: var(--danger); font-weight: 700; }
+.total { font-family: var(--num); font-size: 18px; }
 </style>

@@ -63,7 +63,7 @@ const heading = computed(() => {
         <table class="table" style="min-width: 1180px">
           <thead>
             <tr>
-              <th scope="col" style="width: 15%">任务</th><th scope="col" style="width: 13%">运行规则</th><th scope="col" style="width: 20%">今天 00:00 至 24:00</th>
+              <th scope="col" style="width: 18%">任务</th><th scope="col" style="width: 13%">运行规则</th><th scope="col" style="width: 17%">今天 00:00 至 24:00</th>
               <th scope="col" style="width: 9%">上次运行</th><th scope="col" style="width: 9%">下次运行</th><th scope="col" class="right" style="width: 7%">运行次数</th>
               <th scope="col" style="width: 8%">状态</th><th scope="col" class="right" style="width: 19%">操作</th>
             </tr>
@@ -73,7 +73,7 @@ const heading = computed(() => {
               <th scope="row"><RouterLink class="name" :to="`/tasks/${t.id}`">{{ t.title }}</RouterLink><span class="small">{{ typeText(t.metaType) }}，{{ t.workers.join('、') || '没有执行节点' }}</span></th>
               <td><span class="block">{{ ruleText(t) }}</span><span class="small" :class="{ cron: t.runLoop }">{{ t.runLoop ? t.cron : onceText(t) }}</span></td>
               <td>
-                <div v-if="hasRunsToday(t.today)" class="strip"><RunStrip dense :today="t.today" :height="34" :label="`${t.title}今天的运行时刻`" /><i :style="{ left: dayPercent() }" /></div>
+                <div v-if="hasRunsToday(t.today)" class="strip"><RunStrip dense :today="t.today" :height="28" :label="`${t.title}今天的运行时刻`" /><i :style="{ left: dayPercent() }" /></div>
                 <span v-else class="muted">今天不运行</span>
               </td>
               <td>
@@ -109,7 +109,6 @@ const heading = computed(() => {
 </template>
 
 <style scoped>
-.card { padding-top: 20px; }
 .strip { position: relative; background: var(--page); }
 .strip i { position: absolute; top: -4px; bottom: -4px; width: 3px; background: var(--yellow); outline: 1px solid var(--navy); }
 .failed { display: block; color: var(--danger); font-size: 13px; font-weight: 700; }

@@ -70,5 +70,5 @@ async function remove(u: User) {
 <style scoped>
 .top { padding-bottom: 12px; color: var(--muted); }
 .top label { display: flex; align-items: center; gap: 8px; white-space: nowrap; max-width: 100%; }
-.top .input { width: 220px; height: 40px; color: var(--navy); }
+.top .input { width: 220px; height: var(--button); color: var(--navy); }
 </style>

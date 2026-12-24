@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { api } from '../lib/api'
 import { toast } from '../lib/feedback'
 import { useErrors, useLoad, useUnsaved } from '../lib/use'
+import BackLink from '../ui/BackLink.vue'
 import FormField from '../ui/FormField.vue'
 import LoadState from '../ui/LoadState.vue'
 import TrailBar from '../ui/TrailBar.vue'
@@ -43,7 +44,7 @@ async function save() {
   <NotFoundPage v-if="missing || data?.type === 'master'" />
   <template v-else>
     <TrailBar :up="[['节点管理', '/nodes']]" at="编辑节点" />
-    <div class="head"><h1>编辑节点</h1><div class="row"><RouterLink class="btn" to="/nodes">返回</RouterLink><button v-if="data" type="submit" form="node" class="btn primary">保存节点</button></div></div>
+    <div class="head"><h1>编辑节点</h1><div class="row"><BackLink to="/nodes" /><button v-if="data" type="submit" form="node" class="btn primary">保存节点</button></div></div>
     <section v-if="!data" class="card"><LoadState :message="message" @retry="reload()" /></section>
     <div v-else class="split">
       <form id="node" class="card wide" novalidate @submit.prevent="save">
@@ -69,7 +70,7 @@ async function save() {
 
 <style scoped>
 .split > .card.side { gap: 0; }
-.text { padding: 24px; }
-p { margin-top: 8px; }
+.text { padding: 20px; }
+p { margin-top: 6px; }
 .sand { height: 48px; background: var(--sand); }
 </style>

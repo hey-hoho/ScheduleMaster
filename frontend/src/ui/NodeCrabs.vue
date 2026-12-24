@@ -33,7 +33,7 @@ function text(n: NodeView) {
 <style scoped>
 .beach { display: flex; flex-wrap: wrap; padding-top: 24px; }
 .spot { flex: 1 1 130px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; text-align: center; min-width: 0; }
-.sand { width: 100%; background: var(--sand); padding: 14px 8px 24px; min-height: 92px; overflow-wrap: anywhere; font-size: 13px; }
-.sand strong { display: block; font-family: var(--num); font-size: 18px; font-weight: 600; }
+.sand { width: 100%; background: var(--sand); padding: 10px 8px 18px; min-height: 78px; overflow-wrap: anywhere; font-size: 13px; }
+.sand strong { display: block; font-family: var(--num); font-size: 16px; font-weight: 600; }
 .lost { color: #a32a10; font-weight: 700; }
 </style>

@@ -102,14 +102,14 @@ async function submit() {
 .sea { flex: 1.4 1 480px; min-width: 0; background: var(--sea); display: flex; flex-direction: column; justify-content: space-between; }
 .text { padding: 48px 48px 24px; }
 .logo { height: 52px; width: auto; max-width: 100%; object-fit: contain; object-position: left; }
-.text p { margin-top: 32px; font-size: 40px; line-height: 1.35; font-weight: 700; }
+.text p { margin-top: 28px; font-size: 32px; line-height: 1.35; font-weight: 700; }
 /* The crab and the edge of the dark marks move with the same timing, so that the edge stays under the crab */
 .beach { --crab: 190px; --pad: 48px; --gap: 12px; --way: calc(100cqw - var(--crab) - 2 * var(--gap)); --edge: calc(var(--crab) / 2 + var(--gap) - var(--pad)); container-type: inline-size; padding-top: 46px; }
 .walker { position: relative; width: var(--crab); height: var(--crab); margin: 0 var(--gap) calc(var(--crab) * -0.11); transform: translateX(calc(var(--way) * 0.55)); animation: walk 9s cubic-bezier(0.3, 0.1, 0.7, 0.9) infinite alternate; }
 .walker img { display: block; width: 100%; height: 100%; transform-origin: 50% 90%; animation: step 0.36s ease-in-out infinite alternate; }
 /* The box leans from the left side of the crab to the right side on the way, so that it never leaves the beach */
 .lean { position: absolute; bottom: calc(100% + 2px); left: 55%; transform: translateX(-55%); animation: lean 9s cubic-bezier(0.3, 0.1, 0.7, 0.9) infinite alternate; }
-.said { display: block; background: #fff; color: var(--navy); border-radius: 18px; padding: 6px 16px; font-size: 16px; font-weight: 700; white-space: nowrap; transform-origin: 50% 100%; animation: said 2.8s ease-out both; }
+.said { display: block; background: #fff; color: var(--navy); border-radius: 18px; padding: 6px 16px; font-size: 14px; font-weight: 700; white-space: nowrap; transform-origin: 50% 100%; animation: said 2.8s ease-out both; }
 .air { position: absolute; left: 50%; border-radius: 50%; background: #fff; animation: said 2.8s ease-out both; }
 .air:nth-of-type(1) { width: 8px; height: 8px; top: 19%; margin-left: -5px; }
 .air:nth-of-type(2) { width: 13px; height: 13px; top: 6%; margin-left: -2px; animation-delay: 0.08s; }
@@ -128,13 +128,13 @@ async function submit() {
   .walker, .walker img, .passed, .lean { animation: none; }
   .said, .air { display: none; }
 }
-.hours { display: flex; justify-content: space-between; margin-top: 6px; font: 600 14px/1.5 var(--num); }
+.hours { display: flex; justify-content: space-between; margin-top: 6px; font: 600 13px/1.5 var(--num); }
 main { flex: 1 1 380px; min-width: 0; background: #fff; padding: 48px 32px; display: flex; justify-content: center; align-items: center; }
-form { width: 100%; max-width: 360px; display: flex; flex-direction: column; gap: 22px; }
-.go { height: 48px; font-size: 16px; }
+form { width: 100%; max-width: 360px; display: flex; flex-direction: column; gap: 18px; }
+.go { height: 44px; font-size: 15px; }
 @media (max-width: 899px) {
   .text { padding: 24px 24px 0; }
-  .text p { margin-top: 12px; font-size: 24px; }
+  .text p { margin-top: 12px; font-size: 20px; }
   .beach { --crab: 110px; --pad: 24px; }
   .said { padding: 5px 14px; font-size: 14px; }
   .sand { padding-block: 10px 14px; }

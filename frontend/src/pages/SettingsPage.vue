@@ -90,7 +90,7 @@ async function sendTest() {
   <section v-if="!data" class="card"><LoadState :message="message" title="设置加载失败" @retry="reload()" /></section>
   <div v-else class="split">
     <nav class="groups" aria-label="设置分组"><RouterLink v-for="g in GROUPS" :key="g.id" :to="`#${g.id}`" active-class="" exact-active-class="">{{ g.title }}</RouterLink></nav>
-    <form id="settings" class="form" novalidate autocomplete="off" @submit.prevent="save">
+    <form id="settings" class="form full" novalidate autocomplete="off" @submit.prevent="save">
       <section v-for="g in GROUPS" :id="g.id" :key="g.id" class="card" :aria-labelledby="`${g.id}-title`">
         <h2 :id="`${g.id}-title`">{{ g.title }}</h2>
         <div v-for="x in g.items" :key="x.key" class="setting">
@@ -116,10 +116,10 @@ async function sendTest() {
 
 <style scoped>
 .groups { flex: 0 0 180px; position: sticky; top: 16px; display: flex; flex-direction: column; gap: 4px; }
-.groups a { padding: 10px 14px; border-radius: 7px; color: var(--navy); text-decoration: none; font-weight: 500; }
+.groups a { padding: 8px 14px; border-radius: 7px; color: var(--navy); text-decoration: none; font-weight: 500; }
 .groups a:hover { background: #fff; }
-.form { flex: 1 1 540px; min-width: 0; display: flex; flex-direction: column; gap: 24px; }
-.setting { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 8px 24px; align-items: center; padding: 16px 0; border-top: 1px solid var(--line); }
+.form { flex: 1 1 540px; min-width: 0; display: flex; flex-direction: column; gap: 20px; }
+.setting { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); gap: 8px 24px; align-items: center; padding: 12px 0; border-top: 1px solid var(--line); }
 h2 + .setting { border-top: 0; }
 .setting label:not(.check) { display: block; font-weight: 700; }
 .value { min-width: 0; }
@@ -127,7 +127,7 @@ h2 + .setting { border-top: 0; }
 .line .input { flex: 1 1 200px; max-width: 360px; }
 .line .input.short { flex: 0 0 110px; font-family: var(--num); font-weight: 600; }
 .error:empty { display: none; }
-.bar { position: sticky; bottom: 16px; z-index: 5; background: var(--navy); color: #fff; border-radius: 10px; padding: 14px 20px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; box-shadow: 0 8px 24px rgba(20, 34, 79, 0.3); }
+.bar { position: sticky; bottom: 16px; z-index: 5; background: var(--navy); color: #fff; border-radius: 10px; padding: 12px 20px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; box-shadow: 0 8px 24px rgba(20, 34, 79, 0.3); }
 @media (max-width: 900px) {
   .groups { flex: 1 1 100%; position: static; flex-direction: row; flex-wrap: wrap; }
   .form { flex-basis: 100%; }

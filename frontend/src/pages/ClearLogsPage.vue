@@ -5,6 +5,7 @@ import { ask, toast } from '../lib/feedback'
 import { LOG_TABS } from '../lib/format'
 import { dateText, DAY, now, parse, startOfDay } from '../lib/time'
 import { useErrors, useLoad } from '../lib/use'
+import BackLink from '../ui/BackLink.vue'
 import FormField from '../ui/FormField.vue'
 import TrailBar from '../ui/TrailBar.vue'
 
@@ -60,7 +61,7 @@ async function submit() {
 
 <template>
   <TrailBar :up="[['系统日志', '/logs']]" at="清理日志" />
-  <div class="head"><h1>清理日志</h1></div>
+  <div class="head"><h1>清理日志</h1><BackLink to="/logs" /></div>
   <div class="split">
     <form class="card stack wide" novalidate @submit.prevent="submit">
       <div class="grid-2">
@@ -82,9 +83,9 @@ async function submit() {
 </template>
 
 <style scoped>
-.split > .stack.wide, .split > .card.side { gap: 20px; }
+.split > .stack.wide, .split > .card.side { gap: 16px; }
 .split > .card.side { gap: 12px; }
-.warning { border: 1px solid var(--danger); border-radius: 8px; padding: 18px 20px; display: flex; flex-direction: column; gap: 6px; }
-.warning strong { font-size: 18px; overflow-wrap: anywhere; }
+.warning { border: 1px solid var(--danger); border-radius: 8px; padding: 14px 16px; display: flex; flex-direction: column; gap: 6px; }
+.warning strong { font-size: 16px; overflow-wrap: anywhere; }
 .warning div { margin-top: 8px; }
 </style>

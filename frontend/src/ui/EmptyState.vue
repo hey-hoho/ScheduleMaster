@@ -5,7 +5,7 @@ defineProps<{ title: string; text?: string }>()
 
 <template>
   <div class="empty">
-    <img :src="crab" alt="" class="crab" width="96" height="96" />
+    <img :src="crab" alt="" class="crab" width="80" height="80" />
     <strong>{{ title }}</strong>
     <p v-if="text">{{ text }}</p>
     <div v-if="$slots.default" class="slot"><slot /></div>
@@ -15,7 +15,7 @@ defineProps<{ title: string; text?: string }>()
 <style scoped>
 .empty { text-align: center; padding: 20px 0 4px; }
 .empty img { margin: 0 auto; }
-.empty strong { display: block; font-size: 18px; margin-top: 10px; }
+.empty strong { display: block; font-size: 16px; margin-top: 8px; }
 .empty p { margin-top: 4px; color: var(--muted); }
 .slot { margin-top: 16px; }
 </style>

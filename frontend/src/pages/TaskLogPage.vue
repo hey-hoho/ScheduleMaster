@@ -8,6 +8,7 @@ import { reasonOf, splitLog } from '../lib/format'
 import { useTaskActions } from '../lib/tasks'
 import { clockText, dateText, DAY, momentText, now, parse, startOfDay } from '../lib/time'
 import { useLoad, useQuery } from '../lib/use'
+import BackLink from '../ui/BackLink.vue'
 import EmptyState from '../ui/EmptyState.vue'
 import EventLine, { type Event } from '../ui/EventLine.vue'
 import LoadState from '../ui/LoadState.vue'
@@ -33,7 +34,9 @@ const view = computed(() => task.data.value?.view)
 const picked = shallowRef<Trace>()
 watch([() => query.run, runs.data, chart.data], () => {
   const known = [...(runs.data.value?.rows ?? []), ...(chart.data.value?.rows ?? [])]
-  picked.value = query.run ? (known.find((x) => x.id === query.run) ?? picked.value) : runs.data.value?.rows[0]
+  const newest = runs.data.value?.rows[0]
+  // The address may name a run that is on another page or gone by now
+  picked.value = query.run ? (known.find((x) => x.id === query.run) ?? picked.value ?? newest) : newest
 })
 
 const logs = shallowRef<Log[]>()
@@ -89,11 +92,12 @@ const events = computed<Event[]>(() => {
   const time = (text: string) => clockText(parse(text)!, true)
   const list = (logs.value ?? []).map<Event>((log) => {
     const [title, why] = splitLog(log.message)
-    return { time: time(log.time), title, text: why || undefined, bad: log.category === LogCategory.error }
+    return { time: time(log.time), title, text: why || undefined, bad: log.category === LogCategory.error, good: false }
   })
   const request = list.findIndex((x) => x.title.startsWith('即将请求：'))
   const start: Event = { time: time(run.start), title: `${run.node} 开始运行`, text: request >= 0 ? list.splice(request, 1)[0]!.title : undefined }
   if (!list.length && run.end && run.result === RunResult.success) list.push({ time: time(run.end), title: '运行成功' })
+  if (run.result === RunResult.success && run.end && list.length) list.at(-1)!.good = !list.at(-1)!.bad
   return [start, ...list]
 })
 
@@ -102,6 +106,11 @@ const bars = computed(() => [...(chart.data.value?.rows ?? [])].reverse())
 const longest = computed(() => Math.max(0.001, ...bars.value.map((x) => x.seconds)))
 /** Label the runs that stand out, so that the numbers do not run into each other */
 const labelled = (x: Trace) => x.result === RunResult.failed || x.seconds >= longest.value * 0.6
+const kindOfBar = (x: Trace) => (x.result === RunResult.success ? 'good' : x.result === RunResult.failed ? 'bad' : 'off')
+const BARS = { good: '成功', bad: '失败', off: '没有结果' }
+/** Only what is in the chart */
+const legend = computed(() => Object.entries(BARS).filter(([kind]) => bars.value.some((x) => kindOfBar(x) === kind)))
+const tellBar = (x: Trace) => `${momentText(parse(x.start)!)}，${BARS[kindOfBar(x)]}，${seconds(x.seconds)} 秒`
 const span = computed(() => {
   const [first, last] = [bars.value[0], bars.value.at(-1)]
   return first && last ? `最近 ${bars.value.length} 次，${momentText(parse(first.start)!)} 至 ${momentText(parse(last.start)!)}` : ''
@@ -120,21 +129,24 @@ async function enlarge(log: Log) {
     <TrailBar :up="[['任务列表', '/tasks'], [view?.title ?? '任务详情', `/tasks/${id}`]]" at="运行日志" />
     <div class="head">
       <h1>{{ view ? `${view.title}的运行日志` : '运行日志' }}</h1>
-      <div v-if="view" class="row">
-        <button v-if="view.status === TaskStatus.running" type="button" class="btn" @click="actions.pause(view)">暂停任务</button>
-        <button v-if="view.status === TaskStatus.running" type="button" class="btn primary" @click="actions.run(view)">立即运行</button>
-        <button v-if="view.status === TaskStatus.paused" type="button" class="btn primary" @click="actions.resume(view)">恢复任务</button>
-        <button v-if="view.status === TaskStatus.stopped" type="button" class="btn primary" @click="actions.start(view)">启动任务</button>
+      <div class="row">
+        <BackLink :to="`/tasks/${id}`" />
+        <template v-if="view">
+          <button v-if="view.status === TaskStatus.running" type="button" class="btn" @click="actions.pause(view)">暂停任务</button>
+          <button v-if="view.status === TaskStatus.running" type="button" class="btn primary" @click="actions.run(view)">立即运行</button>
+          <button v-if="view.status === TaskStatus.paused" type="button" class="btn primary" @click="actions.resume(view)">恢复任务</button>
+          <button v-if="view.status === TaskStatus.stopped" type="button" class="btn primary" @click="actions.start(view)">启动任务</button>
+        </template>
       </div>
     </div>
 
     <section v-if="bars.length > 1" class="card">
-      <div class="between"><h2>每次运行耗时</h2><span class="small">{{ span }}</span></div>
+      <div class="between"><h2>每次运行耗时</h2><div class="legend small"><span>{{ span }}</span><span v-for="[kind, text] in legend" :key="kind"><i :class="kind" />{{ text }}</span></div></div>
       <div class="scroll">
         <div class="chart" :style="{ gridTemplateColumns: `repeat(${bars.length}, minmax(14px, ${bars.length < 12 ? '60px' : '1fr'}))` }" role="group" aria-label="每次运行耗时柱状图">
-          <button v-for="(b, i) in bars" :key="b.id" type="button" :aria-pressed="picked?.id === b.id" :aria-label="`${momentText(parse(b.start)!)}，${seconds(b.seconds)} 秒`" :title="`${momentText(parse(b.start)!)}，${seconds(b.seconds)} 秒`" @click="set({ run: b.id, page: query.page })">
+          <button v-for="(b, i) in bars" :key="b.id" type="button" :aria-pressed="picked?.id === b.id" :aria-label="tellBar(b)" :title="tellBar(b)" @click="set({ run: b.id, page: query.page })">
             <span :class="{ bad: b.result === RunResult.failed }">{{ labelled(b) ? seconds(b.seconds) : '' }}</span>
-            <i :class="{ bad: b.result === RunResult.failed, off: b.result === RunResult.conflict || b.result === RunResult.none }" :style="{ height: `${Math.max(3, (b.seconds / longest) * 122)}px` }" />
+            <i :class="{ bad: b.result === RunResult.failed, off: kindOfBar(b) === 'off' }" :style="{ height: `${Math.max(3, (b.seconds / longest) * 98)}px` }" />
             <small>{{ i % every === 0 ? clockText(parse(b.start)!) : '' }}</small>
           </button>
         </div>
@@ -179,7 +191,7 @@ async function enlarge(log: Log) {
 
       <section v-if="picked" class="card detail" aria-live="polite" aria-label="运行详情">
         <div class="title">
-          <img :src="crab" alt="" class="crab" :class="{ failed: picked.result === RunResult.failed, busy: picked.result === RunResult.none }" width="68" height="68" />
+          <img :src="crab" alt="" class="crab" :class="{ failed: picked.result === RunResult.failed, busy: picked.result === RunResult.none }" width="56" height="56" />
           <div><h2>{{ momentText(parse(picked.start)!).replace(/^(\d\d:\d\d):\d\d$/, '$1') }} {{ RESULTS[picked.result] }}</h2><p class="anywhere">{{ summary }}</p>
             <p v-if="picked.triggerType === TriggerType.plan" class="muted">按任务的运行规则触发。</p>
             <p v-else-if="picked.triggerType === TriggerType.manual" class="muted anywhere">{{ picked.triggerName ? `由 ${picked.triggerName} 手动运行。` : '手动运行。' }}</p>
@@ -205,29 +217,33 @@ async function enlarge(log: Log) {
 </template>
 
 <style scoped>
-.chart { display: grid; column-gap: 0; align-items: end; margin-top: 16px; }
-.chart button { display: flex; flex-direction: column; align-items: stretch; justify-content: flex-end; height: 172px; padding: 0; border: 0; background: none; font-family: var(--num); font-weight: 600; min-width: 0; }
+.chart { display: grid; column-gap: 0; align-items: end; margin-top: 12px; }
+.chart button { display: flex; flex-direction: column; align-items: stretch; justify-content: flex-end; height: 150px; padding: 0; border: 0; background: none; font-family: var(--num); font-weight: 600; min-width: 0; }
 .chart button:hover, .chart button[aria-pressed='true'] { background: #fff4cc; }
 .chart span { font-size: 13px; color: var(--muted); white-space: nowrap; align-self: center; }
-.chart i { margin: 0 2px; background: var(--navy); }
-.chart i.off { background: var(--line-2); }
-.chart i.bad { background: var(--danger); }
-.chart span.bad { color: var(--danger); }
-.chart small { height: 24px; padding-top: 4px; border-top: 2px solid var(--navy); padding-left: 1px; font-size: 13px; color: var(--muted); white-space: nowrap; text-align: left; overflow: visible; }
+.chart i { margin: 0 2px; border-radius: 3px 3px 0 0; }
+i { background: var(--good); }
+i.off { background: var(--line-2); }
+i.bad { background: var(--bad); }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+.legend span { display: flex; align-items: center; gap: 6px; }
+.legend i { width: 10px; height: 10px; border-radius: 2px; }
+.chart span.bad { color: var(--danger); font-weight: 700; }
+.chart small { flex: none; height: 26px; line-height: 20px; padding-top: 4px; border-top: 1px solid var(--field); padding-left: 1px; font-size: 13px; color: var(--muted); white-space: nowrap; text-align: left; overflow: visible; }
 .runs { flex: 1.1 1 560px; }
 .detail { flex: 1 1 480px; }
 .top { padding-bottom: 12px; }
-.top .input { width: auto; height: 40px; }
-.table th, .table td { padding: 10px 12px; }
+.top .input { width: auto; height: var(--button); }
+.table .right .num { font-weight: 500; }
 .table tbody tr { cursor: pointer; }
 .table tbody tr.picked > * { background: #fff4cc; }
 .table button { border: 0; background: none; padding: 0; }
-.title { display: flex; gap: 18px; align-items: center; padding-bottom: 22px; }
+.title { display: flex; gap: 14px; align-items: center; padding-bottom: 16px; }
 .title img { flex: none; }
-.title h2 { font-size: 24px; line-height: 1.35; }
-.title p { margin-top: 2px; font-size: 15px; }
+.title h2 { font-size: 18px; line-height: 1.35; }
+.title p { margin-top: 2px; }
 .stack-box { background: var(--page); border-radius: 8px; padding: 12px 18px; margin-top: 4px; }
 .stack-box summary { font-weight: 700; }
 .stack-box pre { padding: 8px 0 12px; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 320px; overflow-y: auto; }
-.tail { margin-top: 16px; }
+.tail { margin-top: 12px; }
 </style>

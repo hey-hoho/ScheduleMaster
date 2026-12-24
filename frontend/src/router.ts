@@ -41,8 +41,6 @@ export const router = createRouter({
     page('/users/:id', '编辑用户', () => import('./pages/UserFormPage.vue'), '/users'),
     page('/settings', '系统设置', () => import('./pages/SettingsPage.vue'), '/settings'),
     page('/password', '修改密码', () => import('./pages/PasswordPage.vue')),
-    page('/about', '关于产品', () => import('./pages/AboutPage.vue')),
-    page('/changes', '新变化', () => import('./pages/ChangesPage.vue')),
     { path: '/login', component: () => import('./pages/LoginPage.vue'), meta: { title: '登录', open: true } },
     ...old,
     page('/:rest(.*)*', '找不到页面', () => import('./pages/NotFoundPage.vue')),

@@ -3,7 +3,7 @@ import { computed } from 'vue'
 import { SLOT_MINUTES, type Today } from '../lib/api'
 
 /** The runs of a day as marks between 00:00 and 24:00 */
-const props = withDefaults(defineProps<{ today: Today; label: string; height?: number; dense?: boolean }>(), { height: 52 })
+const props = withDefaults(defineProps<{ today: Today; label: string; height?: number; dense?: boolean }>(), { height: 44 })
 
 /** Marks that stand side by side run together on a narrow strip, so draw them as one bar there */
 function draw(slots: number[]) {
@@ -23,18 +23,18 @@ const path = (ticks: number[], from: number, to: number) =>
   ticks.map((x) => `M${x * SLOT_MINUTES + 2} ${props.height * from}V${props.height * to}`).join('')
 
 const layers = computed(() => [
-  { ...draw(props.today.done), colour: '#14224F' },
-  { ...draw(props.today.pending), colour: '#A9B5D3' },
+  { ...draw(props.today.done), colour: 'var(--good)', width: 2.5 },
+  { ...draw(props.today.pending), colour: 'var(--line-2)', width: 1.5 },
 ])
 </script>
 
 <template>
   <svg :viewBox="`0 0 1440 ${height}`" preserveAspectRatio="none" role="img" :aria-label="label" :style="{ height: `${height}px` }">
     <template v-for="layer in layers" :key="layer.colour">
-      <rect v-for="[a, b] in layer.bars" :key="a" :x="a * SLOT_MINUTES" :width="(b - a) * SLOT_MINUTES" :y="height * 0.225" :height="height * 0.55" :fill="layer.colour" />
-      <path :d="path(layer.ticks, 0.225, 0.775)" :stroke="layer.colour" stroke-width="1.5" vector-effect="non-scaling-stroke" />
+      <rect v-for="[a, b] in layer.bars" :key="a" :x="a * SLOT_MINUTES" :width="(b - a) * SLOT_MINUTES" :y="height * 0.225" :height="height * 0.55" :style="{ fill: layer.colour }" />
+      <path :d="path(layer.ticks, 0.225, 0.775)" :style="{ stroke: layer.colour }" :stroke-width="layer.width" vector-effect="non-scaling-stroke" />
     </template>
-    <path :d="path(today.failed, 0.08, 0.92)" stroke="#C2301C" stroke-width="3.5" vector-effect="non-scaling-stroke" />
+    <path :d="path(today.failed, 0.08, 0.92)" style="stroke: var(--bad)" stroke-width="3.5" vector-effect="non-scaling-stroke" />
   </svg>
 </template>
 

@@ -21,9 +21,9 @@ defineProps<{ /** The pages above this one, from the top */ up: [text: string, t
 </template>
 
 <style scoped>
-.trail { background: #fff; border-bottom: 1px solid var(--line); padding: 0 24px; }
 /* The words, not their padding, stand above the edge of the page */
-ol { list-style: none; max-width: 1328px; margin: 0 auto; padding: 0; display: flex; align-items: center; min-height: 46px; }
+.trail { background: #fff; border-bottom: 1px solid var(--line); padding: 0 calc(var(--edge) - 8px); }
+ol { list-style: none; margin: 0; padding: 0; display: flex; align-items: center; min-height: 40px; }
 li { display: flex; align-items: center; gap: 4px; margin-right: 4px; min-width: 0; }
 a { padding: 6px 8px; border-radius: 6px; color: var(--muted); text-decoration: none; min-width: 0; }
 a:hover { background: var(--page); color: var(--navy); }
@@ -31,8 +31,7 @@ span { display: block; max-width: 20em; overflow: hidden; text-overflow: ellipsi
 svg { flex: none; fill: none; stroke: var(--field); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .back { display: none; stroke: currentColor; }
 .at { flex: 0 1 auto; align-self: stretch; margin: 0 8px; }
-.at span { line-height: 46px; font-weight: 700; box-shadow: inset 0 -3px var(--yellow); max-width: 30em; }
-@media (max-width: 900px) { .trail { padding: 0 8px; } }
+.at span { line-height: 40px; font-weight: 700; box-shadow: inset 0 -3px var(--yellow); max-width: 30em; }
 /* A phone has room for the way back only */
 @media (max-width: 600px) {
   li:not(:nth-last-child(2)), .next { display: none; }

@@ -86,7 +86,7 @@ const cards = computed(() => (data.value?.attention ?? []).map(card))
     <section v-if="data.timeline.length" class="card stack" aria-labelledby="timeline">
       <div class="between">
         <h2 id="timeline">今日运行时刻</h2>
-        <div class="legend small"><span><i style="background: var(--navy)" />已运行</span><span><i class="bad" />失败</span><span><i style="background: var(--line-2)" />待运行</span></div>
+        <div class="legend small"><span><i class="good" />已运行</span><span><i class="bad" />失败</span><span><i style="background: var(--line-2)" />待运行</span></div>
       </div>
       <div v-show-now class="scroll">
         <div class="timeline">
@@ -124,7 +124,7 @@ const cards = computed(() => (data.value?.attention ?? []).map(card))
         <div class="bars" role="img" :aria-label="`近 10 天每天失败次数：${data.days.map((x) => x.failed).join('、')}`">
           <div v-for="(d, i) in data.days" :key="d.date" :title="`${dayOf(d.date)}日：失败 ${d.failed} 次，成功 ${d.success} 次`">
             <span :class="{ muted: !d.failed }">{{ d.failed }}</span>
-            <i :class="{ zero: !d.failed, today: i === data.days.length - 1 }" :style="{ height: d.failed ? `${Math.max(4, (d.failed / highest) * 192)}px` : '2px' }" />
+            <i :class="{ zero: !d.failed, today: i === data.days.length - 1 }" :style="{ height: d.failed ? `${Math.max(4, (d.failed / highest) * 160)}px` : '2px' }" />
             <small>{{ dayOf(d.date) }}日</small>
           </div>
         </div>
@@ -134,49 +134,50 @@ const cards = computed(() => (data.value?.attention ?? []).map(card))
 </template>
 
 <style scoped>
-.cards { list-style: none; margin: 14px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 20px 32px; }
-.cards li { display: flex; flex-direction: column; align-items: flex-start; justify-content: space-between; gap: 12px; border-top: 2px solid var(--navy); padding-top: 14px; }
-.cards strong { display: block; font-size: 16px; overflow-wrap: anywhere; }
+.cards { list-style: none; margin: 10px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 20px 32px; }
+.cards li { display: flex; flex-direction: column; align-items: flex-start; justify-content: space-between; gap: 10px; border-top: 2px solid var(--navy); padding-top: 12px; }
+.cards strong { display: block; overflow-wrap: anywhere; }
 .legend { display: flex; flex-wrap: wrap; gap: 20px; }
 .legend span { display: flex; align-items: center; gap: 8px; }
 .legend i { width: 3px; height: 16px; }
-.legend .bad { width: 4px; height: 20px; background: var(--danger); }
-.timeline { min-width: 820px; position: relative; padding-top: 30px; }
+.legend .good { background: var(--good); }
+.legend .bad { width: 4px; height: 20px; background: var(--bad); }
+.timeline { min-width: 820px; position: relative; padding-top: 26px; }
 .line { display: grid; grid-template-columns: 200px minmax(0, 1fr); align-items: center; border-top: 1px solid var(--line); }
 .line.hours { border: 0; font-family: var(--num); font-size: 13px; font-weight: 600; color: var(--muted); }
 .hours div { position: relative; height: 20px; }
 .hours div span { position: absolute; }
 .line > :first-child { position: sticky; left: 0; z-index: 1; background: #fff; align-self: stretch; }
-.line a { color: var(--navy); text-decoration: none; padding: 8px 12px 8px 0; min-width: 0; }
+.line a { color: var(--navy); text-decoration: none; padding: 5px 12px 5px 0; min-width: 0; }
 .line a:hover strong { text-decoration: underline; }
 .line strong, .line a span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .line a span { font-size: 12px; }
 .now { position: absolute; left: 200px; right: 0; top: 0; bottom: 0; pointer-events: none; }
 .now i { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--navy); }
-.now b { position: absolute; top: 0; background: var(--yellow); font-family: var(--num); font-size: 15px; line-height: 26px; padding: 0 10px; white-space: nowrap; }
-.bottom { display: flex; flex-wrap: wrap; gap: 24px; align-items: stretch; }
+.now b { position: absolute; top: 0; background: var(--yellow); font-family: var(--num); font-size: 13px; line-height: 22px; padding: 0 8px; white-space: nowrap; }
+.bottom { display: flex; flex-wrap: wrap; gap: 20px; align-items: stretch; }
 .next { flex: 1.2 1 400px; }
-.next ol { list-style: none; margin: 12px 0 0; padding: 0; }
-.next li { display: grid; grid-template-columns: 76px minmax(0, 1fr) auto; gap: 12px; align-items: baseline; padding: 11px 0; }
+.next ol { list-style: none; margin: 8px 0 0; padding: 0; }
+.next li { display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; gap: 12px; align-items: baseline; padding: 8px 0; }
 /* The very next one stands out */
-.next li:first-child { padding: 11px 12px; margin: 0 -12px; border-radius: 7px; background: var(--pale); }
+.next li:first-child { padding: 8px 12px; margin: 0 -12px; border-radius: 7px; background: var(--pale); }
 .next li:nth-child(n + 3) { border-top: 1px solid var(--line); }
-.when { font-family: var(--num); font-size: 24px; line-height: 1.2; font-weight: 600; font-variant-numeric: tabular-nums; }
-.what { font-size: 15px; overflow-wrap: anywhere; }
+.when { font-family: var(--num); font-size: 18px; line-height: 1.2; font-weight: 600; font-variant-numeric: tabular-nums; }
+.what { overflow-wrap: anywhere; }
 .what a { color: var(--navy); text-decoration: none; margin-right: 10px; }
 .what small { display: inline-block; }
 .what a:hover { text-decoration: underline; }
 .next small { color: var(--muted); font-size: 13px; }
 .none { margin-top: 12px; color: var(--muted); }
 .crabs { flex: 1.35 1 440px; display: flex; flex-direction: column; justify-content: space-between; }
-.crabs .title { padding: 24px 24px 0; }
+.crabs .title { padding: 20px 20px 0; }
 .crabs .title p { margin-top: 4px; }
 .fails { flex: 1 1 320px; display: flex; flex-direction: column; }
 .fails p { margin-top: 4px; }
 .bars { flex: 1 1 200px; display: grid; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 6px; align-items: end; padding-top: 16px; }
 .bars > div { display: flex; flex-direction: column; align-items: center; gap: 4px; font-family: var(--num); font-weight: 600; }
-.bars i { width: 100%; background: #dd8476; }
-.bars i.today { background: var(--danger); }
+.bars i { width: 100%; background: #f0b9b1; }
+.bars i.today { background: var(--bad); }
 .bars i.zero { background: var(--line); }
 .bars small { font-size: 12px; color: var(--muted); white-space: nowrap; }
 @media (max-width: 600px) {

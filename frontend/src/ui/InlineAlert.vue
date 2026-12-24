@@ -19,12 +19,11 @@ defineEmits<{ close: [] }>()
 </template>
 
 <style scoped>
-.alert { display: flex; gap: 12px; align-items: flex-start; border-radius: 8px; padding: 14px 16px; background: #e3eafb; }
+.alert { display: flex; gap: 12px; align-items: flex-start; border-radius: 8px; padding: 10px 16px; background: #e3eafb; }
 .warn { background: var(--pale); }
-.err { background: #fbe3df; }
-.ok { background: #ddf0f4; }
+.err { background: #fbe6e2; }
+.ok { background: #e1f2ea; }
 .body { flex: 1 1 auto; min-width: 0; display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: center; justify-content: space-between; }
 .text { min-width: 0; flex: 1 1 240px; overflow-wrap: anywhere; }
-.text strong { font-size: 15px; }
 .text span { display: block; }
 </style>

@@ -1,4 +1,4 @@
-import { reactive, ref, shallowRef } from 'vue'
+import { markRaw, reactive, ref, shallowRef, type Component } from 'vue'
 import { ApiError } from './http'
 
 export type Kind = 'ok' | 'err' | 'warn' | 'info'
@@ -73,6 +73,8 @@ export interface DialogOptions {
   text?: string
   list?: string[]
   pre?: string
+  /** Longer content, which scrolls between the title and the buttons */
+  body?: Component
   width?: string
   ok: string
   /** Label of the button while the work runs */
@@ -95,6 +97,7 @@ export function ask(options: DialogOptions): Promise<boolean> {
   return new Promise((resolve) => {
     const state: DialogState = reactive({
       ...options,
+      body: options.body && markRaw(options.body),
       busy: false,
       error: '',
       close(ok: boolean) {

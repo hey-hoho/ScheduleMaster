@@ -7,6 +7,7 @@ import { drop, messageOf, progress, toast } from '../lib/feedback'
 import { waitingText } from '../lib/tasks'
 import { clockText, dateText, DAY, distanceText, fromInput, fullText, now, parse, parts, startOfDay, toInput } from '../lib/time'
 import { useErrors, useLoad, useUnsaved } from '../lib/use'
+import BackLink from '../ui/BackLink.vue'
 import EmptyState from '../ui/EmptyState.vue'
 import FormField from '../ui/FormField.vue'
 import KindIcon from '../ui/KindIcon.vue'
@@ -193,7 +194,7 @@ async function save() {
     <div class="head">
       <h1>{{ id ? '编辑任务' : '创建任务' }}</h1>
       <div class="row">
-        <RouterLink class="btn" :to="id ? `/tasks/${id}` : '/tasks'">返回</RouterLink>
+        <BackLink :to="id ? `/tasks/${id}` : '/tasks'" />
         <button v-if="data && status === TaskStatus.stopped" type="submit" form="task" class="btn primary" :aria-disabled="saving"><KindIcon v-if="saving" kind="load" :size="16" />保存任务</button>
       </div>
     </div>
@@ -310,26 +311,26 @@ async function save() {
 <style scoped>
 .form { flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 20px; }
 fieldset { border: 0; margin: 0; }
-legend { float: left; width: 100%; padding: 0; margin: 0 0 18px; font-size: 18px; font-weight: 700; }
+legend { float: left; width: 100%; padding: 0; margin: 0 0 14px; font-size: 16px; font-weight: 700; }
 legend + * { clear: both; }
 .types { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr)); gap: 12px; }
-.types button { text-align: left; border: 2px solid var(--line); border-radius: 7px; padding: 14px 16px; background: #fff; }
+.types button { text-align: left; border: 2px solid var(--line); border-radius: 7px; padding: 10px 14px; background: #fff; }
 .types button[aria-pressed='true'] { border-color: var(--navy); background: #f1f5fb; }
-.types strong { display: block; font-size: 15px; }
-.sentence { background: var(--page); border-radius: 8px; padding: 18px 22px; font-size: 24px; line-height: 1.9; font-weight: 700; }
-.sentence select, .sentence input { height: 48px; border: 0; border-bottom: 4px solid var(--yellow); border-radius: 6px 6px 0 0; background: #fff; padding: 0 12px; font-weight: 700; max-width: 100%; }
+.types strong { display: block; }
+.sentence { background: var(--page); border-radius: 8px; padding: 12px 16px; font-size: 18px; line-height: 1.9; font-weight: 700; }
+.sentence select, .sentence input { height: 40px; border: 0; border-bottom: 3px solid var(--yellow); border-radius: 6px 6px 0 0; background: #fff; padding: 0 12px; font-weight: 700; max-width: 100%; }
 .sentence [aria-invalid] { border-color: var(--danger); }
-.input.cron { font-size: 18px; }
-.package { border: 1px dashed var(--field); border-radius: 7px; padding: 16px; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; overflow-wrap: anywhere; }
+.input.cron { font-size: 16px; }
+.package { border: 1px dashed var(--field); border-radius: 7px; padding: 12px 16px; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; overflow-wrap: anywhere; }
 .request { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 12px; }
-.chosen { display: inline-flex; align-items: center; min-height: 40px; padding: 0 6px 0 14px; border: 1px solid var(--navy); border-radius: 7px; font-weight: 700; }
-.preview { flex: 1 1 380px; display: flex; flex-direction: column; gap: 20px; position: sticky; top: 16px; }
-.result .wrong { font-size: 18px; color: var(--danger); }
-svg { display: block; width: 100%; height: 48px; border-radius: 6px; background: var(--page); }
+.chosen { display: inline-flex; align-items: center; min-height: var(--button); padding: 0 6px 0 12px; border: 1px solid var(--navy); border-radius: 7px; font-weight: 700; }
+.preview { flex: 1 1 380px; display: flex; flex-direction: column; gap: 14px; position: sticky; top: 16px; }
+.result .wrong { font-size: 15px; color: var(--danger); }
+svg { display: block; width: 100%; height: 40px; border-radius: 6px; background: var(--page); }
 .scale { display: flex; justify-content: space-between; font-family: var(--num); font-size: 13px; color: var(--muted); padding-top: 6px; }
 ol { list-style: none; margin: 8px 0 0; padding: 0; }
-li { display: flex; justify-content: space-between; align-items: baseline; padding: 10px 0; border-top: 1px solid var(--line); }
-li .num { font-size: 20px; line-height: 1.2; }
+li { display: flex; justify-content: space-between; align-items: baseline; padding: 7px 0; border-top: 1px solid var(--line); }
+li .num { font-size: 16px; line-height: 1.2; }
 @media (max-width: 900px) { .preview { position: static; } }
-@media (max-width: 480px) { .sentence { font-size: 19px; padding: 14px 16px; } }
+@media (max-width: 600px) { .sentence select, .sentence input { height: 44px; } }
 </style>

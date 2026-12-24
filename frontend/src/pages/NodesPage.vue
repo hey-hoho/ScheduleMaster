@@ -61,10 +61,10 @@ const rows = computed(() => {
 </template>
 
 <style scoped>
-.title { padding: 24px 24px 0; }
+.title { padding: 20px 20px 0; }
 .title p { margin-top: 4px; }
 .top { padding-bottom: 12px; }
 .top label { display: flex; align-items: center; gap: 8px; color: var(--muted); white-space: nowrap; max-width: 100%; }
-.top .input { width: 260px; height: 40px; }
-.foot { padding-top: 16px; }
+.top .input { width: 260px; height: var(--button); }
+.foot { padding-top: 12px; }
 </style>

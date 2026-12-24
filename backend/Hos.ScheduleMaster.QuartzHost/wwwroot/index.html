@@ -12,18 +12,18 @@
 body { margin: 0; min-height: 100vh; display: flex; flex-direction: column; background: var(--sea); color: var(--navy); font: 14px/1.5 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif; }
 h1, p, dl, dd { margin: 0; }
 header { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; padding: 32px var(--pad) 0; }
-header img { display: block; height: 48px; width: auto; max-width: 100%; }
+header img { display: block; height: 42px; width: auto; max-width: 100%; }
 #version { background: var(--navy); color: #fff; border-radius: 4px; padding: 1px 8px; font-weight: 700; font-size: 13px; }
-#clock { margin-left: auto; font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; }
+#clock { margin-left: auto; font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; }
 main { flex: 1; padding: 40px var(--pad) 32px; }
 .kind { font-weight: 700; }
-h1 { font-size: 44px; line-height: 1.25; overflow-wrap: anywhere; }
-#text { margin-top: 8px; font-size: 18px; max-width: 40em; }
+h1 { font-size: 32px; line-height: 1.25; overflow-wrap: anywhere; }
+#text { margin-top: 6px; font-size: 15px; max-width: 40em; }
 .bad #text { color: var(--danger); font-weight: 700; }
 dl { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-top: 32px; max-width: 1080px; }
-dl div { background: #fff; border-radius: 10px; padding: 18px 20px; }
+dl div { background: #fff; border-radius: 10px; padding: 12px 16px; }
 dt, dd small { color: var(--muted); font-size: 13px; }
-dd { font-size: 26px; line-height: 1.4; font-weight: 700; font-variant-numeric: tabular-nums; }
+dd { font-size: 20px; line-height: 1.4; font-weight: 700; font-variant-numeric: tabular-nums; }
 dd small { display: block; font-weight: 400; }
 .beach { container-type: inline-size; padding-top: 48px; }
 /* The crab stands at the present on the ruler of the day */
@@ -32,7 +32,7 @@ dd small { display: block; font-weight: 400; }
 .busy .crab img { opacity: 1; animation: step 0.36s ease-in-out infinite alternate; }
 .idle .crab img { opacity: 0.45; }
 .bad .crab img { opacity: 1; transform: rotate(180deg); transform-origin: 50% 50%; filter: grayscale(1); }
-#said { position: absolute; bottom: calc(100% + 2px); left: calc(var(--day) * 100%); transform: translateX(calc(var(--day) * -100%)); background: #fff; border-radius: 18px; padding: 6px 16px; font-size: 16px; font-weight: 700; white-space: nowrap; }
+#said { position: absolute; bottom: calc(100% + 2px); left: calc(var(--day) * 100%); transform: translateX(calc(var(--day) * -100%)); background: #fff; border-radius: 18px; padding: 6px 16px; font-size: 14px; font-weight: 700; white-space: nowrap; }
 .crab i { position: absolute; left: 50%; border-radius: 50%; background: #fff; width: 8px; height: 8px; top: 19%; margin-left: -5px; }
 .crab i + i { width: 13px; height: 13px; top: 6%; margin-left: -2px; }
 body:not(.busy) :is(#said, .crab i) { display: none; }
@@ -47,11 +47,10 @@ body:not(.busy) :is(#said, .crab i) { display: none; }
   header { padding-top: 20px; }
   header img { height: 38px; }
   main { padding-block: 24px 16px; }
-  h1 { font-size: 30px; }
-  #text { font-size: 16px; }
+  h1 { font-size: 24px; }
   dl { grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 20px; }
   dl div { padding: 12px 14px; }
-  dd { font-size: 22px; }
+  dd { font-size: 18px; }
   #said { font-size: 14px; padding: 5px 14px; }
 }
 @media (prefers-reduced-motion: reduce) { .busy .crab img { animation: none; } }
