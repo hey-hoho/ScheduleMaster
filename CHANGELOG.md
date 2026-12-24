@@ -1,5 +1,7 @@
 # Changelog
 
+English | [简体中文](CHANGELOG_CN.md)
+
 All notable changes to ScheduleMasterCore are listed here. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [3.0.0] - Unreleased
@@ -40,8 +42,8 @@ This release moves the platform to .NET 10, fixes the long-standing package relo
 - A "send test email" button on the email settings page. It sends with the settings as they are in the form, before they are saved, and explains a failure: the server cannot be reached, the account or password is wrong, or the server refused the mail.
 - Redis as an alternative to the database for the lock that keeps a task from running on two workers at once, chosen with `LockSetting:Provider` (`default` or `redis`) in the worker's `appsettings.json`. A Redis lock is renewed while the task runs and expires on its own if the worker crashes.
 - A `docker-compose.yml` that builds the images from source and starts MySQL, a master and a worker that registers itself, with one command.
-- An English README; the Chinese one is now README_CN.md.
-- Unit tests for the services, the worker's lock, run tracer, delay queue and API validation, and the common helpers. They run on an in-memory SQLite database and need no database server; the Redis lock tests use the Redis in `SM_TEST_REDIS` (default `localhost:6379`) and are skipped when it is not running.
+- An English README; the Chinese one is now README_CN.md. This changelog also has a Chinese version, CHANGELOG_CN.md.
+- Unit tests for the services, the worker's lock, run tracer, delayed tasks and API validation, and the common helpers. They run on an in-memory SQLite database and need no database server; the Redis lock tests use the Redis in `SM_TEST_REDIS` (default `localhost:6379`) and are skipped when it is not running.
 
 ### Changed
 
