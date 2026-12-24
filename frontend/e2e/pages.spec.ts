@@ -87,6 +87,9 @@ for (const [size, folder, viewport] of [['桌面', 'desktop', { width: 1440, hei
       })
     }
     await page.goto('/')
+    await page.getByLabel(/的账号菜单$/).click()
+    await page.screenshot({ path: `${SHOTS}/${folder}/29-账号菜单.png`, animations: 'disabled' })
+    await page.getByLabel(/的账号菜单$/).click()
     for (const [name, title] of [['21-关于产品', '关于产品'], ['22-新变化', '新变化']] as const) {
       await page.getByLabel(/的账号菜单$/).click()
       await page.getByRole('button', { name: title }).click()

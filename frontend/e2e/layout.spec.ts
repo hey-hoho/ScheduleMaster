@@ -14,6 +14,10 @@ test('关于产品和新变化是弹窗，不离开当前页面', async ({ page 
   await openInfo(page, '关于产品')
   await expect(dialog(page)).toContainText('Apache License 2.0')
   await expect(dialog(page)).toContainText(/版本 \d+\.\d+\.\d+/)
+  await expect(dialog(page).getByRole('list', { name: '核心特性' }).getByRole('listitem')).toHaveCount(4)
+  await expect(dialog(page).getByRole('link', { name: 'HOHO' })).toBeVisible()
+  await expect(dialog(page).getByRole('link', { name: 'ao.he@foxmail.com' })).toHaveAttribute('href', 'mailto:ao.he@foxmail.com')
+  await expect(dialog(page).getByText(`版权所有 © 2019-${new Date().getFullYear()} HOHO`, { exact: true })).toBeVisible()
   await page.keyboard.press('Escape')
   await expect(dialog(page)).toHaveCount(0)
   await expect(page.getByLabel(/的账号菜单$/)).toBeFocused()
@@ -35,6 +39,32 @@ test('关于产品和新变化是弹窗，不离开当前页面', async ({ page 
   await expect(dialog(page)).toHaveCount(0)
   await expect(page).toHaveURL(/\/tasks\/new$/)
   await expect(page.getByLabel('任务名称')).toHaveValue('还没有保存')
+})
+
+test('账号菜单：显示当前账号，点别处或按 Esc 会收起', async ({ page }) => {
+  await page.goto('/tasks')
+  const button = page.getByLabel(/的账号菜单$/)
+  const menu = page.locator('header .menu')
+  await button.click()
+  await expect(menu).toContainText('admin')
+  // Not a place that takes the focus
+  await page.getByRole('heading', { level: 1 }).click()
+  await expect(menu).toBeHidden()
+
+  await button.click()
+  await page.keyboard.press('Tab')
+  await expect(menu.getByRole('link', { name: '修改密码' })).toBeFocused()
+  await page.keyboard.press('Escape')
+  await expect(menu).toBeHidden()
+  await expect(button).toBeFocused()
+
+  await page.setViewportSize({ width: 390, height: 844 })
+  await button.click()
+  await expect(menu.getByRole('button', { name: '退出账号' })).toBeInViewport({ ratio: 1 })
+  await fits(page)
+  await menu.getByRole('link', { name: '修改密码' }).click()
+  await expect(page).toHaveURL(/\/password$/)
+  await expect(menu).toBeHidden()
 })
 
 test('运行日志：页数很多时分页条排列整齐，耗时图没有多余的滚动条', async ({ page, request }) => {
