@@ -162,6 +162,36 @@ namespace Hos.ScheduleMaster.xUnitTest.ConsoleApi
         }
 
         [Fact]
+        public async Task GetTask_ListsTheTasksThatTriggerIt()
+        {
+            _m.AddWorker("w1");
+            var next = _m.AddSchedule(title: "next");
+            var first = Read(await Tasks().Create(HttpTask(x => { x.Title = "b"; x.Nexts = new List<Guid> { next.Id }; }))).GetProperty("data").GetProperty("id").GetGuid();
+            await Tasks().Create(HttpTask(x => { x.Title = "a"; x.Nexts = new List<Guid> { next.Id }; }));
+            await Tasks().Create(HttpTask(x => x.Title = "unrelated"));
+
+            string[] Previous(Guid id) => Read(Tasks().Get(id)).GetProperty("data").GetProperty("previous").EnumerateArray().Select(x => x.GetProperty("title").GetString()).ToArray();
+
+            Assert.Equal(new[] { "a", "b" }, Previous(next.Id));
+            Assert.Empty(Previous(first));
+        }
+
+        [Fact]
+        public void Traces_TellWhatTriggeredThem()
+        {
+            var task = _m.AddSchedule(title: "t");
+            var first = _m.AddSchedule(title: "first");
+            var deleted = _m.AddSchedule(ScheduleStatus.Deleted, "gone");
+            var triggers = new[] { new RunTrigger(ScheduleTriggerType.Task, "first", first.Id), new RunTrigger(ScheduleTriggerType.Task, "gone", deleted.Id), new RunTrigger(ScheduleTriggerType.Manual, "admin"), new RunTrigger(ScheduleTriggerType.Plan) };
+            _m.Database.Seed(triggers.Select((x, i) => (object)new ScheduleTraceEntity { TraceId = Guid.NewGuid(), ScheduleId = task.Id, StartTime = DateTime.Now.AddMinutes(-i), TriggerType = (int)x.Type, TriggerName = x.Name, TriggerId = x.Id }).ToArray());
+
+            var rows = Read(Tasks().Traces(task.Id, null, null, null)).GetProperty("data").GetProperty("rows").EnumerateArray()
+                .Select(x => (x.GetProperty("triggerType").GetInt32(), x.GetProperty("triggerName").GetString(), x.GetProperty("triggerId").GetString())).ToArray();
+
+            Assert.Equal(new[] { (3, "first", first.Id.ToString()), (3, "gone", null), (2, "admin", null), (1, null, null) }, rows);
+        }
+
+        [Fact]
         public void GetTask_Missing_Is404()
         {
             var deleted = _m.AddSchedule(ScheduleStatus.Deleted);

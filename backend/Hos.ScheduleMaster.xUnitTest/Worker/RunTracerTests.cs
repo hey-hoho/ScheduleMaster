@@ -30,7 +30,7 @@ namespace Hos.ScheduleMaster.xUnitTest.Worker
         private async Task<Guid> Begin(RunTracer tracer)
         {
             var traceId = Guid.NewGuid();
-            await tracer.Begin(traceId, Guid.NewGuid().ToString());
+            await tracer.Begin(traceId, Guid.NewGuid().ToString(), new RunTrigger(ScheduleTriggerType.Plan));
             return traceId;
         }
 
@@ -48,6 +48,21 @@ namespace Hos.ScheduleMaster.xUnitTest.Worker
             Assert.Equal(1, stat.Other);
             Assert.Equal(0, stat.Success + stat.Fail);
             Assert.Equal(DateTime.Today.ToTimeStamp(), stat.DateStamp);
+        }
+
+        [Fact]
+        public async Task Begin_RecordsWhatStartedTheRun()
+        {
+            using var db = _database.CreateContext();
+            var (byTask, byUser, from) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+
+            await new RunTracer(db).Begin(byTask, Guid.NewGuid().ToString(), new RunTrigger(ScheduleTriggerType.Task, new string('a', 120), from));
+            await new RunTracer(db).Begin(byUser, Guid.NewGuid().ToString(), new RunTrigger(ScheduleTriggerType.Manual, "admin"));
+
+            var trace = Trace(byTask);
+            Assert.Equal(((int)ScheduleTriggerType.Task, new string('a', 100), from), (trace.TriggerType, trace.TriggerName, trace.TriggerId.Value));
+            trace = Trace(byUser);
+            Assert.Equal(((int)ScheduleTriggerType.Manual, "admin", null), (trace.TriggerType, trace.TriggerName, trace.TriggerId));
         }
 
         [Fact]

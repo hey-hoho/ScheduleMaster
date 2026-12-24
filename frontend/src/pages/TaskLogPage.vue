@@ -2,7 +2,7 @@
 import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import crab from '../assets/icon.png'
-import { api, LogCategory, RunResult, TaskStatus, TaskType, type Log, type Trace } from '../lib/api'
+import { api, LogCategory, RunResult, TaskStatus, TaskType, TriggerType, type Log, type Trace } from '../lib/api'
 import { ask, copy, messageOf } from '../lib/feedback'
 import { reasonOf, splitLog } from '../lib/format'
 import { useTaskActions } from '../lib/tasks'
@@ -79,6 +79,9 @@ const summary = computed(() => {
   if (isTimeout.value) return '对方接口在规定时间内没有响应，系统停止了等待。'
   return failure.value ? reasonOf(failure.value.message).split('\n')[0]!.slice(0, 200) : fresh.value ? '日志还在写入，几秒后会显示原因。' : '没有找到这次运行的日志，可能已经被清理。'
 })
+
+const TRIGGERS: Record<number, string> = { [TriggerType.plan]: '定时', [TriggerType.manual]: '手动', [TriggerType.task]: '前置任务' }
+const kindOf = (run: Trace) => TRIGGERS[run.triggerType] ?? '没有记录'
 
 const events = computed<Event[]>(() => {
   const run = picked.value
@@ -157,12 +160,13 @@ async function enlarge(log: Log) {
         </EmptyState>
         <template v-else>
           <div class="scroll">
-            <table class="table" style="min-width: 440px">
-              <thead><tr><th scope="col" style="width: 30%">开始时间</th><th scope="col" style="width: 22%">节点</th><th scope="col" class="right" style="width: 22%">耗时（秒）</th><th scope="col" style="width: 26%">结果</th></tr></thead>
+            <table class="table" style="min-width: 540px">
+              <thead><tr><th scope="col" style="width: 20%">开始时间</th><th scope="col" style="width: 16%">节点</th><th scope="col" style="width: 25%">触发</th><th scope="col" class="right" style="width: 18%">耗时（秒）</th><th scope="col" style="width: 21%">结果</th></tr></thead>
               <tbody>
                 <tr v-for="r in runs.data.value.rows" :key="r.id" :class="{ picked: picked?.id === r.id }" @click="set({ run: r.id, page: query.page })">
                   <th scope="row"><button type="button" class="num" :aria-current="picked?.id === r.id ? 'true' : undefined">{{ momentText(parse(r.start)!) }}</button></th>
                   <td>{{ r.node }}</td>
+                  <td>{{ kindOf(r) }}<span v-if="r.triggerName" class="small block anywhere">{{ r.triggerName }}</span></td>
                   <td class="right"><span class="num">{{ r.end ? seconds(r.seconds) : '-' }}</span></td>
                   <td><StatusTag of="run" :value="r.result" /></td>
                 </tr>
@@ -176,7 +180,11 @@ async function enlarge(log: Log) {
       <section v-if="picked" class="card detail" aria-live="polite" aria-label="运行详情">
         <div class="title">
           <img :src="crab" alt="" class="crab" :class="{ failed: picked.result === RunResult.failed, busy: picked.result === RunResult.none }" width="68" height="68" />
-          <div><h2>{{ momentText(parse(picked.start)!).replace(/^(\d\d:\d\d):\d\d$/, '$1') }} {{ RESULTS[picked.result] }}</h2><p class="anywhere">{{ summary }}</p></div>
+          <div><h2>{{ momentText(parse(picked.start)!).replace(/^(\d\d:\d\d):\d\d$/, '$1') }} {{ RESULTS[picked.result] }}</h2><p class="anywhere">{{ summary }}</p>
+            <p v-if="picked.triggerType === TriggerType.plan" class="muted">按任务的运行规则触发。</p>
+            <p v-else-if="picked.triggerType === TriggerType.manual" class="muted anywhere">{{ picked.triggerName ? `由 ${picked.triggerName} 手动运行。` : '手动运行。' }}</p>
+            <p v-else-if="picked.triggerType === TriggerType.task" class="muted anywhere">由前置任务 <RouterLink v-if="picked.triggerId" :to="`/tasks/${picked.triggerId}/logs`">{{ picked.triggerName }}</RouterLink><template v-else>{{ picked.triggerName }}（已删除）</template> 触发。</p>
+          </div>
         </div>
         <LoadState v-if="logsError || !logs" :message="logsError" title="日志加载失败" :rows="3" @retry="loadLogs" />
         <template v-else>
@@ -206,8 +214,8 @@ async function enlarge(log: Log) {
 .chart i.bad { background: var(--danger); }
 .chart span.bad { color: var(--danger); }
 .chart small { height: 24px; padding-top: 4px; border-top: 2px solid var(--navy); padding-left: 1px; font-size: 13px; color: var(--muted); white-space: nowrap; text-align: left; overflow: visible; }
-.runs { flex: 1 1 500px; }
-.detail { flex: 1.3 1 520px; }
+.runs { flex: 1.1 1 560px; }
+.detail { flex: 1 1 480px; }
 .top { padding-bottom: 12px; }
 .top .input { width: auto; height: 40px; }
 .table th, .table td { padding: 10px 12px; }

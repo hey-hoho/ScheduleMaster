@@ -16,6 +16,7 @@ namespace Hos.ScheduleMaster.QuartzHost.Common
     {
         public static async Task Trigger(IScheduler scheduler, IHosSchedule schedule, object result)
         {
+            var trigger = new RunTrigger(ScheduleTriggerType.Task, schedule.Main.Title, schedule.Main.Id);
             foreach (var (id, title) in schedule.Children)
             {
                 try
@@ -23,10 +24,10 @@ namespace Hos.ScheduleMaster.QuartzHost.Common
                     var key = new JobKey(id.ToString());
                     if (await scheduler.CheckExists(key))
                     {
-                        await scheduler.TriggerJob(key, new JobDataMap { new KeyValuePair<string, object>("PreviousResult", result) });
+                        await scheduler.TriggerJob(key, QuartzManager.RunData(trigger, result));
                         continue;
                     }
-                    string problem = await TriggerElsewhere(id, title, result, schedule.Main.Id);
+                    string problem = await TriggerElsewhere(id, title, result, trigger);
                     if (problem != null) LogHelper.Warn($"后置任务[{title}]没有正常触发：{problem}。", schedule.Main.Id);
                 }
                 catch (Exception ex)
@@ -37,7 +38,7 @@ namespace Hos.ScheduleMaster.QuartzHost.Common
         }
 
         /// <returns>Why the task does not run, null if it does</returns>
-        private static async Task<string> TriggerElsewhere(Guid id, string title, object result, Guid from)
+        private static async Task<string> TriggerElsewhere(Guid id, string title, object result, RunTrigger trigger)
         {
             using var scope = new ScopeDbContext();
             var db = scope.GetDbContext();
@@ -48,11 +49,11 @@ namespace Hos.ScheduleMaster.QuartzHost.Common
                     && db.ScheduleExecutors.Any(e => e.ScheduleId == id && e.WorkerName == x.NodeName))
                 //A node that crashed still looks as if it was running, so try those that were last heard of later
                 .OrderByDescending(x => x.LastUpdateTime).ToListAsync();
-            string json = ToJson(result, title, from);
+            string json = ToJson(result, title, trigger.Id.Value);
             var client = scope.GetService<ScheduleServiceClient>();
             foreach (var node in nodes)
             {
-                var answer = await client.RunOnce(node, id, json);
+                var answer = await client.RunOnce(node, id, trigger, json);
                 if (answer.Reply == WorkerReply.Done) return null;
                 //Asking another node might run it twice
                 if (answer.Reply == WorkerReply.Unknown) return $"节点 {node.NodeName} 没有正常响应，它可能已经开始运行，请查看它的运行日志";

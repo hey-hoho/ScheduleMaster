@@ -23,7 +23,7 @@
 - 配置项 `System_WorkerUnHealthTimes` 不再使用，由 worker 的 `NodeLease:LeaseSeconds`（默认 30）决定多久算离线。
 - master 启动时会给现有数据库补上新的配置项。升级的数据库会保留全部系统日志；要像新安装的那样自动删除 90 天前的日志，请设置 `System_LogRetentionDays`。
 - HTTP 任务的响应状态码不是 2xx 时，现在记为失败：会给监护人发告警邮件，也不会触发后置任务。请确认你的任务地址在成功时不会返回其他状态码。
-- `servernodes`、`schedules`、`schedulelocks` 和 `scheduledelayeds` 增加了字段，`systemusers` 增加了一个字段并加长了一个字段，另外还有新的索引。启动 3.0.0 之前，请停止 master 和所有 worker，并执行 `db/upgrade/` 中对应数据库的脚本。没有执行时，master 和 worker 会拒绝启动，并提示要执行哪个脚本。
+- `servernodes`、`schedules`、`schedulelocks`、`scheduledelayeds` 和 `scheduletraces` 增加了字段，`systemusers` 增加了一个字段并加长了一个字段，另外还有新的索引。启动 3.0.0 之前，请停止 master 和所有 worker，并执行 `db/upgrade/` 中对应数据库的脚本。没有执行时，master 和 worker 会拒绝启动，并提示要执行哪个脚本。
 - 发布 master 需要 Node.js 22 或更高版本，因为发布时会构建 Web 控制台；用 `-p:BuildFrontend=false` 可以发布在别处构建好的控制台。运行已发布的 master 不需要 Node.js。
 - .NET 解决方案从 `src/` 移到了 `backend/`，SQL 脚本从 `src/db/` 移到了 `db/`。
 
@@ -39,6 +39,7 @@
 - worker 每 10 秒把自己的任务和数据库对照一次。停止、暂停、恢复、编辑和启动任务不会再因为某个 worker 没有响应而失败，它会自己跟上；启动任务时，控制台会列出稍后才加载它的节点。
 - worker 的 `/health/ready` 接口，只在已注册时返回 200，用于就绪检查。
 - 支持 Oracle，以及 `DbConnector:Version` 配置项（#84）。
+- 每条运行记录都标明由谁触发：定时、某个用户手动运行，或者前置任务。任务详情页列出会触发它的任务。升级之前的运行没有这项记录。
 - 邮件设置页面上可以发送测试邮件。它使用表单中的当前内容，不需要先保存；失败时会说明原因：连不上服务器、账号或密码错误，或者服务器拒收邮件。
 - 防止任务同时在两个 worker 上运行的锁，除了数据库，也可以改用 Redis，在 worker 的 `appsettings.json` 中用 `LockSetting:Provider`（`default` 或 `redis`）选择。任务运行期间会给 Redis 锁续期，worker 崩溃后锁会自动过期。
 - `docker-compose.yml`，用一条命令从源码构建镜像，并启动 MySQL、一个 master 和一个自动注册的 worker。

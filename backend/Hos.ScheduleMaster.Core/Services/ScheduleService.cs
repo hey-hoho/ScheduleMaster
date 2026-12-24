@@ -132,6 +132,11 @@ namespace Hos.ScheduleMaster.Core.Services
                                     where c.ScheduleId == sid && c.ChildId != sid
                                     select new { t.Id, t.Title }
                                 ).ToDictionary(x => x.Id, x => x.Title);
+                context.Parents = (from c in _repositoryFactory.ScheduleReferences.Table
+                                   join t in _repositoryFactory.Schedules.Table on c.ScheduleId equals t.Id
+                                   where c.ChildId == sid && c.ScheduleId != sid && t.Status != (int)ScheduleStatus.Deleted
+                                   select new { t.Id, t.Title }
+                                ).ToDictionary(x => x.Id, x => x.Title);
                 context.Executors = _repositoryFactory.ScheduleExecutors.Where(x => x.ScheduleId == sid).Select(x => x.WorkerName).ToList();
             }
             return context;
@@ -509,14 +514,15 @@ namespace Hos.ScheduleMaster.Core.Services
         /// Run a task once
         /// </summary>
         /// <param name="sid"></param>
+        /// <param name="userName">Who asks for it</param>
         /// <returns></returns>
-        public async Task<ServiceResponseMessage> RunOnce(Guid sid)
+        public async Task<ServiceResponseMessage> RunOnce(Guid sid, string userName = null)
         {
             if (!await _repositoryFactory.Schedules.Table.AnyAsync(x => x.Id == sid && x.Status == (int)ScheduleStatus.Running))
             {
                 return ServiceResult(ResultStatus.Failed, "任务不在运行状态下!");
             }
-            var answer = await _workerDispatcher.ScheduleRunOnce(sid);
+            var answer = await _workerDispatcher.ScheduleRunOnce(sid, new RunTrigger(ScheduleTriggerType.Manual, userName));
             return answer?.Reply switch
             {
                 WorkerReply.Done => ServiceResult(ResultStatus.Success, "任务运行成功!"),

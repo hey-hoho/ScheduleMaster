@@ -1,4 +1,4 @@
-import { call, dialog, expect, removeTask, runResult, taskForm, test, toast, unique } from './fixtures'
+import { call, dialog, expect, fits, removeTask, runResult, taskForm, test, toast, unique } from './fixtures'
 import { TARGET } from './env'
 import { fileURLToPath } from 'node:url'
 
@@ -61,6 +61,8 @@ test('HTTP 任务：创建、运行、看日志、暂停、停止、编辑、删
   await page.getByRole('link', { name: '运行日志' }).click()
   await expect(page.getByRole('heading', { name: /这次跑成功了/ })).toBeVisible()
   await expect(page.locator('.detail')).toContainText('响应内容：success')
+  await expect(page.locator('.detail')).toContainText('由 admin 手动运行。')
+  await expect(page.locator('.runs tbody tr').first()).toContainText('手动admin')
 
   await page.goto(`/tasks?title=${encodeURIComponent(title)}`)
   const row = page.getByRole('row').filter({ hasText: title })
@@ -151,7 +153,7 @@ test('接口返回错误状态码：记为失败，不触发后置任务', async
   expect(target.calls.map((x) => x.url)).toEqual(['/fail'])
 })
 
-test('后置任务在另一个节点上，也会触发', async ({ request, target }) => {
+test('后置任务在另一个节点上，也会触发，两边的详情页互相链接', async ({ page, request, target }) => {
   target.calls.length = 0
   const { id: next } = await call<{ id: string }>(request, 'post', 'tasks', taskForm({ title: unique('另一个节点'), url: `${TARGET}/ok?elsewhere`, workers: ['worker2'] }))
   const { id } = await call<{ id: string }>(request, 'post', 'tasks', taskForm({ title: unique('前一个任务'), url: `${TARGET}/ok?first`, workers: ['worker1'], nexts: [next] }))
@@ -159,6 +161,28 @@ test('后置任务在另一个节点上，也会触发', async ({ request, targe
   await call(request, 'post', `tasks/${id}/run`, {})
   await expect.poll(() => target.calls.map((x) => x.url), { timeout: 20_000 }).toEqual(['/ok?first', '/ok?elsewhere'])
   expect(await runResult(request, next)).toBe(1)
+
+  await page.goto(`/tasks/${next}`)
+  const fact = (name: string) => page.locator('.facts > div').filter({ has: page.getByText(name, { exact: true }) })
+  await expect(fact('运行规则')).toContainText('前置任务运行成功后也会运行')
+  await expect(fact('运行成功后触发')).toContainText('不触发其他任务')
+  await fits(page)
+  await fact('由这些任务触发').getByRole('link', { name: /^前一个任务/ }).click()
+  await expect(page).toHaveURL(new RegExp(`/tasks/${id}$`))
+  await expect(fact('由这些任务触发')).toContainText('没有前置任务')
+  await expect(fact('运行规则')).not.toContainText('前置任务')
+  await expect(fact('运行成功后触发').getByRole('link', { name: /^另一个节点/ })).toBeVisible()
+
+  // The run tells what triggered it, and leads there as long as that task exists
+  await page.goto(`/tasks/${next}/logs`)
+  await expect(page.locator('.runs tbody tr').first()).toContainText('前置任务')
+  await fits(page)
+  await page.locator('.detail .title').getByRole('link', { name: /^前一个任务/ }).click()
+  await expect(page).toHaveURL(new RegExp(`/tasks/${id}/logs$`))
+  await expect(page.locator('.detail')).toContainText('由 admin 手动运行。')
+  await removeTask(request, id)
+  await page.goto(`/tasks/${next}/logs`)
+  await expect(page.locator('.detail .title')).toContainText('（已删除）')
 })
 
 test('启动时有节点没有响应：说明哪个节点稍后加载', async ({ page, request }) => {
@@ -199,6 +223,9 @@ test('只运行一次的任务，运行成功后触发后置任务', async ({ pa
   await expect(page.getByRole('link', { name: after })).toBeVisible()
   expect(await runResult(request, id)).toBe(1)
   await expect.poll(() => target.calls.map((x) => x.url), { timeout: 20_000 }).toContain('/ok?after')
+  await page.goto(`/tasks/${id}/logs`)
+  await expect(page.locator('.runs tbody tr').first()).toContainText('定时')
+  await expect(page.locator('.detail')).toContainText('按任务的运行规则触发。')
 })
 
 test('程序集任务：上传程序包并运行', async ({ page, request }) => {

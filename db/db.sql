@@ -114,7 +114,10 @@ create table scheduletraces
 	starttime datetime(6) not null,
 	endtime datetime(6) not null,
 	elapsedtime double not null,
-	result int not null
+	result int not null,
+	triggertype int not null default 0,
+	triggerid char(36) null,
+	triggername varchar(100) charset utf8mb4 null
 )
 ;
 

@@ -153,7 +153,7 @@ namespace Hos.ScheduleMaster.Web.ApiControllers
         [HttpPost]
         public async Task<ServiceResponseMessage> RunOnce([FromForm]Guid id)
         {
-            return await _scheduleService.RunOnce(id);
+            return await _scheduleService.RunOnce(id, CurrentUserName);
         }
 
         /// <summary>

@@ -100,7 +100,8 @@ namespace Hos.ScheduleMaster.Web.ConsoleApi
                 BodyParams = isForm ? ParamForm.Parse(http.Body) : new List<ParamForm>(),
                 Params = ParamForm.Parse(task.CustomParamsJson),
                 Keepers = _accountService.GetUserAll().Where(x => keepers.Contains(x.Id)).Select(x => new { x.Id, x.RealName, HasEmail = !string.IsNullOrEmpty(x.Email) }),
-                Nexts = context.Children.Select(x => new { Id = x.Key, Title = x.Value })
+                Nexts = context.Children.Select(x => new { Id = x.Key, Title = x.Value }),
+                Previous = context.Parents.OrderBy(x => x.Value).Select(x => new { Id = x.Key, Title = x.Value })
             });
         }
 
@@ -201,7 +202,7 @@ namespace Hos.ScheduleMaster.Web.ConsoleApi
         public async Task<ActionResult> Resume(Guid id) => From(await _scheduleService.Resume(id));
 
         [HttpPost("{id:guid}/run")]
-        public async Task<ActionResult> Run(Guid id) => !HasWorker(id) ? Fail(NodesController.NoWorker) : From(await _scheduleService.RunOnce(id));
+        public async Task<ActionResult> Run(Guid id) => !HasWorker(id) ? Fail(NodesController.NoWorker) : From(await _scheduleService.RunOnce(id, CurrentUser.UserName));
 
         [HttpPost("{id:guid}/stop")]
         public async Task<ActionResult> Stop(Guid id) => From(await _scheduleService.Stop(id));
@@ -237,6 +238,7 @@ namespace Hos.ScheduleMaster.Web.ConsoleApi
         public ActionResult Traces(Guid id, int? result, DateTime? from, DateTime? to, int page = 1, int size = 10)
         {
             var data = _queryService.QueryTraces(id, result, from, to, PageOf(page), SizeOf(size));
+            var tasks = _queryService.QueryExistingTasks(data.Rows.Where(x => x.TriggerId.HasValue).Select(x => x.TriggerId.Value).Distinct().ToList());
             return Done(new
             {
                 data.Total,
@@ -249,7 +251,11 @@ namespace Hos.ScheduleMaster.Web.ConsoleApi
                     //The worker writes the year 1 until the run has ended
                     End = x.EndTime.Year > 1 ? x.EndTime : (DateTime?)null,
                     Seconds = x.ElapsedTime,
-                    x.Result
+                    x.Result,
+                    x.TriggerType,
+                    x.TriggerName,
+                    //Only a task that still exists can be opened
+                    TriggerId = x.TriggerId.HasValue && tasks.Contains(x.TriggerId.Value) ? x.TriggerId : null
                 })
             });
         }

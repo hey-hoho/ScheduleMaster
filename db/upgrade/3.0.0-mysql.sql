@@ -19,6 +19,12 @@ CREATE INDEX systemlogs_scheduleid_index ON systemlogs (scheduleid, createtime);
 -- Finds the runs of one task by time. If there is an index on scheduleid alone, it is no longer needed and can be dropped.
 CREATE INDEX scheduletraces_schedule_time_index ON scheduletraces (scheduleid, starttime);
 
+-- What started each run. Runs from before the upgrade have no record of it.
+ALTER TABLE scheduletraces
+    ADD COLUMN triggertype int NOT NULL DEFAULT 0,
+    ADD COLUMN triggerid char(36) NULL,
+    ADD COLUMN triggername varchar(100) CHARACTER SET utf8mb4 NULL;
+
 -- The workers ask every second for the delayed tasks that are due.
 CREATE INDEX scheduledelayeds_due_index ON scheduledelayeds (status, duetime);
 CREATE INDEX scheduleexecutors_schedule_index ON scheduleexecutors (scheduleid);

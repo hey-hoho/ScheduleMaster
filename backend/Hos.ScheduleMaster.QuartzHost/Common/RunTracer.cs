@@ -26,7 +26,7 @@ namespace Hos.ScheduleMaster.QuartzHost.Common
             _stopwatch = new Stopwatch();
         }
 
-        public async Task Begin(Guid traceId, string sid)
+        public async Task Begin(Guid traceId, string sid, RunTrigger trigger)
         {
             _traceId = traceId;
             var now = DateTime.Now;
@@ -39,7 +39,10 @@ namespace Hos.ScheduleMaster.QuartzHost.Common
                 StartTime = now,
                 EndTime = new DateTime(1, 1, 1),
                 ElapsedTime = 0,
-                Result = (int)ScheduleRunResult.Null
+                Result = (int)ScheduleRunResult.Null,
+                TriggerType = (int)trigger.Type,
+                TriggerId = trigger.Id,
+                TriggerName = trigger.Name?.Length > 100 ? trigger.Name[..100] : trigger.Name
             };
             _dbContext.ScheduleTraces.Add(trace);
             await _dbContext.SaveChangesAsync();

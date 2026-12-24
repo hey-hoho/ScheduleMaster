@@ -28,10 +28,13 @@ namespace Hos.ScheduleMaster.Core.Services.RemoteCaller
         /// </summary>
         /// <param name="node"></param>
         /// <param name="sid"></param>
+        /// <param name="trigger"></param>
         /// <param name="previousResult">Result of the task that triggers it, as JSON</param>
-        public Task<WorkerAnswer> RunOnce(ServerNodeEntity node, Guid sid, string previousResult = null)
+        public Task<WorkerAnswer> RunOnce(ServerNodeEntity node, Guid sid, RunTrigger trigger, string previousResult = null)
         {
-            var args = new Dictionary<string, string> { ["sid"] = sid.ToString() };
+            var args = new Dictionary<string, string> { ["sid"] = sid.ToString(), ["triggerType"] = trigger.Type.ToString() };
+            if (trigger.Id.HasValue) args["triggerId"] = trigger.Id.ToString();
+            if (!string.IsNullOrEmpty(trigger.Name)) args["triggerName"] = trigger.Name;
             if (previousResult != null) args["previousResult"] = previousResult;
             return Ask(node, "/api/quartz/runonce", new FormUrlEncodedContent(args), SyncTimeout);
         }

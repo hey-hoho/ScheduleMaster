@@ -27,6 +27,9 @@ namespace Hos.ScheduleMaster.xUnitTest.Infrastructure
         [InlineData("schedulelocks", "lastfire")]
         [InlineData("scheduledelayeds", "duetime")]
         [InlineData("systemusers", "apisecret")]
+        [InlineData("scheduletraces", "triggertype")]
+        [InlineData("scheduletraces", "triggerid")]
+        [InlineData("scheduletraces", "triggername")]
         public void CreateDatabase_ColumnMissing_NamesTheUpgradeScript(string table, string column)
         {
             using var db = _database.CreateContext();

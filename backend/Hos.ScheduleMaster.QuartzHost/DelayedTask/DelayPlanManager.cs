@@ -255,7 +255,7 @@ namespace Hos.ScheduleMaster.QuartzHost.DelayedTask
 
             try
             {
-                await tracer.Begin(traceId, sid.ToString());
+                await tracer.Begin(traceId, sid.ToString(), new RunTrigger(ScheduleTriggerType.Plan));
             }
             catch (Exception)
             {

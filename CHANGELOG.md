@@ -23,7 +23,7 @@ This release moves the platform to .NET 10, fixes the long-standing package relo
 - The setting `System_WorkerUnHealthTimes` is no longer used; `NodeLease:LeaseSeconds` of the worker (30 by default) decides when it counts as offline.
 - New settings are added to existing databases when the master starts. An upgraded database keeps all its system logs; set `System_LogRetentionDays` to have old ones deleted automatically, as new installations do after 90 days.
 - An HTTP task now fails when the status code of the response is not 2xx: its keepers get the alert mail and its next tasks are not triggered. Check that the addresses of your tasks do not answer with another code on success.
-- `servernodes`, `schedules`, `schedulelocks` and `scheduledelayeds` have new columns, `systemusers` has a new column and a longer one, and there are new indexes. Stop the master and all workers and run the script for your database in `db/upgrade/` before starting 3.0.0; without it the master and workers refuse to start and name the script to run.
+- `servernodes`, `schedules`, `schedulelocks`, `scheduledelayeds` and `scheduletraces` have new columns, `systemusers` has a new column and a longer one, and there are new indexes. Stop the master and all workers and run the script for your database in `db/upgrade/` before starting 3.0.0; without it the master and workers refuse to start and name the script to run.
 - Publishing the master needs Node.js 22 or later, because it builds the web console; `-p:BuildFrontend=false` publishes a console that was built elsewhere. Running the published master does not need Node.js.
 - The .NET solution moved from `src/` to `backend/`, and the SQL scripts from `src/db/` to `db/`.
 
@@ -39,6 +39,7 @@ This release moves the platform to .NET 10, fixes the long-standing package relo
 - Workers compare their tasks with the database every 10 seconds. Stopping, pausing, resuming, editing and starting a task no longer fail because a worker does not answer; it catches up by itself, and the console names the nodes that load a started task later.
 - `/health/ready` on the worker, which answers 200 only while it is registered, for readiness probes.
 - Oracle support, and the `DbConnector:Version` setting (#84).
+- Each run record shows what started it: the plan of the task, a user, or the task before it. The page of a task lists the tasks that trigger it. Runs from before the upgrade have no record of it.
 - A "send test email" button on the email settings page. It sends with the settings as they are in the form, before they are saved, and explains a failure: the server cannot be reached, the account or password is wrong, or the server refused the mail.
 - Redis as an alternative to the database for the lock that keeps a task from running on two workers at once, chosen with `LockSetting:Provider` (`default` or `redis`) in the worker's `appsettings.json`. A Redis lock is renewed while the task runs and expires on its own if the worker crashes.
 - A `docker-compose.yml` that builds the images from source and starts MySQL, a master and a worker that registers itself, with one command.

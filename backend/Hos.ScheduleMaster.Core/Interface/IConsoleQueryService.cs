@@ -52,6 +52,11 @@ namespace Hos.ScheduleMaster.Core.Interface
         BoundedPage<ScheduleTraceEntity> QueryTraces(Guid scheduleId, int? result, DateTime? from, DateTime? to, int page, int size);
 
         /// <summary>
+        /// Get those of the given tasks that have not been deleted
+        /// </summary>
+        HashSet<Guid> QueryExistingTasks(ICollection<Guid> ids);
+
+        /// <summary>
         /// Get the logs of a run in the order they were written
         /// </summary>
         List<SystemLogEntity> QueryTraceLogs(Guid scheduleId, Guid traceId, int limit);

@@ -73,7 +73,7 @@ namespace Hos.ScheduleMaster.QuartzHost.Common
                 }
                 try
                 {
-                    await _tracer.Begin(traceId, context.JobDetail.Key.Name);
+                    await _tracer.Begin(traceId, context.JobDetail.Key.Name, context.MergedJobDataMap[QuartzManager.TriggerKey] as RunTrigger ?? new RunTrigger(ScheduleTriggerType.Plan));
 
                     //Run
                     OnExecuting(tctx);

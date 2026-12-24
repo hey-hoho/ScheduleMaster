@@ -43,12 +43,12 @@ namespace Hos.ScheduleMaster.Core.Services.RemoteCaller
         /// Run a task once on one of its workers. Goes on to the next one only if the task has certainly not run.
         /// </summary>
         /// <returns>The last answer, null without a worker</returns>
-        public async Task<WorkerAnswer> ScheduleRunOnce(Guid sid)
+        public async Task<WorkerAnswer> ScheduleRunOnce(Guid sid, RunTrigger trigger)
         {
             WorkerAnswer answer = null;
             foreach (var node in _nodeService.GetAvaliableWorkerByPriority(sid, int.MaxValue))
             {
-                answer = await RetryWithNewSecret(await _scheduleClient.RunOnce(node, sid), x => _scheduleClient.RunOnce(x, sid));
+                answer = await RetryWithNewSecret(await _scheduleClient.RunOnce(node, sid, trigger), x => _scheduleClient.RunOnce(x, sid, trigger));
                 if (answer.Reply is WorkerReply.Done or WorkerReply.Unknown) break;
             }
             return answer;

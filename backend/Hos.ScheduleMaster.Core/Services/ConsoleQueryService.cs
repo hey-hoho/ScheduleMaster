@@ -197,6 +197,13 @@ namespace Hos.ScheduleMaster.Core.Services
             return Bounded(query, query.OrderByDescending(x => x.StartTime).ThenByDescending(x => x.TraceId), page, size);
         }
 
+        public HashSet<Guid> QueryExistingTasks(ICollection<Guid> ids)
+        {
+            if (ids.Count == 0) return new HashSet<Guid>();
+            return _repositoryFactory.Schedules.TableNoTracking
+                .Where(x => ids.Contains(x.Id) && x.Status != (int)ScheduleStatus.Deleted).Select(x => x.Id).ToHashSet();
+        }
+
         public List<SystemLogEntity> QueryTraceLogs(Guid scheduleId, Guid traceId, int limit)
         {
             return _repositoryFactory.SystemLogs.TableNoTracking

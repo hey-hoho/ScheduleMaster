@@ -26,6 +26,8 @@ export interface TaskDetail {
   assemblyName: string | null; className: string | null
   method: string | null; url: string | null; contentType: string | null; headers: Param[]; body: string | null; bodyParams: Param[]
   params: Param[]; keepers: { id: number; realName: string; hasEmail: boolean }[]; nexts: { id: string; title: string }[]
+  /** The tasks that run this one when they succeed */
+  previous: { id: string; title: string }[]
 }
 export interface WorkerOption { name: string; status: number }
 export interface TaskOptions { workers: WorkerOption[]; users: { id: number; userName: string; realName: string; hasEmail: boolean }[]; tasks: { id: string; title: string }[] }
@@ -37,7 +39,12 @@ export interface TaskForm {
 export interface CronPreview { times: string[]; day: string; slots: number[]; dayCount: number }
 export interface PackageInfo { name: string; size: number; time: string }
 export interface Bounded<T> { total: number; more: boolean; rows: T[] }
-export interface Trace { id: string; node: string; start: string; end: string | null; seconds: number; result: number }
+export const TriggerType = { unknown: 0, plan: 1, manual: 2, task: 3 } as const
+export interface Trace {
+  id: string; node: string; start: string; end: string | null; seconds: number; result: number
+  /** What started the run: the id is that of the task that triggered it, null when it is gone; the name is its title or a user */
+  triggerType: number; triggerId: string | null; triggerName: string | null
+}
 export interface Log { id: number; category: number; message: string; stackTrace: string | null; node: string; scheduleId: string | null; time: string }
 
 export interface NodeView { name: string; type: string; machine: string | null; protocol: string; host: string; status: number; /** What the administrator wants, also while it is offline */ enabled: boolean; lastUpdate: string | null; priority: number; maxConcurrency: number; busy: number }

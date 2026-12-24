@@ -87,7 +87,7 @@ const { remove: removeTask } = useTaskActions(() => router.push('/tasks'))
         <section class="card">
           <h2>任务设置</h2>
           <dl class="facts">
-            <div><dt>运行规则</dt><dd>{{ ruleText(v) }}</dd></div>
+            <div><dt>运行规则</dt><dd>{{ ruleText(v) }}<span v-if="data.previous.length" class="small block">前置任务运行成功后也会运行</span></dd></div>
             <div v-if="v.runLoop"><dt>Cron 表达式</dt><dd class="cron">{{ v.cron }}</dd></div>
             <div v-else><dt>运行时间</dt><dd>{{ v.startDate ?? onceText(v) }}</dd></div>
             <template v-if="v.runLoop">
@@ -132,9 +132,10 @@ const { remove: removeTask } = useTaskActions(() => router.push('/tasks'))
           </div>
         </section>
         <section class="card">
-          <h2>通知与后置任务</h2>
+          <h2>通知与关联任务</h2>
           <dl class="facts">
             <div><dt>监护人</dt><dd>{{ data.keepers.map((x) => x.realName + (x.hasEmail ? '' : '（没有邮箱）')).join('、') || '没有设置' }}</dd></div>
+            <div><dt>由这些任务触发</dt><dd><template v-if="!data.previous.length">没有前置任务</template><RouterLink v-for="x in data.previous" :key="x.id" class="block" :to="`/tasks/${x.id}`">{{ x.title }}</RouterLink></dd></div>
             <div><dt>运行成功后触发</dt><dd><template v-if="!data.nexts.length">不触发其他任务</template><RouterLink v-for="x in data.nexts" :key="x.id" class="block" :to="`/tasks/${x.id}`">{{ x.title }}</RouterLink></dd></div>
           </dl>
         </section>

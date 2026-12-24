@@ -1,4 +1,5 @@
-﻿using Hos.ScheduleMaster.QuartzHost.Common;
+﻿using Hos.ScheduleMaster.Core.Models;
+using Hos.ScheduleMaster.QuartzHost.Common;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
@@ -32,12 +33,16 @@ namespace Hos.ScheduleMaster.QuartzHost.Controllers
         }
 
         /// <param name="sid"></param>
+        /// <param name="triggerType"></param>
+        /// <param name="triggerId">The task that triggers it</param>
+        /// <param name="triggerName">The title of that task, or the user who runs it by hand</param>
         /// <param name="previousResult">Result of the task that triggers it, as JSON; empty when it is run by hand</param>
         [HttpPost]
-        public async Task<IActionResult> RunOnce([FromForm]Guid sid, [FromForm]string previousResult = null)
+        public async Task<IActionResult> RunOnce([FromForm]Guid sid, [FromForm]ScheduleTriggerType triggerType = ScheduleTriggerType.Manual, [FromForm]Guid? triggerId = null,
+            [FromForm]string triggerName = null, [FromForm]string previousResult = null)
         {
             object previous = string.IsNullOrEmpty(previousResult) ? null : System.Text.Json.JsonSerializer.Deserialize<System.Text.Json.JsonElement>(previousResult);
-            bool success = await QuartzManager.RunOnce(sid, previous);
+            bool success = await QuartzManager.RunOnce(sid, new RunTrigger(triggerType, triggerName, triggerId), previous);
             if (success) return Ok();
             return BadRequest();
         }

@@ -308,15 +308,30 @@ namespace Hos.ScheduleMaster.QuartzHost.Common
         ///Run the task once now
         /// </summary>
         /// <param name="sid"></param>
+        /// <param name="trigger">Who or what asks for it</param>
         /// <param name="previousResult">Result of the task that triggers it</param>
-        public static async Task<bool> RunOnce(Guid sid, object previousResult = null)
+        public static async Task<bool> RunOnce(Guid sid, RunTrigger trigger, object previousResult = null)
         {
             JobKey jk = new JobKey(sid.ToString().ToLower());
             var scheduler = _scheduler;
             //While the tasks are held back it would run at some later time
             if (scheduler == null || _closing || scheduler.InStandbyMode || !await scheduler.CheckExists(jk)) return false;
-            await scheduler.TriggerJob(jk, new JobDataMap { new KeyValuePair<string, object>("PreviousResult", previousResult) });
+            await scheduler.TriggerJob(jk, RunData(trigger, previousResult));
             return true;
+        }
+
+        internal const string TriggerKey = "Trigger";
+
+        /// <summary>
+        /// What a run outside the plan of the task needs to know
+        /// </summary>
+        internal static JobDataMap RunData(RunTrigger trigger, object previousResult)
+        {
+            return new JobDataMap
+            {
+                new KeyValuePair<string, object>(TriggerKey, trigger),
+                new KeyValuePair<string, object>("PreviousResult", previousResult)
+            };
         }
 
         #region Private methods

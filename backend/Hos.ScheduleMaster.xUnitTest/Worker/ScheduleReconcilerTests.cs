@@ -204,13 +204,19 @@ namespace Hos.ScheduleMaster.xUnitTest.Worker
             Assert.False(await Take(now.AddSeconds(2)));
         }
 
-        private async Task RunWithNext(params Guid[] next)
+        private static readonly RunTrigger ByHand = new RunTrigger(ScheduleTriggerType.Manual, "admin");
+
+        private ScheduleTraceEntity Run(Guid id) => _m.Database.Query(db => db.ScheduleTraces.Single(x => x.ScheduleId == id));
+
+        /// <returns>The task that ran first</returns>
+        private async Task<Guid> RunWithNext(params Guid[] next)
         {
-            var id = Add();
+            var id = Add(x => x.Title = "first");
             _m.Database.Seed(next.Select(x => new ScheduleReferenceEntity { ScheduleId = id, ChildId = x }).ToArray<object>());
             await _tasks.Sync(id);
-            Assert.True(await QuartzManager.RunOnce(id));
+            Assert.True(await QuartzManager.RunOnce(id, ByHand));
             await Until(() => Task.FromResult(_m.GetSchedule(id).TotalRunCount == 1));
+            return id;
         }
 
         [Fact]
@@ -219,10 +225,12 @@ namespace Hos.ScheduleMaster.xUnitTest.Worker
             var next = Add();
             await _tasks.Sync(next);
 
-            await RunWithNext(next);
+            var first = await RunWithNext(next);
 
             await Until(() => Task.FromResult(_m.GetSchedule(next).TotalRunCount == 1));
             Assert.Empty(_m.Http.Requests);
+            Assert.Equal(((int)ScheduleTriggerType.Manual, "admin", null), (Run(first).TriggerType, Run(first).TriggerName, Run(first).TriggerId));
+            Assert.Equal(((int)ScheduleTriggerType.Task, "first", (Guid?)first), (Run(next).TriggerType, Run(next).TriggerName, Run(next).TriggerId));
         }
 
         [Fact]
@@ -235,11 +243,11 @@ namespace Hos.ScheduleMaster.xUnitTest.Worker
             _m.Database.Seed(new ScheduleExecutorEntity { ScheduleId = next, WorkerName = "w3" });
             _m.Http.Responder = x => x.RequestUri.Host == "w3" ? throw new HttpRequestException(HttpRequestError.ConnectionError) : new HttpResponseMessage();
 
-            await RunWithNext(next);
+            var first = await RunWithNext(next);
 
             await Until(() => Task.FromResult(_m.Http.Requests.Count == 2));
             Assert.Equal(new[] { "w3:30001/api/quartz/runonce", "w2:30001/api/quartz/runonce" }, _m.Http.Calls);
-            Assert.Equal($"sid={next}", _m.Http.Requests[1].Body);
+            Assert.Equal($"sid={next}&triggerType=Task&triggerId={first}&triggerName=first", _m.Http.Requests[1].Body);
         }
 
         [Fact]
@@ -304,7 +312,7 @@ namespace Hos.ScheduleMaster.xUnitTest.Worker
             var id = AddOnce(next, next);
             await _tasks.SyncAll();
 
-            Assert.True(await QuartzManager.RunOnce(id));
+            Assert.True(await QuartzManager.RunOnce(id, ByHand));
             await Until(() => Task.FromResult(_m.GetSchedule(id).TotalRunCount == 1));
 
             Assert.Equal(next, _m.GetSchedule(id).NextRunTime);

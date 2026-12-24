@@ -131,8 +131,9 @@ namespace Hos.ScheduleMaster.Core.Interface
         /// Run a task once
         /// </summary>
         /// <param name="sid"></param>
+        /// <param name="userName">Who asks for it</param>
         /// <returns></returns>
-        Task<ServiceResponseMessage> RunOnce(Guid sid);
+        Task<ServiceResponseMessage> RunOnce(Guid sid, string userName = null);
 
         /// <summary>
         /// Stop a task

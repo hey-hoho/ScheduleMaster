@@ -23,6 +23,11 @@ namespace Hos.ScheduleMaster.Core
 
         public Dictionary<Guid, string> Children { get; set; }
 
+        /// <summary>
+        /// The tasks that run this one when they succeed
+        /// </summary>
+        public Dictionary<Guid, string> Parents { get; set; }
+
         public List<string> Executors { get; set; }
     }
 

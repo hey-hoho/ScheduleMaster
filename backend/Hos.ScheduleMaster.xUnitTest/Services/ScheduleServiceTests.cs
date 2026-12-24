@@ -457,11 +457,12 @@ namespace Hos.ScheduleMaster.xUnitTest.Services
             _m.AddWorker("w2");
             var task = _m.AddSchedule(ScheduleStatus.Running, "t", "w1", "w2");
 
-            var result = await _m.Schedules.RunOnce(task.Id);
+            var result = await _m.Schedules.RunOnce(task.Id, "admin");
 
             Assert.True(result.Success);
             Assert.Single(_m.Http.Requests);
             Assert.Equal("/api/quartz/runonce", _m.Http.Requests[0].Path);
+            Assert.Equal($"sid={task.Id}&triggerType=Manual&triggerName=admin", _m.Http.Requests[0].Body);
         }
 
         [Theory]
