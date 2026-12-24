@@ -56,7 +56,8 @@ namespace Hos.ScheduleMaster.xUnitTest.Services
             Assert.True(_m.Accounts.AddUser(user));
 
             var saved = User(user.Id);
-            Assert.Equal(SecurityHelper.MD5("secret"), saved.Password);
+            Assert.StartsWith("pbkdf2$", saved.Password);
+            Assert.DoesNotContain(SecurityHelper.MD5("secret"), saved.Password + saved.ApiSecret);
             Assert.Equal((int)SystemUserStatus.Available, saved.Status);
             Assert.NotNull(_m.Accounts.LoginCheck("tom", "secret"));
         }
@@ -99,6 +100,37 @@ namespace Hos.ScheduleMaster.xUnitTest.Services
             Assert.True(_m.Accounts.UpdateUserPassword(tom.Id, "new"));
             Assert.Null(_m.Accounts.LoginCheck("tom", "pwd"));
             Assert.NotNull(_m.Accounts.LoginCheck("tom", "new"));
+        }
+
+        [Fact]
+        public void UpgradeUsers_KeepsPasswordsAndApiSecrets()
+        {
+            var tom = AddUser("tom");
+            string secret = SecurityHelper.MD5($"tom{SecurityHelper.MD5("pwd")}tom");
+            Assert.True(PasswordHasher.VerifyApiSecret(User(tom.Id), secret));
+
+            //The seeded admin too
+            Assert.Equal(2, _m.Database.Query(PasswordHasher.UpgradeUsers));
+            Assert.Equal(0, _m.Database.Query(PasswordHasher.UpgradeUsers));
+
+            var saved = User(tom.Id);
+            Assert.False(PasswordHasher.IsOld(saved));
+            Assert.InRange(saved.Password.Length, 60, 200);
+            Assert.NotNull(_m.Accounts.LoginCheck("tom", "pwd"));
+            Assert.NotNull(_m.Accounts.LoginCheck("admin", "111111"));
+            Assert.Null(_m.Accounts.LoginCheck("tom", "wrong"));
+            //The saved hashes are no use for signing in
+            Assert.Null(_m.Accounts.LoginCheck("tom", saved.Password));
+            for (int i = 0; i < 2; i++)
+            {
+                Assert.True(PasswordHasher.VerifyApiSecret(saved, secret));
+                Assert.False(PasswordHasher.VerifyApiSecret(saved, saved.ApiSecret));
+                Assert.False(PasswordHasher.VerifyApiSecret(saved, "wrong"));
+            }
+
+            _m.Accounts.UpdateUserPassword(tom.Id, "new");
+            Assert.False(PasswordHasher.VerifyApiSecret(User(tom.Id), secret));
+            Assert.True(PasswordHasher.VerifyApiSecret(User(tom.Id), SecurityHelper.MD5($"tom{SecurityHelper.MD5("new")}tom")));
         }
 
         [Fact]

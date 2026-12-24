@@ -53,6 +53,7 @@ namespace Microsoft.Extensions.DependencyInjection
                 db.Schedules.Select(x => new { x.Generation }).FirstOrDefault();
                 db.ScheduleLocks.Select(x => new { x.LastFire }).FirstOrDefault();
                 db.ScheduleDelayeds.Select(x => new { x.DueTime }).FirstOrDefault();
+                db.SystemUsers.Select(x => new { x.ApiSecret }).FirstOrDefault();
             }
             catch (DbException ex)
             {
@@ -61,6 +62,7 @@ namespace Microsoft.Extensions.DependencyInjection
                 db.Schedules.Select(x => x.Id).FirstOrDefault();
                 db.ScheduleLocks.Select(x => x.Status).FirstOrDefault();
                 db.ScheduleDelayeds.Select(x => x.Status).FirstOrDefault();
+                db.SystemUsers.Select(x => x.Status).FirstOrDefault();
                 string script = $"db/upgrade/3.0.0-{ConfigurationCache.DbConnector.Provider.ToString().ToLower()}.sql";
                 throw new SchemaOutOfDateException($"The database was created by an older version. Stop the master and all workers, run {script} on it, then start again.", ex);
             }

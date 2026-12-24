@@ -173,7 +173,8 @@ create table systemusers
 	id int auto_increment
 		primary key,
 	username varchar(50) charset utf8mb4 not null,
-	password varchar(50) charset utf8mb4 not null,
+	password varchar(200) charset utf8mb4 not null,
+	apisecret varchar(200) charset utf8mb4 null,
 	realname varchar(50) charset utf8mb4 not null,
 	phone varchar(15) charset utf8mb4 null,
 	email varchar(500) charset utf8mb4 null,

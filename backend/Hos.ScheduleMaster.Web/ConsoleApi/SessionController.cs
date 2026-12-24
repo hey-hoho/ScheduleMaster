@@ -68,7 +68,7 @@ namespace Hos.ScheduleMaster.Web.ConsoleApi
         {
             var errors = new Dictionary<string, string>();
             if (string.IsNullOrEmpty(form?.Current)) errors["current"] = "请填写当前密码";
-            else if (SecurityHelper.MD5(form.Current) != CurrentUser.Password) errors["current"] = "当前密码不正确";
+            else if (!PasswordHasher.VerifyPassword(CurrentUser, form.Current)) errors["current"] = "当前密码不正确";
             if (string.IsNullOrEmpty(form?.Password)) errors["password"] = "请填写新密码";
             else if (form.Password.Length > UsersController.MaxLength) errors["password"] = $"最多 {UsersController.MaxLength} 个字符";
             else if (form.Password == form.Current) errors["password"] = "不能和当前密码相同";

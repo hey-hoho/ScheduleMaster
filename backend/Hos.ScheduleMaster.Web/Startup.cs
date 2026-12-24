@@ -64,6 +64,8 @@ namespace Hos.ScheduleMaster.Web
             using (var db = new SmDbContext())
             {
                 db.CreateDatabase();
+                //Before anyone can sign in, because a login ends when the saved password changes. Also the seeded admin.
+                Core.Common.PasswordHasher.UpgradeUsers(db);
             }
             services.AddSingleton(TimeProvider.System);
 

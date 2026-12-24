@@ -21,7 +21,7 @@ This release moves the platform to .NET 10, fixes the long-standing package relo
 - The setting `System_WorkerUnHealthTimes` is no longer used; `NodeLease:LeaseSeconds` of the worker (30 by default) decides when it counts as offline.
 - New settings are added to existing databases when the master starts. An upgraded database keeps all its system logs; set `System_LogRetentionDays` to have old ones deleted automatically, as new installations do after 90 days.
 - An HTTP task now fails when the status code of the response is not 2xx: its keepers get the alert mail and its next tasks are not triggered. Check that the addresses of your tasks do not answer with another code on success.
-- `servernodes`, `schedules`, `schedulelocks` and `scheduledelayeds` have new columns, and there are new indexes. Stop the master and all workers and run the script for your database in `db/upgrade/` before starting 3.0.0; without it the master and workers refuse to start and name the script to run.
+- `servernodes`, `schedules`, `schedulelocks` and `scheduledelayeds` have new columns, `systemusers` has a new column and a longer one, and there are new indexes. Stop the master and all workers and run the script for your database in `db/upgrade/` before starting 3.0.0; without it the master and workers refuse to start and name the script to run.
 - Publishing the master needs Node.js 22 or later, because it builds the web console; `-p:BuildFrontend=false` publishes a console that was built elsewhere. Running the published master does not need Node.js.
 - The .NET solution moved from `src/` to `backend/`, and the SQL scripts from `src/db/` to `db/`.
 
@@ -88,6 +88,7 @@ This release moves the platform to .NET 10, fixes the long-standing package relo
 
 ### Security
 
+- Passwords are saved as salted PBKDF2 hashes instead of plain MD5. The master replaces the old hashes when it starts, so users keep their passwords and API clients their secrets, but everyone has to sign in to the console again. The user name an API client sends must now have the same upper and lower case as in the console.
 - Task package names are validated on upload and download, and only `.zip` files are accepted.
 
 ## [2.2] - 2020-10-18

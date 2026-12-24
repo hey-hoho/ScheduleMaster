@@ -19,9 +19,8 @@ namespace Hos.ScheduleMaster.Core.Services
         /// <returns></returns>
         public SystemUserEntity LoginCheck(string userName, string password)
         {
-            string encodePwd = SecurityHelper.MD5(password);
-            var user = _repositoryFactory.SystemUsers.FirstOrDefault(x => x.UserName == userName && x.Password == encodePwd && x.Status != (int)SystemUserStatus.Deleted);
-            if (user == null || user.Status != (int)SystemUserStatus.Available)
+            var user = _repositoryFactory.SystemUsers.FirstOrDefault(x => x.UserName == userName && x.Status != (int)SystemUserStatus.Deleted);
+            if (user == null || user.Status != (int)SystemUserStatus.Available || !PasswordHasher.VerifyPassword(user, password))
             {
                 return null;
             }
@@ -97,7 +96,7 @@ namespace Hos.ScheduleMaster.Core.Services
         /// <returns></returns>
         public bool AddUser(SystemUserEntity model)
         {
-            model.Password = SecurityHelper.MD5(model.Password);
+            PasswordHasher.SetPassword(model, model.Password);
             model.Status = (int)SystemUserStatus.Available;
             model.CreateTime = DateTime.Now;
             _repositoryFactory.SystemUsers.Add(model);
@@ -144,11 +143,9 @@ namespace Hos.ScheduleMaster.Core.Services
         /// <returns></returns>
         public bool UpdateUserPassword(int id, string password)
         {
-            password = SecurityHelper.MD5(password);
-            _repositoryFactory.SystemUsers.UpdateBy(x => x.Id == id, new
-            {
-                Password = password
-            });
+            var user = _repositoryFactory.SystemUsers.FirstOrDefault(x => x.Id == id);
+            if (user == null) return false;
+            PasswordHasher.SetPassword(user, password);
             _unitOfWork.Commit();
             return true;
         }

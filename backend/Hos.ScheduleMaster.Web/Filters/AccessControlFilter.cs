@@ -33,11 +33,7 @@ namespace Hos.ScheduleMaster.Web.Filters
             if (!string.IsNullOrEmpty(userName) && !string.IsNullOrEmpty(secret))
             {
                 var user = _db.SystemUsers.FirstOrDefault(x => x.UserName == userName);
-                if (user != null && user.Status == (int)SystemUserStatus.Available)
-                {
-                    string se = SecurityHelper.MD5($"{userName}{user.Password}{userName}");
-                    if (se == secret) return;
-                }
+                if (user != null && user.Status == (int)SystemUserStatus.Available && PasswordHasher.VerifyApiSecret(user, secret)) return;
             }
             context.Result = new UnauthorizedResult();
         }

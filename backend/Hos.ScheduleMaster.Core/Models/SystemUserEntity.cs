@@ -18,9 +18,19 @@ namespace Hos.ScheduleMaster.Core.Models
         [Column("username")]
         public string UserName { get; set; }
 
-        [Required, MaxLength(50)]
+        /// <summary>
+        /// Hash of the password, see <see cref="Common.PasswordHasher"/>
+        /// </summary>
+        [Required, MaxLength(200)]
         [Column("password")]
         public string Password { get; set; }
+
+        /// <summary>
+        /// Hash of the secret for the open API
+        /// </summary>
+        [MaxLength(200)]
+        [Column("apisecret")]
+        public string ApiSecret { get; set; }
 
         [Required, MaxLength(50)]
         [Column("realname")]

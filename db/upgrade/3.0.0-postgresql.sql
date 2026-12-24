@@ -22,3 +22,8 @@ CREATE INDEX scheduletraces_schedule_time_index ON scheduletraces (scheduleid, s
 -- The workers ask every second for the delayed tasks that are due.
 CREATE INDEX scheduledelayeds_due_index ON scheduledelayeds (status, duetime);
 CREATE INDEX scheduleexecutors_schedule_index ON scheduleexecutors (scheduleid);
+
+-- Room for salted password hashes. The master replaces the old hashes when it starts; users keep their passwords.
+ALTER TABLE systemusers
+    ALTER COLUMN password TYPE varchar(200),
+    ADD COLUMN apisecret varchar(200) NULL;

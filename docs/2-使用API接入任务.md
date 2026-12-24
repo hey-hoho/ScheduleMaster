@@ -24,6 +24,8 @@
     client.DefaultRequestHeaders.Add("ms_auth_secret", SecurityHelper.MD5($"admin{SecurityHelper.MD5("111111")}}admin"));
 ```
 
+> 用户名的大小写要和控制台中的一致。修改密码后秘钥会随之变化。
+
 > 签名验证这块设计的比较简单，具体源码逻辑可以参考`Hos.ScheduleMaster.Web.Filters.AccessControlFilter`。
 
 <br />
