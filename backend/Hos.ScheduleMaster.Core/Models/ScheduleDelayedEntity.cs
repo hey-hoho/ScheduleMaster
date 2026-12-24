@@ -71,10 +71,26 @@ namespace Hos.ScheduleMaster.Core.Models
         public string CreateUserName { get; set; }
 
         /// <summary>
-        /// When it is to run next, also after a reset or a failed run. Null for tasks that were started before version 3.0.0.
+        /// When it is to run next, also after a reset or a failed run. While a node runs it, the time when another node may take it over.
+        /// Null for tasks that were started before version 3.0.0.
         /// </summary>
         [Column("duetime")]
         public DateTime? DueTime { get; set; }
+
+        /// <summary>
+        /// How long a node may take to run it. If there is no result by then, the node has stopped.
+        /// </summary>
+        public static readonly TimeSpan ClaimTime = TimeSpan.FromMinutes(3);
+
+        /// <summary>
+        /// Whether a node has claimed it and not saved a result yet
+        /// </summary>
+        public bool IsClaimed() => Status == (int)ScheduleDelayStatus.Ready && ExecuteTime.HasValue && DueTime == ExecuteTime + ClaimTime;
+
+        /// <summary>
+        /// Every database gives back whole seconds unchanged, which comparing with a saved time needs
+        /// </summary>
+        public static DateTime WholeSeconds(DateTime time) => new DateTime(time.Ticks - time.Ticks % TimeSpan.TicksPerSecond, time.Kind);
 
         /// <summary>
         /// Last run time

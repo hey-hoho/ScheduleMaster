@@ -1,4 +1,4 @@
-﻿using Hos.ScheduleMaster.Core;
+using Hos.ScheduleMaster.Core;
 using Hos.ScheduleMaster.Core.Common;
 using Hos.ScheduleMaster.Core.Log;
 using Hos.ScheduleMaster.Core.Models;
@@ -6,106 +6,106 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Hos.ScheduleMaster.QuartzHost.DelayedTask
 {
-    public class DelayPlanManager
+    /// <summary>
+    /// Runs the delayed tasks of this node. The database is the only place that knows them: each node looks for tasks that are due and
+    /// claims them by moving their time on, so nothing is lost when a node stops, and any node of a task can make the next attempt.
+    /// </summary>
+    public static class DelayPlanManager
     {
-        private static DelayQueue<NotifyPlan> _queue;
-
         /// <summary>
-        /// Whether the queue instance is enabled
+        /// A callback that takes longer has failed. Must be well below <see cref="ScheduleDelayedEntity.ClaimTime"/>.
         /// </summary>
-        public static bool IsEnabled => _queue != null;
+        private static readonly TimeSpan CallbackTimeout = TimeSpan.FromSeconds(100);
 
         /// <summary>
-        /// Number of delayed tasks waiting for their time
+        /// Callbacks that this node makes at the same time; the rest stays in the database for the next round or another node
         /// </summary>
-        public static int Count => _queue?.Count ?? 0;
+        private const int MaxRunning = 100;
 
         /// <summary>
-        /// Initialize the queue
+        /// Callbacks that use the database at the same time. When many tasks are due at once, the nodes together would otherwise
+        /// need more connections than the database allows (100 on PostgreSQL by default).
+        /// </summary>
+        private static readonly SemaphoreSlim _database = new(8);
+
+        /// <summary>
+        /// Rounds between two counts of the waiting tasks
+        /// </summary>
+        private const int CountEvery = 10;
+
+        /// <summary>
+        /// Tasks that this node has started and not finished. Those that wait for the database are not claimed yet, so they are still due.
+        /// </summary>
+        private static readonly System.Collections.Concurrent.ConcurrentDictionary<Guid, bool> _started = new();
+
+        private static volatile bool _enabled;
+        private static int _polling;
+
+        private static int _rounds;
+        private static volatile int _count;
+
+        /// <summary>
+        /// Whether this node runs delayed tasks
+        /// </summary>
+        public static bool IsEnabled => _enabled;
+
+        /// <summary>
+        /// Number of delayed tasks waiting for their time, counted a moment ago
+        /// </summary>
+        public static int Count => _count;
+
+        /// <summary>
+        /// Start to run delayed tasks
         /// </summary>
         public static void Init()
         {
-            _queue = new DelayQueue<NotifyPlan>(60);
-            //Restore ready tasks that belong to this node
-            ReadyRecovery();
+            AdoptOldTasks();
+            _rounds = 0;
+            _enabled = true;
         }
 
         /// <summary>
-        /// Clear the queue
+        /// Take no more tasks and let the running callbacks finish. One that takes too long is made again after its claim has ended.
         /// </summary>
-        public static void Clear()
+        public static async Task Stop(TimeSpan wait)
         {
-            if (_queue != null)
-            {
-                _queue.Clear();
-                _queue = null;
-            }
-        }
-
-        /// <summary>
-        /// Insert by task id
-        /// </summary>
-        /// <param name="sid"></param>
-        /// <returns></returns>
-        public static async Task<bool> InsertById(Guid sid)
-        {
-            bool success = false;
-            using (var scope = new Core.ScopeDbContext())
-            {
-                var entity = await scope.GetDbContext().ScheduleDelayeds.FirstOrDefaultAsync(x => x.Id == sid && x.Status != (int)ScheduleDelayStatus.Ready);
-                if (entity != null)
-                {
-                    return InsertByEntity(entity);
-                }
-            }
-            return success;
-        }
-
-        /// <summary>
-        /// Insert by task entity
-        /// </summary>
-        /// <param name="entity"></param>
-        /// <returns></returns>
-        private static bool InsertByEntity(ScheduleDelayedEntity entity)
-        {
-            var plan = CreatePlan(entity);
-            return IsAbsolute ? Insert(plan, entity.DelayAbsoluteTime) : Insert(plan, entity.DelayTimeSpan);
+            _enabled = false;
+            _count = 0;
+            var end = DateTime.UtcNow + wait;
+            while (!_started.IsEmpty && DateTime.UtcNow < end) await Task.Delay(50);
         }
 
         private static bool IsAbsolute => string.Equals(ConfigurationCache.GetField<string>("DelayTask_DelayPattern"), "absolute", StringComparison.OrdinalIgnoreCase);
 
-        private static NotifyPlan CreatePlan(ScheduleDelayedEntity entity) => new NotifyPlan
+        private static IQueryable<ScheduleDelayedEntity> ReadyTasks(SmDbContext db)
         {
-            Key = entity.Id.ToString(),
-            NotifyUrl = entity.NotifyUrl,
-            NotifyDataType = entity.NotifyDataType,
-            NotifyBody = entity.NotifyBody,
-            Attempt = entity.FailedRetrys,
-            Callback = NotifyExecutedEvent
-        };
+            string node = ConfigurationCache.NodeSetting.IdentityName;
+            return db.ScheduleDelayeds.Where(x => x.Status == (int)ScheduleDelayStatus.Ready
+                && db.ScheduleExecutors.Any(e => e.ScheduleId == x.Id && e.WorkerName == node));
+        }
 
         /// <summary>
-        /// Put a ready task back into the queue for the rest of its delay. One that came due while the node was down runs at once.
+        /// Versions before 3.0.0 did not save when a task is due
         /// </summary>
-        private static void Restore(ScheduleDelayedEntity entity, DateTime now)
+        private static void AdoptOldTasks()
         {
-            //Older versions did not save the time
-            var due = entity.DueTime
-                ?? (entity.FailedRetrys > 0 && entity.ExecuteTime.HasValue ? entity.ExecuteTime.Value.AddSeconds(RetryDelay(entity.FailedRetrys))
-                    : IsAbsolute ? entity.DelayAbsoluteTime
-                    : entity.CreateTime.AddSeconds(entity.DelayTimeSpan));
-            if (due < now)
+            using var scope = new ScopeDbContext();
+            var db = scope.GetDbContext();
+            var now = DateTime.Now;
+            foreach (var task in ReadyTasks(db).AsNoTracking().Where(x => x.DueTime == null).ToList())
             {
-                string name = $"延时任务[{entity.Topic}:{entity.ContentKey}]";
-                if (entity.DueTime == null && IsAbsolute && entity.FailedRetrys == 0)
+                if (IsAbsolute && task.FailedRetrys == 0 && task.DelayAbsoluteTime < now)
                 {
                     //Older versions never ran these and left them as they are, so they may be from long ago
-                    LogHelper.Warn($"{name}在升级之前就已经过期，没有自动执行。如果还需要，可以在控制台立即执行。", entity.Id);
-                    return;
+                    LogHelper.Warn($"延时任务[{task.Topic}:{task.ContentKey}]在升级之前就已经过期，没有自动执行。如果还需要，可以在控制台立即执行。", task.Id);
+                    continue;
                 }
-                LogHelper.Info($"{name}应在{due:yyyy-MM-dd HH:mm:ss}执行，当时节点没有运行，现在补上。", entity.Id);
+                DateTime? due = task.FailedRetrys > 0 && task.ExecuteTime.HasValue ? task.ExecuteTime.Value.AddSeconds(RetryDelay(task.FailedRetrys))
+                    : IsAbsolute ? task.DelayAbsoluteTime
+                    : task.CreateTime.AddSeconds(task.DelayTimeSpan);
+                db.ScheduleDelayeds.Where(x => x.Id == task.Id && x.Status == (int)ScheduleDelayStatus.Ready && x.DueTime == null)
+                    .ExecuteUpdate(s => s.SetProperty(x => x.DueTime, due));
             }
-            Insert(CreatePlan(entity), (int)Math.Clamp(Math.Ceiling((due - now).TotalSeconds), 1, int.MaxValue / 2));
         }
 
         /// <summary>
@@ -118,235 +118,252 @@ namespace Hos.ScheduleMaster.QuartzHost.DelayedTask
         }
 
         /// <summary>
-        /// Callback for the task run event
+        /// Start the callbacks of the tasks that are due. Called every second.
         /// </summary>
-        /// <param name="slot"></param>
-        /// <returns></returns>
-        public static async Task NotifyExecutedEvent(DelayQueueSlot slot)
+        /// <returns>The callbacks that were started</returns>
+        public static async Task<Task[]> Poll()
         {
-            if (slot is NotifyPlan plan)
+            //The timer does not wait for a slow round
+            if (!_enabled || Interlocked.Exchange(ref _polling, 1) == 1) return Array.Empty<Task>();
+            try
             {
-                using (var scope = new ServiceProviderWrapper())
+                int free = MaxRunning - _started.Count;
+                var due = await FindDue(free > 0);
+                if (!_enabled) return Array.Empty<Task>();
+                return due.Where(x => !_started.ContainsKey(x.Id)).Take(free).ToList().Select(x =>
                 {
-                    if (!scope.GetService<Lease.NodeLease>().IsValid)
-                    {
-                        //Cut off from the database: keep it until the node is back. If another process took over the node, it has the task already.
-                        Insert(plan, 5);
-                        return;
-                    }
-                    var locker = scope.GetService<HosLock.IHosLock>();
-                    if (locker.TryGetLock(slot.Key))
-                    {
-                        //Won the race, run the callback
-                        await NotifyRequest(plan);
-                    }
-                    else
-                    {
-                        //Lost the race, remove it
-                        Remove(plan.Key);
-                    }
-                }
+                    _started[x.Id] = true;
+                    return Task.Run(() => Run(x.Id, x.Time));
+                }).ToArray();
+            }
+            finally
+            {
+                Volatile.Write(ref _polling, 0);
             }
         }
 
-        private static async Task NotifyRequest(NotifyPlan plan)
+        private static async Task<List<(Guid Id, DateTime Time)>> FindDue(bool any)
         {
-            Guid sid = Guid.Parse(plan.Key);
-            Guid traceId = Guid.NewGuid();
-
-            using (var scope = new ScopeDbContext())
+            using var scope = new ScopeDbContext();
+            //Cut off from the database, or another process has taken over the node
+            if (!scope.GetService<Lease.NodeLease>().IsValid) return new();
+            var ready = ReadyTasks(scope.GetDbContext());
+            if (_rounds++ % CountEvery == 0)
             {
-                var db = scope.GetDbContext();
-                var tracer = scope.GetService<Common.RunTracer>();
+                int count = await ready.CountAsync();
+                if (_enabled) _count = count;
+            }
+            if (!any) return new();
+            var now = DateTime.Now;
+            //Only columns of the index, so that this does not wait for the updates of other nodes
+            var due = await ready.Where(x => x.DueTime <= now)
+                .OrderBy(x => x.DueTime).Take(MaxRunning).Select(x => new { x.Id, x.DueTime }).ToListAsync();
+            return due.Select(x => (x.Id, x.DueTime.Value)).ToList();
+        }
 
-                var entity = await db.ScheduleDelayeds.FirstOrDefaultAsync(x => x.Id == sid);
-                if (entity == null)
-                {
-                    LogHelper.Info($"不存在的任务ID。", sid, traceId);
-                    return;
-                }
+        private static async Task Run(Guid sid, DateTime due)
+        {
+            try
+            {
+                if (_enabled) await ClaimAndRun(sid, due);
+            }
+            catch (Exception ex)
+            {
+                //The task stays ready and is due again when the claim ends
+                LogHelper.Error("延时任务执行时发生意外错误，稍后会重新执行。", ex, sid);
+            }
+            finally
+            {
+                _started.TryRemove(sid, out _);
+            }
+        }
 
-                //The request to remove it from the queue may not have reached this node
-                if (entity.Status == (int)ScheduleDelayStatus.Deleted)
-                {
-                    LogHelper.Info($"延时任务[{entity.Topic}:{entity.ContentKey}]已经作废，不再执行。", sid, traceId);
-                    return;
-                }
+        private static async Task ClaimAndRun(Guid sid, DateTime due)
+        {
+            var traceId = Guid.NewGuid();
+            using var scope = new ScopeDbContext();
+            var tracer = scope.GetService<Common.RunTracer>();
+            var claim = await WithDatabase(() => Claim(scope.GetDbContext(), tracer, sid, due, traceId));
+            if (claim == null) return;
 
-                //It may be cancelled at any time, so every change below applies only while it is still waiting.
-                //The number of failed runs tells whether another node has already made this attempt, which is normal when several nodes have the task.
-                var waiting = db.ScheduleDelayeds.Where(x => x.Id == sid && x.FailedRetrys == plan.Attempt
-                    && (x.Status == (int)ScheduleDelayStatus.Created || x.Status == (int)ScheduleDelayStatus.Ready));
-                DateTime? started = DateTime.Now;
-                if (await waiting.ExecuteUpdateAsync(s => s.SetProperty(x => x.ExecuteTime, started)) == 0) return;
-                Exception failedException = null;
+            Exception failure = null;
+            try
+            {
+                failure = await Send(scope, claim.Task, traceId);
+            }
+            catch (Exception ex)
+            {
+                failure = ex;
+            }
+            bool gaveUp = await SaveResult(claim, failure, traceId);
+            try
+            {
+                await WithDatabase(() => tracer.Complete(failure == null ? ScheduleRunResult.Success : ScheduleRunResult.Failed));
+            }
+            catch (Exception ex)
+            {
+                LogHelper.Error("延时任务的运行记录没有保存。", ex, sid, traceId);
+            }
+            if (gaveUp) await SendMail(claim.Task, failure);
+        }
 
+        private static async Task<T> WithDatabase<T>(Func<Task<T>> work)
+        {
+            await _database.WaitAsync();
+            try
+            {
+                return await work();
+            }
+            finally
+            {
+                _database.Release();
+            }
+        }
+
+        private record Claimed(ScheduleDelayedEntity Task, string Name, DateTime? Until)
+        {
+            /// <summary>
+            /// The task, as long as this node still has it
+            /// </summary>
+            public IQueryable<ScheduleDelayedEntity> Row(SmDbContext db) =>
+                db.ScheduleDelayeds.Where(x => x.Id == Task.Id && x.Status == (int)ScheduleDelayStatus.Ready && x.DueTime == Until);
+        }
+
+        /// <returns>Null if another node has the task or it was cancelled</returns>
+        private static async Task<Claimed> Claim(SmDbContext db, Common.RunTracer tracer, Guid sid, DateTime due, Guid traceId)
+        {
+            var entity = await db.ScheduleDelayeds.AsNoTracking().FirstOrDefaultAsync(x => x.Id == sid);
+            if (entity == null) return null;
+
+            //Only one node can change the time from this value, and the claim is also what allows this node to save the result:
+            //the task may be cancelled at any time, or be taken by another node if this one stops for too long
+            var started = ScheduleDelayedEntity.WholeSeconds(DateTime.Now);
+            DateTime? executeTime = started, claim = started + ScheduleDelayedEntity.ClaimTime;
+            int taken = await db.ScheduleDelayeds.Where(x => x.Id == sid && x.Status == (int)ScheduleDelayStatus.Ready && x.DueTime == due)
+                .ExecuteUpdateAsync(s => s.SetProperty(x => x.ExecuteTime, executeTime).SetProperty(x => x.DueTime, claim));
+            if (taken == 0) return null;
+            string name = $"延时任务[{entity.Topic}:{entity.ContentKey}]";
+            var result = new Claimed(entity, name, claim);
+            if (entity.IsClaimed())
+            {
+                LogHelper.Info($"{name}上次执行没有正常结束，可能是节点中途停止了，现在重新执行。", sid, traceId);
+            }
+            else if (due < started.AddSeconds(-10))
+            {
+                LogHelper.Info($"{name}应在{due:yyyy-MM-dd HH:mm:ss}执行，当时没有节点能执行，现在补上。", sid, traceId);
+            }
+
+            try
+            {
+                await tracer.Begin(traceId, sid.ToString());
+            }
+            catch (Exception)
+            {
+                //Nothing has been sent yet, so do not keep the others waiting until the claim ends
+                DateTime? soon = DateTime.Now.AddSeconds(5);
+                await result.Row(db).ExecuteUpdateAsync(s => s.SetProperty(x => x.DueTime, soon));
+                throw;
+            }
+            return result;
+        }
+
+        /// <summary>
+        /// Save the result. The callback would be made again without it, so do not give up at the first error of the database.
+        /// </summary>
+        /// <returns>Whether the task has failed for good</returns>
+        private static async Task<bool> SaveResult(Claimed claim, Exception failure, Guid traceId)
+        {
+            for (int attempt = 1; ; attempt++)
+            {
                 try
                 {
-                    //Create a trace
-                    await tracer.Begin(traceId, plan.Key);
-
-                    var httpClient = scope.GetService<IHttpClientFactory>().CreateClient();
-                    plan.NotifyBody = plan.NotifyBody.Replace("\r\n", "");
-                    HttpContent reqContent = new StringContent(plan.NotifyBody, System.Text.Encoding.UTF8, "application/json");
-                    if (plan.NotifyDataType == "application/x-www-form-urlencoded")
+                    return await WithDatabase(async () =>
                     {
-                        //When the task is created, make sure the arguments are key-value json
-                        reqContent = new FormUrlEncodedContent(Newtonsoft.Json.JsonConvert.DeserializeObject<IEnumerable<KeyValuePair<string, string>>>(plan.NotifyBody));
-                    }
-
-                    LogHelper.Info($"即将请求：{entity.NotifyUrl}", sid, traceId);
-                    var response = await httpClient.PostAsync(plan.NotifyUrl, reqContent);
-                    var content = await response.Content.ReadAsStringAsync();
-
-                    LogHelper.Info($"请求结束，响应码：{response.StatusCode.GetHashCode().ToString()}，响应内容：{(response.Content.Headers.ContentType?.MediaType == "text/html" ? "html文档" : content)}", sid, traceId);
-
-                    if (response.IsSuccessStatusCode && content.Contains("success"))
-                    {
-                        await tracer.Complete(ScheduleRunResult.Success);
-
-                        //Update the result fields
-                        DateTime? finished = DateTime.Now;
-                        await waiting.ExecuteUpdateAsync(s => s
-                            .SetProperty(x => x.FinishTime, finished)
-                            .SetProperty(x => x.Status, (int)ScheduleDelayStatus.Successed));
-                        //Update the log
-                        LogHelper.Info($"延时任务[{entity.Topic}:{entity.ContentKey}]执行成功。", sid, traceId);
-                    }
-                    else
-                    {
-                        failedException = new Exception("Unexpected result returned.");
-                    }
+                        using var scope = new ScopeDbContext();
+                        return await TrySaveResult(scope.GetDbContext(), claim, failure, traceId);
+                    });
                 }
-                catch (Exception ex)
+                catch (Exception ex) when (attempt < 4)
                 {
-                    failedException = ex;
+                    LogHelper.Error($"{claim.Name}的执行结果没有保存，稍后重试。", ex, claim.Task.Id, traceId);
                 }
-                // Handle the exception
-                if (failedException != null)
-                {
-                    //Update the trace
-                    await tracer.Complete(ScheduleRunResult.Failed);
-                    //Retry policy on failure
-                    int maxRetry = ConfigurationCache.GetField<int>("DelayTask_RetryTimes");
-                    if (entity.FailedRetrys < (maxRetry > 0 ? maxRetry : 3))
-                    {
-                        int retry = plan.Attempt + 1;
-                        int delay = RetryDelay(retry);
-                        DateTime? due = DateTime.Now.AddSeconds(delay);
-                        //Update the result fields
-                        if (await waiting.ExecuteUpdateAsync(s => s.SetProperty(x => x.FailedRetrys, retry).SetProperty(x => x.DueTime, due)) == 0)
-                        {
-                            LogHelper.Error($"延时任务[{entity.Topic}:{entity.ContentKey}]执行失败。执行期间任务已经作废，不再重试。", failedException, sid, traceId);
-                            return;
-                        }
-                        //Put it back into the delay queue
-                        plan.Attempt = retry;
-                        Insert(plan, delay);
-                        //Update the log
-                        LogHelper.Error($"延时任务[{entity.Topic}:{entity.ContentKey}]执行失败，将在{delay}秒后开始第{retry}次重试。", failedException, sid, traceId);
-                    }
-                    else
-                    {
-                        string remark = $"重试{entity.FailedRetrys}次后失败结束";
-                        if (await waiting.ExecuteUpdateAsync(s => s.SetProperty(x => x.Status, (int)ScheduleDelayStatus.Failed).SetProperty(x => x.Remark, remark)) == 0)
-                        {
-                            LogHelper.Error($"延时任务[{entity.Topic}:{entity.ContentKey}]执行失败。执行期间任务已经作废。", failedException, sid, traceId);
-                            return;
-                        }
-                        //Update the log
-                        LogHelper.Error($"延时任务[{entity.Topic}:{entity.ContentKey}]重试{entity.FailedRetrys}次后失败结束。", failedException, sid, traceId);
-                        //Email notification
-                        var user = await db.SystemUsers.FirstOrDefaultAsync(x => x.UserName == entity.CreateUserName && !string.IsNullOrEmpty(x.Email));
-                        if (user != null)
-                        {
-                            var keeper = new List<KeyValuePair<string, string>>() { new KeyValuePair<string, string>(user.RealName, user.Email) };
-                            MailKitHelper.SendMail(keeper, $"延时任务异常 — {entity.Topic}:{entity.ContentKey}",
-                                    Common.QuartzManager.GetErrorEmailContent($"{entity.Topic}:{entity.ContentKey}", failedException)
-                                );
-                        }
-                    }
-                    // .....
-                    // This retry policy has a small flaw: retries only happen on the node that won the lock, so a single point of failure can lose the task
-                    // Strictly, master should be notified to apply the retry policy across all nodes, but master is also a single point of failure, so on balance retries stay in the current worker; if the worker node fails, reset or run the task manually in the console
-                }
+                await Task.Delay(TimeSpan.FromSeconds(attempt * 2));
             }
         }
 
-
-        /// <summary>
-        /// Restore the node's ready tasks
-        /// </summary>
-        private static void ReadyRecovery()
+        private static async Task<bool> TrySaveResult(SmDbContext db, Claimed claim, Exception failure, Guid traceId)
         {
-            using (var scope = new Core.ScopeDbContext())
+            var (entity, name, _) = claim;
+            var sid = entity.Id;
+            var claimed = claim.Row(db);
+
+            if (failure == null)
             {
-                var db = scope.GetDbContext();
-                List<ScheduleDelayedEntity> list = (from t in db.ScheduleDelayeds
-                                                    join e in db.ScheduleExecutors on t.Id equals e.ScheduleId
-                                                    where e.WorkerName == ConfigurationCache.NodeSetting.IdentityName && t.Status == (int)ScheduleDelayStatus.Ready
-                                                    select t).ToList();
-                var now = DateTime.Now;
-                list.ForEach(t => Restore(t, now));
+                DateTime? finished = DateTime.Now;
+                await claimed.ExecuteUpdateAsync(s => s
+                    .SetProperty(x => x.FinishTime, finished)
+                    .SetProperty(x => x.Status, (int)ScheduleDelayStatus.Successed));
+                LogHelper.Info($"{name}执行成功。", sid, traceId);
+                return false;
+            }
+
+            int maxRetry = ConfigurationCache.GetField<int>("DelayTask_RetryTimes");
+            if (entity.FailedRetrys < (maxRetry > 0 ? maxRetry : 3))
+            {
+                int retry = entity.FailedRetrys + 1;
+                int delay = RetryDelay(retry);
+                DateTime? next = DateTime.Now.AddSeconds(delay);
+                if (await claimed.ExecuteUpdateAsync(s => s.SetProperty(x => x.FailedRetrys, retry).SetProperty(x => x.DueTime, next)) == 0)
+                {
+                    LogHelper.Error($"{name}执行失败。执行期间任务已经作废，不再重试。", failure, sid, traceId);
+                    return false;
+                }
+                LogHelper.Error($"{name}执行失败，将在{delay}秒后开始第{retry}次重试。", failure, sid, traceId);
+                return false;
+            }
+
+            string remark = $"重试{entity.FailedRetrys}次后失败结束";
+            if (await claimed.ExecuteUpdateAsync(s => s.SetProperty(x => x.Status, (int)ScheduleDelayStatus.Failed).SetProperty(x => x.Remark, remark)) == 0)
+            {
+                LogHelper.Error($"{name}执行失败。执行期间任务已经作废。", failure, sid, traceId);
+                return false;
+            }
+            LogHelper.Error($"{name}{remark}。", failure, sid, traceId);
+            return true;
+        }
+
+        private static async Task SendMail(ScheduleDelayedEntity entity, Exception failure)
+        {
+            using var scope = new ScopeDbContext();
+            var user = await scope.GetDbContext().SystemUsers.FirstOrDefaultAsync(x => x.UserName == entity.CreateUserName && !string.IsNullOrEmpty(x.Email));
+            if (user != null)
+            {
+                var keeper = new List<KeyValuePair<string, string>>() { new KeyValuePair<string, string>(user.RealName, user.Email) };
+                MailKitHelper.SendMail(keeper, $"延时任务异常 — {entity.Topic}:{entity.ContentKey}",
+                    Common.QuartzManager.GetErrorEmailContent($"{entity.Topic}:{entity.ContentKey}", failure));
             }
         }
 
         /// <summary>
-        /// Insert a task by relative time
+        /// Make the callback
         /// </summary>
-        /// <param name="plan"></param>
-        /// <param name="delaySeconds"></param>
-        /// <returns></returns>
-        public static bool Insert(NotifyPlan plan, int delaySeconds)
+        /// <returns>Null if the receiver has confirmed it</returns>
+        private static async Task<Exception> Send(ScopeDbContext scope, ScheduleDelayedEntity entity, Guid traceId)
         {
-            return _queue?.Insert(plan, delaySeconds) ?? false;
+            using var httpClient = scope.GetService<IHttpClientFactory>().CreateClient();
+            httpClient.Timeout = CallbackTimeout;
+            string body = entity.NotifyBody.Replace("\r\n", "");
+            //When the task is created, make sure the arguments are key-value json
+            using HttpContent request = entity.NotifyDataType == "application/x-www-form-urlencoded"
+                ? new FormUrlEncodedContent(Newtonsoft.Json.JsonConvert.DeserializeObject<IEnumerable<KeyValuePair<string, string>>>(body))
+                : new StringContent(body, System.Text.Encoding.UTF8, "application/json");
+
+            LogHelper.Info($"即将请求：{entity.NotifyUrl}", entity.Id, traceId);
+            using var response = await httpClient.PostAsync(entity.NotifyUrl, request);
+            var content = await response.Content.ReadAsStringAsync();
+            LogHelper.Info($"请求结束，响应码：{response.StatusCode.GetHashCode()}，响应内容：{(response.Content.Headers.ContentType?.MediaType == "text/html" ? "html文档" : content)}", entity.Id, traceId);
+
+            return response.IsSuccessStatusCode && content.Contains("success") ? null : new Exception("Unexpected result returned.");
         }
-
-        /// <summary>
-        /// Insert a task by absolute time
-        /// </summary>
-        /// <param name="plan"></param>
-        /// <param name="time"></param>
-        /// <returns></returns>
-        public static bool Insert(NotifyPlan plan, DateTime time)
-        {
-            //System.Diagnostics.Debug.WriteLine($"Inserted at {DateTime.Now}");
-            var seconds = Math.Round((time - DateTime.Now).TotalSeconds, 0, MidpointRounding.AwayFromZero);
-            if (seconds <= 0) return false;
-            //System.Diagnostics.Debug.WriteLine($"Time difference {seconds}");
-            return _queue?.Insert(plan, (int)seconds) ?? false;
-        }
-
-        /// <summary>
-        /// Remove a task
-        /// </summary>
-        /// <param name="key"></param>
-        /// <returns></returns>
-        public static bool Remove(string key)
-        {
-            return _queue?.Remove(key) ?? false;
-        }
-
-        /// <summary>
-        /// Consume one slot's data from the queue
-        /// </summary>
-        public static void Read()
-        {
-            _queue?.Read();
-        }
-    }
-
-    public class NotifyPlan : DelayQueueSlot
-    {
-        public string NotifyUrl { get; set; }
-
-        public string NotifyDataType { get; set; }
-
-        public string NotifyBody { get; set; }
-
-        /// <summary>
-        /// How many runs have failed before this one
-        /// </summary>
-        public int Attempt { get; set; }
     }
 }

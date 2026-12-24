@@ -21,7 +21,7 @@ This release moves the platform to .NET 10, fixes the long-standing package relo
 - The setting `System_WorkerUnHealthTimes` is no longer used; `NodeLease:LeaseSeconds` of the worker (30 by default) decides when it counts as offline.
 - New settings are added to existing databases when the master starts. An upgraded database keeps all its system logs; set `System_LogRetentionDays` to have old ones deleted automatically, as new installations do after 90 days.
 - An HTTP task now fails when the status code of the response is not 2xx: its keepers get the alert mail and its next tasks are not triggered. Check that the addresses of your tasks do not answer with another code on success.
-- `servernodes`, `schedules`, `schedulelocks` and `scheduledelayeds` have new columns, and `systemlogs` has a new index. Stop the master and all workers and run the script for your database in `db/upgrade/` before starting 3.0.0; without it the master and workers refuse to start and name the script to run.
+- `servernodes`, `schedules`, `schedulelocks` and `scheduledelayeds` have new columns, and there are new indexes. Stop the master and all workers and run the script for your database in `db/upgrade/` before starting 3.0.0; without it the master and workers refuse to start and name the script to run.
 - Publishing the master needs Node.js 22 or later, because it builds the web console; `-p:BuildFrontend=false` publishes a console that was built elsewhere. Running the published master does not need Node.js.
 - The .NET solution moved from `src/` to `backend/`, and the SQL scripts from `src/db/` to `db/`.
 
@@ -45,7 +45,8 @@ This release moves the platform to .NET 10, fixes the long-standing package relo
 
 ### Changed
 
-- An index on the task and time of the system logs, so that the logs of one task are found quickly in a big table.
+- Delayed tasks are run from the database instead of from a queue in the memory of the workers. Every second each worker claims the ones that are due, so any of the workers of a task can make the next attempt, and when one crashes during a callback another repeats it after three minutes. The receiver should therefore be able to handle the same callback twice. A callback without an answer fails after 100 seconds.
+- Indexes for the logs and runs of one task and for the delayed tasks that are due, so that these are found quickly in big tables.
 - The master serves the console as static files and answers it with JSON under `/console-api`; the Razor pages, jQuery and the theme skins are gone. The open API under `/api` is unchanged.
 - Upgraded to .NET 10, EF Core 10, Quartz 3.22, Npgsql 10 and Oracle.EntityFrameworkCore 10.23 (earlier upgraded from .NET Core 3.1 to .NET 6 in #84).
 - Updated MailKit to 4.16.0 and Newtonsoft.Json to 13.0.4.

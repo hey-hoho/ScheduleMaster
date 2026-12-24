@@ -1,6 +1,5 @@
 ﻿using Hos.ScheduleMaster.Core.Log;
 using Hos.ScheduleMaster.Core.Models;
-using Hos.ScheduleMaster.QuartzHost.DelayedTask;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
@@ -15,23 +14,6 @@ namespace Hos.ScheduleMaster.QuartzHost.Controllers
         public DelayedTaskController(ILogger<DelayedTaskController> logger)
         {
             _logger = logger;
-        }
-
-        [HttpPost]
-        public async Task<IActionResult> Insert([FromForm]Guid sid)
-        {
-            bool success = await DelayPlanManager.InsertById(sid);
-            if (success) return Ok();
-            return BadRequest();
-        }
-
-
-        [HttpPost]
-        public IActionResult Remove([FromForm]Guid sid)
-        {
-            bool success = DelayPlanManager.Remove(sid.ToString());
-            if (success) return Ok();
-            return BadRequest();
         }
 
         [HttpPost]

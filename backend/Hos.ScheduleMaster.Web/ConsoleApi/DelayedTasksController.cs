@@ -40,11 +40,11 @@ namespace Hos.ScheduleMaster.Web.ConsoleApi
         /// </summary>
         public DateTime? DueTime(ScheduleDelayedEntity task, DateTime now)
         {
-            if (task.Status != (int)ScheduleDelayStatus.Ready) return null;
+            if (task.Status != (int)ScheduleDelayStatus.Ready || task.IsClaimed()) return null;
             var due = task.DueTime.HasValue ? task.DueTime.Value
                 : task.FailedRetrys > 0 && task.ExecuteTime.HasValue ? task.ExecuteTime.Value.AddSeconds(RetrySeconds * task.FailedRetrys)
                 : Absolute ? task.DelayAbsoluteTime : task.CreateTime.AddSeconds(task.DelayTimeSpan);
-            //The queue of the worker may be a moment late
+            //The worker may be a moment late
             return due >= now.AddSeconds(-5) ? due : null;
         }
     }
@@ -196,7 +196,7 @@ namespace Hos.ScheduleMaster.Web.ConsoleApi
             {
                 From = now,
                 More = rows.Count > DueLimit,
-                Rows = rows.Take(DueLimit).Select(x => new { x.Id, x.Topic, x.ContentKey, Time = x.DueTime ?? (settings.Absolute ? x.DelayAbsoluteTime : x.CreateTime.AddSeconds(x.DelayTimeSpan)) })
+                Rows = rows.Take(DueLimit).Where(x => !x.IsClaimed()).Select(x => new { x.Id, x.Topic, x.ContentKey, Time = x.DueTime ?? (settings.Absolute ? x.DelayAbsoluteTime : x.CreateTime.AddSeconds(x.DelayTimeSpan)) })
             });
         }
 

@@ -29,6 +29,7 @@ namespace Hos.ScheduleMaster.xUnitTest.Infrastructure
         public void CreateDatabase_ColumnMissing_NamesTheUpgradeScript(string table, string column)
         {
             using var db = _database.CreateContext();
+            if (column == "duetime") db.Database.ExecuteSqlRaw("DROP INDEX scheduledelayeds_due_index");
             DropColumn(db, table, column);
 
             var ex = Assert.Throws<SchemaOutOfDateException>(() => db.CreateDatabase());

@@ -1,5 +1,4 @@
 ﻿using Hos.ScheduleMaster.Core.Common;
-using Hos.ScheduleMaster.QuartzHost.DelayedTask;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -12,69 +11,6 @@ namespace Hos.ScheduleMaster.xUnitTest
 {
     public class DelayTaskTest
     {
-        [Fact(Skip = "Manual load demo of the delay queue; needs the database (see Worker/DelayQueueTests for the unit tests)")]
-        public void Run()
-        {
-            //Initialize the container
-            DelayPlanManager.Init();
-            Debug.WriteLine($"Delay queue initialized at: {DateTime.Now}");
-
-            //Build the consumer
-            System.Threading.Thread consumer = new System.Threading.Thread(() =>
-            {
-                while (true)
-                {
-                    DelayPlanManager.Read();
-                    System.Threading.Thread.Sleep(1000);
-                }
-            });
-            consumer.IsBackground = true;
-            consumer.Start();
-
-            var t = DateTime.Now.AddSeconds(30);
-            Func<DelayQueueSlot, Task> callback = (result) =>
-             {
-                 var np = result as NotifyPlan;
-                 //Simulate business work
-                 Debug.WriteLine($"[{DateTime.Now}]ID: {np.Key}, URL: {np.NotifyUrl}, delay seconds: {np.TimeSpan}");
-
-                 Assert.Equal(DateTime.Now, t);
-
-                 return Task.CompletedTask;
-             };
-
-            Debug.WriteLine($"Expected time {t}");
-            DelayPlanManager.Insert(new NotifyPlan
-            {
-                NotifyUrl = "",
-                Key = Guid.NewGuid().ToString(),
-                Callback = callback
-            }, t);
-
-
-            //Simulate the producer writing tasks
-            Task[] tasks = new Task[10];
-            for (int i = 0; i < 10; i++)
-            {
-                tasks[i] = new Task(() =>
-                {
-                    for (int k = 0; k < 200; k++)
-                    {
-                        int rndNum = new Random().Next(20, 500);
-                        DelayPlanManager.Insert(new NotifyPlan
-                        {
-                            NotifyUrl = "",
-                            Key = Guid.NewGuid().ToString(),
-                            Callback = callback
-                        }, DateTime.Now.AddSeconds(rndNum));
-                    }
-                }, TaskCreationOptions.LongRunning);
-                tasks[i].Start();
-            }
-            Task.WaitAll(tasks);
-
-        }
-
         [Fact(Skip = Consts.NeedsMaster)]
         public async Task ApiCreate()
         {

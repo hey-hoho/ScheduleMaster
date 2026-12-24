@@ -319,7 +319,7 @@ namespace Hos.ScheduleMaster.Core.EntityFramework
         /// <returns></returns>
         public static ModelBuilder CreateIndexes(this ModelBuilder builder)
         {
-            builder.Entity<ScheduleTraceEntity>().HasIndex(p => p.ScheduleId).HasDatabaseName("scheduletraces_scheduleid_index");
+            builder.Entity<ScheduleTraceEntity>().HasIndex(p => new { p.ScheduleId, p.StartTime }).HasDatabaseName("scheduletraces_schedule_time_index");
             builder.Entity<ScheduleTraceEntity>().HasIndex(p => p.StartTime).HasDatabaseName("scheduletraces_starttime_index");
             builder.Entity<ScheduleTraceEntity>().HasIndex(p => p.Result).HasDatabaseName("scheduletraces_result_index");
 
@@ -329,6 +329,10 @@ namespace Hos.ScheduleMaster.Core.EntityFramework
 
             builder.Entity<ScheduleDelayedEntity>().HasIndex(p => p.CreateTime).HasDatabaseName("scheduledelayeds_createtime_index");
             builder.Entity<ScheduleDelayedEntity>().HasIndex(p => p.ContentKey).HasDatabaseName("scheduledelayeds_contentkey_index");
+            //The workers ask every second for the tasks that are due
+            builder.Entity<ScheduleDelayedEntity>().HasIndex(p => new { p.Status, p.DueTime }).HasDatabaseName("scheduledelayeds_due_index");
+
+            builder.Entity<ScheduleExecutorEntity>().HasIndex(p => p.ScheduleId).HasDatabaseName("scheduleexecutors_schedule_index");
 
             return builder;
         }

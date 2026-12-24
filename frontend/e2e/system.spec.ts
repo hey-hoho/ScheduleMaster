@@ -111,7 +111,7 @@ test('系统日志：筛选、清理一个任务的日志', async ({ page, reque
   // The workers write their logs every few seconds
   await expect(async () => {
     await page.getByRole('button', { name: '刷新' }).click()
-    await expect(page.locator('tbody tr').filter({ hasText: '运行失败' })).toHaveCount(1, { timeout: 1000 })
+    await expect(page.locator('tbody tr').filter({ hasText: `${title}"运行失败` })).toHaveCount(1, { timeout: 1000 })
   }).toPass({ timeout: 15_000 })
   await page.getByRole('button', { name: '异常' }).click()
   await expect(page.locator('tbody tr')).toHaveCount(1)
@@ -122,6 +122,8 @@ test('系统日志：筛选、清理一个任务的日志', async ({ page, reque
   await expect(page.getByText('没有符合条件的日志')).toBeVisible()
 
   await page.getByRole('link', { name: '清理日志' }).click()
+  // The list of logs has a field with the same name
+  await expect(page).toHaveURL(/\/logs\/clear/)
   await page.getByLabel('任务').selectOption({ label: title })
   await page.getByRole('button', { name: '自定义' }).click()
   await page.getByRole('button', { name: '清理这些日志' }).click()

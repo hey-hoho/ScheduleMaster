@@ -15,3 +15,10 @@ ALTER TABLE scheduledelayeds ADD COLUMN duetime timestamp without time zone NULL
 
 -- Finds the logs of one task. On a big log table this may take a while; old logs can be deleted first.
 CREATE INDEX systemlogs_scheduleid_index ON systemlogs (scheduleid, createtime);
+
+-- Finds the runs of one task by time. If there is an index on scheduleid alone, it is no longer needed and can be dropped.
+CREATE INDEX scheduletraces_schedule_time_index ON scheduletraces (scheduleid, starttime);
+
+-- The workers ask every second for the delayed tasks that are due.
+CREATE INDEX scheduledelayeds_due_index ON scheduledelayeds (status, duetime);
+CREATE INDEX scheduleexecutors_schedule_index ON scheduleexecutors (scheduleid);

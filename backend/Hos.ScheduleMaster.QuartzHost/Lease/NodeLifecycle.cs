@@ -16,6 +16,7 @@ namespace Hos.ScheduleMaster.QuartzHost.Lease
         private static readonly TimeSpan JoinInterval = TimeSpan.FromSeconds(2);
         private static readonly TimeSpan MaxRetryDelay = TimeSpan.FromSeconds(30);
         private static readonly TimeSpan ReconcileInterval = TimeSpan.FromSeconds(10);
+        private static readonly TimeSpan DelayedCallbackWait = TimeSpan.FromSeconds(10);
 
         private readonly NodeLease _lease;
         private readonly ScheduleReconciler _tasks;
@@ -217,7 +218,7 @@ namespace Hos.ScheduleMaster.QuartzHost.Lease
 
         private async Task StopScheduling(bool waitForTasks)
         {
-            DelayPlanManager.Clear();
+            await DelayPlanManager.Stop(waitForTasks ? DelayedCallbackWait : TimeSpan.Zero);
             await QuartzManager.Shutdown(waitForTasks);
             _state = NodeState.Idle;
         }

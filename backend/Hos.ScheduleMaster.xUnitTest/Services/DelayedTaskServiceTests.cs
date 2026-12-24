@@ -43,7 +43,7 @@ namespace Hos.ScheduleMaster.xUnitTest.Services
         private int StatusOf(Guid id) => _m.Database.Query(db => db.ScheduleDelayeds.Single(x => x.Id == id).Status);
 
         [Fact]
-        public async Task Add_SavesTaskAndDispatchesItToWorkers()
+        public async Task Add_SavesTheTaskForItsWorkers()
         {
             _m.AddWorker("w1");
             _m.AddWorker("w2");
@@ -54,8 +54,9 @@ namespace Hos.ScheduleMaster.xUnitTest.Services
             Assert.True(result.Success, result.Message);
             Assert.Equal(task.Id, result.Data);
             Assert.Equal((int)ScheduleDelayStatus.Ready, StatusOf(task.Id));
-            Assert.Equal(0, _m.Database.Query(db => db.ScheduleLocks.Single(x => x.ScheduleId == task.Id).Status));
-            Assert.Equal(2, _m.Http.Requests.Count(x => x.Path == "/api/delayedtask/insert"));
+            Assert.Equal(2, _m.Database.Query(db => db.ScheduleExecutors.Count(x => x.ScheduleId == task.Id)));
+            Assert.NotNull(_m.Database.Query(db => db.ScheduleDelayeds.Single()).DueTime);
+            Assert.Empty(_m.Http.Requests);
         }
 
         [Fact]
@@ -80,22 +81,6 @@ namespace Hos.ScheduleMaster.xUnitTest.Services
         }
 
         [Fact]
-        public async Task Add_WorkerRefuses_RemovesItAgainAndStaysCreated()
-        {
-            _m.AddWorker("w1");
-            var task = NewTask();
-            _m.Http.Responder = req => req.RequestUri.AbsolutePath == "/api/delayedtask/insert"
-                ? FakeHttpHandler.Status(HttpStatusCode.InternalServerError)
-                : new HttpResponseMessage(HttpStatusCode.OK);
-
-            var result = await _m.DelayedTasks.Add(task, new List<string> { "w1" });
-
-            Assert.Equal("任务启动失败!", result.Message);
-            Assert.Equal((int)ScheduleDelayStatus.Created, StatusOf(task.Id));
-            Assert.Equal("/api/delayedtask/remove", _m.Http.Requests.Last().Path);
-        }
-
-        [Fact]
         public async Task Start_SavesWhenItIsDue()
         {
             _m.AddWorker("w1");
@@ -108,37 +93,16 @@ namespace Hos.ScheduleMaster.xUnitTest.Services
             Assert.InRange((saved.DueTime.Value - DateTime.Now).TotalSeconds, 50, 60);
         }
 
-        [Theory]
-        [InlineData(ScheduleDelayStatus.Successed)]
-        [InlineData(ScheduleDelayStatus.Deleted)]
-        public async Task Start_FinishedOrCancelledBeforeTheWorkersAnswer_StaysSo(ScheduleDelayStatus status)
-        {
-            _m.AddWorker("w1");
-            var task = Seed(ScheduleDelayStatus.Created, "w1");
-            _m.Http.Responder = _ =>
-            {
-                _m.Database.Query(db => { db.ScheduleDelayeds.Single().Status = (int)status; return db.SaveChanges(); });
-                return new HttpResponseMessage(HttpStatusCode.OK);
-            };
-
-            await _m.DelayedTasks.Start(task.Id);
-
-            Assert.Equal((int)status, StatusOf(task.Id));
-        }
-
         [Fact]
-        public async Task Start_WorkerRefuses_KeepsTheStatusItHad()
+        public async Task Start_ReadyTask_IsRejectedAndKeepsItsTime()
         {
-            _m.AddWorker("w1");
-            var task = Seed(ScheduleDelayStatus.Failed, "w1");
-            _m.Http.Responder = _ => FakeHttpHandler.Status(HttpStatusCode.BadRequest);
-
-            Assert.False((await _m.DelayedTasks.Start(task.Id)).Success);
-            Assert.Equal((int)ScheduleDelayStatus.Failed, StatusOf(task.Id));
-
             var ready = Seed(ScheduleDelayStatus.Ready, "w1");
+
             Assert.False((await _m.DelayedTasks.Start(ready.Id)).Success);
-            Assert.Equal((int)ScheduleDelayStatus.Ready, StatusOf(ready.Id));
+
+            var saved = _m.Database.Query(db => db.ScheduleDelayeds.Single());
+            Assert.Equal((int)ScheduleDelayStatus.Ready, saved.Status);
+            Assert.Null(saved.DueTime);
         }
 
         [Fact]
@@ -158,7 +122,7 @@ namespace Hos.ScheduleMaster.xUnitTest.Services
         [Theory]
         [InlineData(ScheduleDelayStatus.Created)]
         [InlineData(ScheduleDelayStatus.Ready)]
-        public async Task Stop_PendingTask_RemovesItAndMarksDeleted(ScheduleDelayStatus status)
+        public async Task Stop_PendingTask_MarksDeleted(ScheduleDelayStatus status)
         {
             _m.AddWorker("w1");
             var task = Seed(status, "w1");
@@ -167,7 +131,6 @@ namespace Hos.ScheduleMaster.xUnitTest.Services
 
             Assert.True(result.Success, result.Message);
             Assert.Equal((int)ScheduleDelayStatus.Deleted, StatusOf(task.Id));
-            Assert.Equal("/api/delayedtask/remove", _m.Http.Requests.Single().Path);
         }
 
         [Fact]
@@ -177,20 +140,6 @@ namespace Hos.ScheduleMaster.xUnitTest.Services
 
             Assert.True((await _m.DelayedTasks.Stop(task.Id)).Success);
             Assert.Equal((int)ScheduleDelayStatus.Deleted, StatusOf(task.Id));
-        }
-
-        [Fact]
-        public async Task Stop_WorkerDoesNotAnswer_StillMarksDeleted()
-        {
-            _m.AddWorker("w1");
-            _m.AddWorker("w2");
-            var task = Seed(ScheduleDelayStatus.Ready, "w1", "w2");
-            _m.Http.Responder = req => req.RequestUri.Host == "w1" ? throw new HttpRequestException("connection refused") : FakeHttpHandler.Status(HttpStatusCode.InternalServerError);
-
-            Assert.True((await _m.DelayedTasks.Stop(task.Id)).Success);
-
-            Assert.Equal((int)ScheduleDelayStatus.Deleted, StatusOf(task.Id));
-            Assert.Equal(2, _m.Http.Requests.Count);
         }
 
         [Theory]

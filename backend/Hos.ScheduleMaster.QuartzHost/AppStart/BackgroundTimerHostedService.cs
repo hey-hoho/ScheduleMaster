@@ -87,15 +87,10 @@
         }
 
         /// <summary>
-        /// The queue must move from the start, or the tasks restored after a restart would be late
+        /// Tasks may have come due while the node was down
         /// </summary>
         protected override TimeSpan FirstDelay => TimeSpan.Zero;
 
-        protected override Task ExecuteAsync()
-        {
-            //There is no queue while the node is not running
-            DelayedTask.DelayPlanManager.Read();
-            return Task.CompletedTask;
-        }
+        protected override Task ExecuteAsync() => DelayedTask.DelayPlanManager.Poll();
     }
 }

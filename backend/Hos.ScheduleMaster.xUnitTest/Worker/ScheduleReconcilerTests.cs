@@ -47,7 +47,7 @@ namespace Hos.ScheduleMaster.xUnitTest.Worker
 
         public async Task DisposeAsync()
         {
-            DelayPlanManager.Clear();
+            await DelayPlanManager.Stop(TimeSpan.Zero);
             await QuartzManager.Shutdown(true);
             _m.Dispose();
         }
@@ -413,45 +413,95 @@ namespace Hos.ScheduleMaster.xUnitTest.Worker
 
         private ScheduleDelayedEntity Delayed() => _m.Database.Query(db => db.ScheduleDelayeds.Single());
 
-        private static void Read(int times)
+        private void SetDelayed(Action<ScheduleDelayedEntity> change) => _m.Database.Query(db => { change(db.ScheduleDelayeds.Single()); return db.SaveChanges(); });
+
+        /// <summary>
+        /// One round of this node, with its callbacks
+        /// </summary>
+        private static async Task Poll() => await Task.WhenAll(await DelayPlanManager.Poll());
+
+        private void Answer(System.Net.HttpStatusCode code) => _m.Http.Responder = _ => FakeHttpHandler.Status(code, "success");
+
+        [Theory]
+        [InlineData(-500, 1)]
+        [InlineData(0, 1)]
+        [InlineData(30, 0)]
+        public async Task DelayedTask_RunsOnceWhenItIsDue(int due, int calls)
         {
-            for (int i = 0; i < times; i++) DelayPlanManager.Read();
+            AddDelayed(x => x.DueTime = DateTime.Now.AddSeconds(due));
+            Answer(System.Net.HttpStatusCode.OK);
+            await Poll();
+            Assert.Empty(_m.Http.Requests);
+
+            DelayPlanManager.Init();
+            await Poll();
+            await Poll();
+
+            Assert.Equal(calls, _m.Http.Requests.Count);
+            Assert.Equal((int)(calls > 0 ? ScheduleDelayStatus.Successed : ScheduleDelayStatus.Ready), Delayed().Status);
+            //The first round counts what is waiting before the callbacks have ended
+            Assert.Equal(1, DelayPlanManager.Count);
         }
 
-        public static TheoryData<int?, int, int, int> Restarts => new()
+        public static TheoryData<int, int, int> OldTasks => new()
         {
-            //Due in, created before, retries, seconds that are left
-            { 30, 100, 0, 30 },
-            { -500, 600, 0, 1 },
-            { 30, 100, 2, 30 },
-            //Without a saved time
-            { null, 15, 0, 25 },
-            { null, 600, 0, 1 },
-            { null, 600, 2, 15 }
+            //Created before, retries, due in
+            { 15, 0, 25 },
+            { 600, 0, -560 },
+            { 600, 2, 15 }
         };
 
         [Theory]
-        [MemberData(nameof(Restarts))]
-        public async Task DelayedTask_AfterARestart_WaitsForTheRest(int? due, int created, int retries, int left)
+        [MemberData(nameof(OldTasks))]
+        public async Task DelayedTask_OfAnOlderVersion_GetsItsTime(int created, int retries, int due)
         {
             var now = DateTime.Now;
             AddDelayed(x =>
             {
-                (x.DueTime, x.CreateTime, x.FailedRetrys) = (due.HasValue ? now.AddSeconds(due.Value) : null, now.AddSeconds(-created), retries);
+                (x.CreateTime, x.FailedRetrys) = (now.AddSeconds(-created), retries);
                 if (retries > 0) x.ExecuteTime = now.AddSeconds(-5);
             });
-            _m.Http.Responder = _ => FakeHttpHandler.Status(System.Net.HttpStatusCode.OK, "success");
+            await Poll();
 
             DelayPlanManager.Init();
-            Assert.Equal(1, DelayPlanManager.Count);
-            //Preparing the test may take a moment
-            Read(Math.Max(left - 3, 0));
-            Assert.Equal(1, DelayPlanManager.Count);
-            Read(5);
-            Assert.Equal(0, DelayPlanManager.Count);
 
-            await Until(() => Task.FromResult(Delayed().Status == (int)ScheduleDelayStatus.Successed));
-            Assert.Single(_m.Http.Requests);
+            Assert.Equal(due, (Delayed().DueTime.Value - now).TotalSeconds, 1.0);
+        }
+
+        [Fact]
+        public async Task DelayedTask_OfAnotherNode_IsLeftAlone()
+        {
+            var task = AddDelayed(x => x.DueTime = DateTime.Now);
+            _m.Database.Query(db => { db.ScheduleExecutors.Single(x => x.ScheduleId == task.Id).WorkerName = "w2"; return db.SaveChanges(); });
+            DelayPlanManager.Init();
+
+            Assert.Empty(await DelayPlanManager.Poll());
+            Assert.Equal(0, DelayPlanManager.Count);
+        }
+
+        [Fact]
+        public async Task DelayedTask_ManyDue_RunsAtMostAHundredAtOnce()
+        {
+            for (int i = 0; i < 130; i++) AddDelayed(x => x.DueTime = DateTime.Now.AddSeconds(-1));
+            var gate = new ManualResetEventSlim();
+            _m.Http.Responder = _ => { gate.Wait(20_000); return FakeHttpHandler.Status(System.Net.HttpStatusCode.OK, "success"); };
+            DelayPlanManager.Init();
+            try
+            {
+                var first = await DelayPlanManager.Poll();
+                Assert.Equal(100, first.Length);
+                Assert.Empty(await DelayPlanManager.Poll());
+                gate.Set();
+                await Task.WhenAll(first);
+            }
+            finally
+            {
+                gate.Set();
+            }
+            await Poll();
+
+            Assert.Equal(130, _m.Http.Requests.Count);
+            Assert.Equal(130, _m.Database.Query(db => db.ScheduleDelayeds.Count(x => x.Status == (int)ScheduleDelayStatus.Successed)));
         }
 
         [Theory]
@@ -459,62 +509,102 @@ namespace Hos.ScheduleMaster.xUnitTest.Worker
         [InlineData(System.Net.HttpStatusCode.InternalServerError)]
         public async Task DelayedTask_CancelledDuringTheCallback_StaysCancelled(System.Net.HttpStatusCode answer)
         {
-            var task = AddDelayed(x => x.DueTime = DateTime.Now.AddHours(1));
-            DelayPlanManager.Init();
-            DelayPlanManager.Remove(task.Id.ToString());
+            AddDelayed(x => x.DueTime = DateTime.Now);
             _m.Http.Responder = _ =>
             {
-                _m.Database.Query(db => { db.ScheduleDelayeds.Single().Status = (int)ScheduleDelayStatus.Deleted; return db.SaveChanges(); });
+                SetDelayed(x => x.Status = (int)ScheduleDelayStatus.Deleted);
                 return FakeHttpHandler.Status(answer, "success");
             };
+            DelayPlanManager.Init();
 
-            await DelayPlanManager.NotifyExecutedEvent(PlanOf(task));
+            await Poll();
 
             Assert.Equal(((int)ScheduleDelayStatus.Deleted, 0), (Delayed().Status, Delayed().FailedRetrys));
-            Assert.Equal(0, DelayPlanManager.Count);
+            Assert.Single(_m.Http.Requests);
         }
 
         [Fact]
-        public async Task DelayedTask_Fails_IsTriedAgainOnlyByTheNodeThatRanIt()
+        public async Task DelayedTask_WhileANodeRunsIt_IsClaimed_AndTakenOverWhenTheClaimEnds()
         {
-            var task = AddDelayed(x => x.DueTime = DateTime.Now.AddHours(1));
+            AddDelayed(x => x.DueTime = DateTime.Now);
+            ScheduleDelayedEntity during = null;
+            int others = -1;
+            _m.Http.Responder = _ =>
+            {
+                during = Delayed();
+                //Another node looks at the same time
+                others = DelayPlanManager.Poll().GetAwaiter().GetResult().Length;
+                //This node stops for so long that another one takes over
+                SetDelayed(x => x.DueTime = x.DueTime.Value.AddMinutes(3));
+                return FakeHttpHandler.Status(System.Net.HttpStatusCode.OK, "success");
+            };
             DelayPlanManager.Init();
-            DelayPlanManager.Remove(task.Id.ToString());
-            _m.Http.Responder = _ => FakeHttpHandler.Status(System.Net.HttpStatusCode.InternalServerError);
 
-            await DelayPlanManager.NotifyExecutedEvent(PlanOf(task));
-            Assert.Equal(1, DelayPlanManager.Count);
-            Assert.Equal((1, 2), (Delayed().FailedRetrys, Delayed().Status));
-            Assert.InRange((Delayed().DueTime.Value - DateTime.Now).TotalSeconds, 5, 10);
+            await Poll();
 
-            //The same attempt on another node, which comes a moment later
-            await DelayPlanManager.NotifyExecutedEvent(PlanOf(task));
-            Assert.Single(_m.Http.Requests);
-            Assert.Equal((1, 1), (Delayed().FailedRetrys, DelayPlanManager.Count));
+            Assert.True(during.IsClaimed());
+            Assert.Equal(0, others);
+            //So its result does not count
+            Assert.Equal((int)ScheduleDelayStatus.Ready, Delayed().Status);
 
-            var last = PlanOf(task);
-            last.Attempt = 3;
-            _m.Database.Query(db => { db.ScheduleDelayeds.Single().FailedRetrys = 3; return db.SaveChanges(); });
-            await DelayPlanManager.NotifyExecutedEvent(last);
-            Assert.Equal((int)ScheduleDelayStatus.Failed, Delayed().Status);
-            Assert.Contains("3", Delayed().Remark);
+            //The node crashed three minutes ago
+            var crashed = ScheduleDelayedEntity.WholeSeconds(DateTime.Now) - ScheduleDelayedEntity.ClaimTime;
+            SetDelayed(x => (x.ExecuteTime, x.DueTime) = (crashed, crashed + ScheduleDelayedEntity.ClaimTime));
+            Answer(System.Net.HttpStatusCode.OK);
+            await Poll();
+            Assert.Equal((int)ScheduleDelayStatus.Successed, Delayed().Status);
         }
 
-        private static NotifyPlan PlanOf(ScheduleDelayedEntity task) => new NotifyPlan { Key = task.Id.ToString(), NotifyUrl = task.NotifyUrl, NotifyDataType = task.NotifyDataType, NotifyBody = task.NotifyBody };
+        [Fact]
+        public async Task DelayedTask_Fails_IsDueAgainForEveryNode_UntilTheLastRetry()
+        {
+            AddDelayed(x => x.DueTime = DateTime.Now);
+            Answer(System.Net.HttpStatusCode.InternalServerError);
+            DelayPlanManager.Init();
+
+            for (int retry = 1; retry <= 3; retry++)
+            {
+                await Poll();
+                Assert.Equal((retry, 2), (Delayed().FailedRetrys, Delayed().Status));
+                Assert.InRange((Delayed().DueTime.Value - DateTime.Now).TotalSeconds, 10 * retry - 5, 10 * retry);
+                Assert.False(Delayed().IsClaimed());
+                SetDelayed(x => x.DueTime = DateTime.Now);
+            }
+            await Poll();
+
+            Assert.Equal((3, (int)ScheduleDelayStatus.Failed), (Delayed().FailedRetrys, Delayed().Status));
+            Assert.Contains("3", Delayed().Remark);
+            Assert.Equal(4, _m.Http.Requests.Count);
+        }
+
+        [Fact]
+        public async Task DelayedTasks_Stop_WaitsForRunningCallbacks()
+        {
+            AddDelayed(x => x.DueTime = DateTime.Now);
+            _m.Http.Responder = _ => { Thread.Sleep(500); return FakeHttpHandler.Status(System.Net.HttpStatusCode.OK, "success"); };
+            DelayPlanManager.Init();
+            await DelayPlanManager.Poll();
+            await Until(() => Task.FromResult(_m.Http.Requests.Count == 1));
+
+            await DelayPlanManager.Stop(TimeSpan.FromSeconds(10));
+
+            Assert.Equal((int)ScheduleDelayStatus.Successed, Delayed().Status);
+            Assert.False(DelayPlanManager.IsEnabled);
+        }
 
         [Theory]
-        [InlineData(ScheduleDelayStatus.Ready, 1)]
-        [InlineData(ScheduleDelayStatus.Created, 1)]
-        [InlineData(ScheduleDelayStatus.Deleted, 0)]
-        [InlineData(ScheduleDelayStatus.Successed, 0)]
-        public async Task DelayedTask_VoidedOrDone_IsNotSent(ScheduleDelayStatus status, int calls)
+        [InlineData(ScheduleDelayStatus.Created)]
+        [InlineData(ScheduleDelayStatus.Deleted)]
+        [InlineData(ScheduleDelayStatus.Successed)]
+        [InlineData(ScheduleDelayStatus.Failed)]
+        public async Task DelayedTask_NotReady_IsNotSent(ScheduleDelayStatus status)
         {
-            var task = AddDelayed(x => x.Status = (int)status);
-            _m.Http.Responder = _ => FakeHttpHandler.Status(System.Net.HttpStatusCode.OK, "success");
+            AddDelayed(x => (x.Status, x.DueTime) = ((int)status, DateTime.Now));
+            DelayPlanManager.Init();
 
-            await DelayPlanManager.NotifyExecutedEvent(PlanOf(task));
+            await Poll();
 
-            Assert.Equal(calls, _m.Http.Requests.Count);
+            Assert.Empty(_m.Http.Requests);
         }
     }
 }

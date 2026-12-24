@@ -101,8 +101,6 @@ namespace Hos.ScheduleMaster.Core.Services
 
             //Save the task
             _repositoryFactory.ScheduleDelayeds.Add(entity);
-            //Create and save the task lock
-            _repositoryFactory.ScheduleLocks.Add(new ScheduleLockEntity { ScheduleId = entity.Id, Status = 0 });
 
             //Save the assigned workers
             _repositoryFactory.ScheduleExecutors.AddRange(executors.Select(x => new ScheduleExecutorEntity
@@ -114,7 +112,6 @@ namespace Hos.ScheduleMaster.Core.Services
             //Commit the transaction
             if (await _unitOfWork.CommitAsync() > 0)
             {
-                //Once saved, dispatch the task to workers and mark it ready
                 return await Start(entity.Id);
             }
             return ServiceResult(ResultStatus.Failed, "数据保存失败!");
@@ -133,33 +130,18 @@ namespace Hos.ScheduleMaster.Core.Services
             {
                 return ServiceResult(ResultStatus.Failed, "任务不存在!");
             }
-            //Save when it is due, so that a worker that restarts waits only for the rest of the time.
-            //A worker runs it only while it is waiting, and a short delay may be over before all workers have answered.
+            //The workers look in the database for tasks that are due, so this is all there is to do
             bool absolute = string.Equals(ConfigurationCache.GetField<string>("DelayTask_DelayPattern"), "absolute", StringComparison.OrdinalIgnoreCase);
+            if (absolute && task.DelayAbsoluteTime <= DateTime.Now)
+            {
+                return ServiceResult(ResultStatus.Failed, "任务启动失败，延迟绝对时间已经过去!", sid);
+            }
             DateTime? due = absolute ? task.DelayAbsoluteTime : DateTime.Now.AddSeconds(task.DelayTimeSpan);
             int updated = await tasks.Where(x => x.Status == task.Status && x.Status != (int)ScheduleDelayStatus.Ready)
-                .ExecuteUpdateAsync(s => s.SetProperty(x => x.Status, (int)ScheduleDelayStatus.Created).SetProperty(x => x.DueTime, due));
-            if (updated == 0)
-            {
-                return ServiceResult(ResultStatus.Failed, "任务启动失败!", sid);
-            }
-            bool success = false;
-            try
-            {
-                success = await _workerDispatcher.DelayedTaskStart(sid);
-            }
-            finally
-            {
-                //Unless it has been cancelled or has even run in the meantime
-                int status = success ? (int)ScheduleDelayStatus.Ready : task.Status;
-                await tasks.Where(x => x.Status == (int)ScheduleDelayStatus.Created).ExecuteUpdateAsync(s => s.SetProperty(x => x.Status, status));
-            }
-            if (success)
-            {
-                return ServiceResult(ResultStatus.Success, "任务启动成功!", sid);
-            }
-            await _workerDispatcher.DelayedTaskRemove(sid);
-            return ServiceResult(ResultStatus.Failed, "任务启动失败!", sid);
+                .ExecuteUpdateAsync(s => s.SetProperty(x => x.Status, (int)ScheduleDelayStatus.Ready).SetProperty(x => x.DueTime, due));
+            return updated > 0
+                ? ServiceResult(ResultStatus.Success, "任务启动成功!", sid)
+                : ServiceResult(ResultStatus.Failed, "任务启动失败!", sid);
         }
 
         /// <summary>
@@ -192,7 +174,6 @@ namespace Hos.ScheduleMaster.Core.Services
                 .ExecuteUpdateAsync(s => s.SetProperty(x => x.Status, (int)ScheduleDelayStatus.Deleted));
             if (updated > 0)
             {
-                await _workerDispatcher.DelayedTaskRemove(sid);
                 return ServiceResult(ResultStatus.Success, "任务已作废!");
             }
             return ServiceResult(ResultStatus.Failed, "当前任务状态下不能作废!");

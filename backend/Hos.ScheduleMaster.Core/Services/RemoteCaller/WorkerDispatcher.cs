@@ -11,8 +11,6 @@ namespace Hos.ScheduleMaster.Core.Services.RemoteCaller
     [ServiceMapTo(typeof(WorkerDispatcher))]
     public class WorkerDispatcher
     {
-        delegate Task<bool> RequestDelegate(ServerNodeEntity server);
-
         [Autowired]
         public INodeService _nodeService { get; set; }
 
@@ -24,23 +22,6 @@ namespace Hos.ScheduleMaster.Core.Services.RemoteCaller
         {
             _scheduleClient = scheduleClient;
             _delayedTaskServiceClient = delayedTaskServiceClient;
-        }
-
-        private async Task<bool> DispatcherHandler(Guid sid, RequestDelegate func)
-        {
-            var nodeList = _nodeService.GetAvaliableWorkerForSchedule(sid);
-            if (nodeList.Any())
-            {
-                foreach (var item in nodeList)
-                {
-                    if (!await func(item))
-                    {
-                        return false;
-                    }
-                }
-                return true;
-            }
-            throw new InvalidOperationException("running worker not found.");
         }
 
         /// <summary>
@@ -81,34 +62,6 @@ namespace Hos.ScheduleMaster.Core.Services.RemoteCaller
             if (answer.Reply != WorkerReply.Unauthorized) return answer;
             var node = _nodeService.ReadNode(answer.Node.NodeName);
             return node?.AccessSecret == null || node.AccessSecret == answer.Node.AccessSecret ? answer : await ask(node);
-        }
-
-        public async Task<bool> DelayedTaskStart(Guid sid)
-        {
-            return await DispatcherHandler(sid, async (ServerNodeEntity node) =>
-            {
-                _delayedTaskServiceClient.Server = node;
-                return await _delayedTaskServiceClient.Start(sid);
-            });
-        }
-
-        /// <summary>
-        /// Take a delayed task out of the queues. A worker checks the status before it calls back, so one that cannot be reached is no problem.
-        /// </summary>
-        public async Task DelayedTaskRemove(Guid sid)
-        {
-            foreach (var node in _nodeService.GetAvaliableWorkerForSchedule(sid))
-            {
-                try
-                {
-                    _delayedTaskServiceClient.Server = node;
-                    await _delayedTaskServiceClient.Remove(sid);
-                }
-                catch (Exception ex) when (ex is System.Net.Http.HttpRequestException || ex is TaskCanceledException)
-                {
-                    Log.LogHelper.Warn($"节点{node.NodeName}没有响应，延时任务到时间后会自动跳过：{(ex.InnerException ?? ex).Message}", sid);
-                }
-            }
         }
 
         public async Task<bool> DelayedTaskExecute(Guid sid)
