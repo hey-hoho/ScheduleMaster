@@ -89,6 +89,7 @@ This release moves the platform to .NET 10, fixes the long-standing package relo
 - A next task was silently skipped when it was not assigned to the node that ran the task before it. It now runs on one of its own nodes, and a warning is logged when no node can run it.
 - When the clocks of the workers differed by more than a second, the same planned run could happen on more than one of them; a short task also held its thread for another second to avoid that. The planned time of each run is now recorded in the database, also with the Redis lock.
 - Planned runs that could not start in time, because all threads were busy or the previous run took too long, were skipped without a trace. They now leave a run record with the result "missed" and the reason, and the dashboard points them out. Runs that are planned while a task is paused are neither recorded nor made up for.
+- With many tasks or requests at the same time, the master and workers could stand still for seconds, because .NET adds threads only slowly once every processor has one. Workers now allow twice `MaxConcurrency` plus 100 threads to start at once and the master 200; they are only created when needed.
 - A one-time task with an end time could run a second time a minute later.
 - Delayed tasks could be lost or late when many were added at the same time.
 - Deleted users still got the alert mails of the tasks they had been watching.

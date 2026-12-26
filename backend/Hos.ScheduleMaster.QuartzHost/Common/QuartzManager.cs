@@ -79,6 +79,8 @@ namespace Hos.ScheduleMaster.QuartzHost.Common
                 {
                     properties["quartz.threadPool.maxConcurrency"] = maxConcurrency.ToString();
                 }
+                //A task may hold one thread for itself and another one for its database calls
+                ThreadPoolReserve.Set(Math.Max(maxConcurrency, 0) * 2 + ThreadPoolReserve.Calls);
                 var maxLate = TimeSpan.FromSeconds(ConfigurationCache.NodeSetting.MaxLateSeconds);
                 properties["quartz.jobStore.misfireThreshold"] = maxLate.TotalMilliseconds.ToString("0");
 

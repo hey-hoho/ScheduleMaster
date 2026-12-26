@@ -14,8 +14,14 @@ namespace Hos.ScheduleMaster.Web
     {
         public static void Main(string[] args)
         {
+            Core.Common.ThreadPoolReserve.Set(ThreadPoolReserveCount);
             CreateHostBuilder(args).Build().Run();
         }
+
+        /// <summary>
+        /// Enough for about a hundred requests at the same time
+        /// </summary>
+        private const int ThreadPoolReserveCount = 200;
 
         public static IHostBuilder CreateHostBuilder(string[] args) =>
             Host.CreateDefaultBuilder(args)
