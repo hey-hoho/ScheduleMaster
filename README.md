@@ -140,6 +140,8 @@ A worker's listening address is set with the .NET `--urls` argument. Any other s
 
 A planned run that finds no free thread waits for one. If it could not start within `NodeSetting:MaxLateSeconds` (60 by default), it is skipped and shown as missed in the run records, with the reason.
 
+A worker makes up to 100 callbacks of delayed tasks at the same time. When callbacks are slow, `NodeSetting:MaxDelayedCallbacks` allows more.
+
 <br />
 
 ## Screenshots

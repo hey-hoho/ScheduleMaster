@@ -140,6 +140,8 @@ worker的监听地址用.NET的`--urls`参数设置。其他配置项都可以�
 
 到时间的任务没有空闲线程时会等待。超过`NodeSetting:MaxLateSeconds`（默认60秒）还没能开始，这次运行就会跳过，在运行记录中显示为“错过”，并写明原因。
 
+每个 worker 最多同时进行 100 个延时任务的回调。回调较慢时，可以用`NodeSetting:MaxDelayedCallbacks`调大。
+
 <br />
 
 ## 效果图

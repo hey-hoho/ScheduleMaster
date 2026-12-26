@@ -148,6 +148,6 @@
         /// </summary>
         protected override TimeSpan FirstDelay => TimeSpan.Zero;
 
-        protected override Task ExecuteAsync() => DelayedTask.DelayPlanManager.Poll();
+        protected override Task ExecuteAsync() => DelayedTask.DelayPlanManager.Work();
     }
 }

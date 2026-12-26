@@ -198,6 +198,11 @@ namespace Hos.ScheduleMaster.Core
         public int MaxLateSeconds { get; set; } = 60;
 
         /// <summary>
+        /// Callbacks of delayed tasks that a node makes at the same time
+        /// </summary>
+        public int MaxDelayedCallbacks { get; set; } = 100;
+
+        /// <summary>
         /// Check the settings when the program starts, so a mistake stops it at once
         /// </summary>
         public void Validate()
@@ -205,6 +210,10 @@ namespace Hos.ScheduleMaster.Core
             if (MaxLateSeconds < 1)
             {
                 throw new InvalidOperationException("NodeSetting:MaxLateSeconds must be at least 1.");
+            }
+            if (MaxDelayedCallbacks < 1)
+            {
+                throw new InvalidOperationException("NodeSetting:MaxDelayedCallbacks must be at least 1.");
             }
         }
     }

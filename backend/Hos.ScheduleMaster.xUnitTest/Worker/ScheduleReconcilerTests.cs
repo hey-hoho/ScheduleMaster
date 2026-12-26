@@ -8,6 +8,7 @@ using Hos.ScheduleMaster.QuartzHost.HosLock;
 using Hos.ScheduleMaster.xUnitTest.Infrastructure;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Infrastructure;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Xunit;
@@ -48,6 +49,7 @@ namespace Hos.ScheduleMaster.xUnitTest.Worker
 
         public async Task DisposeAsync()
         {
+            ConfigurationCache.NodeSetting.MaxDelayedCallbacks = 100;
             await DelayPlanManager.Stop(TimeSpan.Zero);
             await QuartzManager.Shutdown(true);
             _m.Dispose();
@@ -513,6 +515,90 @@ namespace Hos.ScheduleMaster.xUnitTest.Worker
 
             Assert.Equal(130, _m.Http.Requests.Count);
             Assert.Equal(130, _m.Database.Query(db => db.ScheduleDelayeds.Count(x => x.Status == (int)ScheduleDelayStatus.Successed)));
+        }
+
+        private int DelayedWith(ScheduleDelayStatus status) => _m.Database.Query(db => db.ScheduleDelayeds.Count(x => x.Status == (int)status));
+
+        [Fact]
+        public async Task DelayedTasks_MoreThanFit_AreRunWithoutWaitingForTheNextRound()
+        {
+            ConfigurationCache.NodeSetting.MaxDelayedCallbacks = 5;
+            for (int i = 0; i < 40; i++) AddDelayed(x => x.DueTime = DateTime.Now.AddSeconds(-1));
+            int running = 0, most = 0;
+            _m.Http.Responder = _ =>
+            {
+                int now = Interlocked.Increment(ref running);
+                lock (_time) most = Math.Max(most, now);
+                Thread.Sleep(20);
+                Interlocked.Decrement(ref running);
+                return FakeHttpHandler.Status(System.Net.HttpStatusCode.OK, "success");
+            };
+            DelayPlanManager.Init();
+
+            await DelayPlanManager.Work();
+            await DelayPlanManager.Stop(TimeSpan.FromSeconds(10));
+
+            Assert.Equal(40, DelayedWith(ScheduleDelayStatus.Successed));
+            Assert.Equal(40, _m.Http.Requests.Count);
+            Assert.InRange(most, 2, 5);
+        }
+
+        [Fact]
+        public async Task DelayedTasks_WhenTheDatabaseFails_WaitForTheNextRound()
+        {
+            ConfigurationCache.NodeSetting.MaxDelayedCallbacks = 5;
+            for (int i = 0; i < 40; i++) AddDelayed(x => x.DueTime = DateTime.Now.AddSeconds(-1));
+            _m.Database.Query(db => db.Database.ExecuteSqlRaw("ALTER TABLE scheduletraces RENAME TO gone"));
+            DelayPlanManager.Init();
+
+            await DelayPlanManager.Work();
+            await DelayPlanManager.Stop(TimeSpan.FromSeconds(10));
+
+            Assert.Empty(_m.Http.Requests);
+            var now = DateTime.Now;
+            Assert.Equal(35, _m.Database.Query(db => db.ScheduleDelayeds.Count(x => x.DueTime < now)));
+        }
+
+        [Fact]
+        public async Task DelayedTasks_ThatOtherNodesAlsoTake_AreNotPickedInOrder()
+        {
+            ConfigurationCache.NodeSetting.MaxDelayedCallbacks = 20;
+            var start = ScheduleDelayedEntity.WholeSeconds(DateTime.Now).AddHours(-1);
+            Answer(System.Net.HttpStatusCode.OK);
+            DelayPlanManager.Init();
+
+            async Task<bool> RunsTheFirst()
+            {
+                var ids = Enumerable.Range(0, 80).Select(i => AddDelayed(x => x.DueTime = start.AddSeconds(i)).Id).ToList();
+                await Poll();
+                var left = _m.Database.Query(db => db.ScheduleDelayeds.Where(x => x.Status == (int)ScheduleDelayStatus.Ready).Select(x => x.Id).ToList());
+                Assert.Equal(60, left.Count);
+                _m.Database.Query(db => db.ScheduleDelayeds.ExecuteDelete());
+                return !left.Intersect(ids.Take(20)).Any();
+            }
+
+            Assert.True(await RunsTheFirst());
+
+            //Another node takes the rest while this one makes its first callback
+            for (int i = 0; i < 20; i++) AddDelayed(x => x.DueTime = start);
+            _m.Http.Responder = _ =>
+            {
+                _m.Database.Query(db => db.ScheduleDelayeds.Where(x => x.DueTime == start).ExecuteUpdate(s => s.SetProperty(x => x.DueTime, start.AddDays(1))));
+                return FakeHttpHandler.Status(System.Net.HttpStatusCode.OK, "success");
+            };
+            await Poll();
+            Assert.NotEqual(0, DelayedWith(ScheduleDelayStatus.Ready));
+            _m.Database.Query(db => db.ScheduleDelayeds.ExecuteDelete());
+
+            Answer(System.Net.HttpStatusCode.OK);
+            Assert.False(await RunsTheFirst());
+        }
+
+        [Fact]
+        public void MaxDelayedCallbacks_MustBePositive()
+        {
+            Assert.Equal(100, new NodeSetting().MaxDelayedCallbacks);
+            Assert.Throws<InvalidOperationException>(() => new NodeSetting { MaxDelayedCallbacks = 0 }.Validate());
         }
 
         [Theory]

@@ -20,7 +20,17 @@ namespace Hos.ScheduleMaster.QuartzHost.DelayedTask
         /// <summary>
         /// Callbacks that this node makes at the same time; the rest stays in the database for the next round or another node
         /// </summary>
-        private const int MaxRunning = 100;
+        private static int MaxRunning => ConfigurationCache.NodeSetting.MaxDelayedCallbacks;
+
+        /// <summary>
+        /// When several nodes look for the same tasks, each picks from this many times what it can run
+        /// </summary>
+        private const int Spread = 4;
+
+        /// <summary>
+        /// How long to keep that up after another node was faster
+        /// </summary>
+        private static readonly TimeSpan SpreadTime = TimeSpan.FromSeconds(10);
 
         /// <summary>
         /// Callbacks that use the database at the same time. When many tasks are due at once, the nodes together would otherwise
@@ -35,6 +45,17 @@ namespace Hos.ScheduleMaster.QuartzHost.DelayedTask
 
         private static volatile bool _enabled;
         private static int _polling;
+        private static int _working;
+
+        /// <summary>
+        /// When another node last took a task that this one wanted
+        /// </summary>
+        private static long _lostAt = long.MinValue / 2;
+
+        /// <summary>
+        /// A task could not be started because of an error
+        /// </summary>
+        private static volatile bool _trouble;
 
         private static volatile int _count;
 
@@ -54,6 +75,7 @@ namespace Hos.ScheduleMaster.QuartzHost.DelayedTask
         public static void Init()
         {
             AdoptOldTasks();
+            Volatile.Write(ref _lostAt, long.MinValue / 2);
             _enabled = true;
         }
 
@@ -111,12 +133,39 @@ namespace Hos.ScheduleMaster.QuartzHost.DelayedTask
         }
 
         /// <summary>
-        /// Start the callbacks of the tasks that are due. Called every second.
+        /// Start the callbacks of the tasks that are due, and go on while there may be more than this node can run at once.
+        /// Called every second.
+        /// </summary>
+        public static async Task Work()
+        {
+            //The timer does not wait for the end
+            if (Interlocked.Exchange(ref _working, 1) == 1) return;
+            try
+            {
+                _trouble = false;
+                while (true)
+                {
+                    int free = MaxRunning - _started.Count;
+                    var started = await Poll();
+                    if (started.Length == 0 || started.Length < free) return;
+                    //Look again when a part of them has ended, so that not every one costs a query
+                    while (_enabled && _started.Count > MaxRunning * 3 / 4) await Task.Delay(20);
+                    //Tasks that failed because of the database are still due: do not try them again and again
+                    if (_trouble) return;
+                }
+            }
+            finally
+            {
+                Volatile.Write(ref _working, 0);
+            }
+        }
+
+        /// <summary>
+        /// Start the callbacks of the tasks that are due, as many as this node can run at once
         /// </summary>
         /// <returns>The callbacks that were started</returns>
         public static async Task<Task[]> Poll()
         {
-            //The timer does not wait for a slow round
             if (!_enabled || Interlocked.Exchange(ref _polling, 1) == 1) return Array.Empty<Task>();
             try
             {
@@ -159,10 +208,14 @@ namespace Hos.ScheduleMaster.QuartzHost.DelayedTask
             //Cut off from the database, or another process has taken over the node
             if (!scope.GetService<Lease.NodeLease>().IsValid) return new();
             var now = DateTime.Now;
+            bool contested = Environment.TickCount64 - Volatile.Read(ref _lostAt) < SpreadTime.TotalMilliseconds;
             //Only columns of the index, so that this does not wait for the updates of other nodes
             var due = await ReadyTasks(scope.GetDbContext()).Where(x => x.DueTime <= now)
-                .OrderBy(x => x.DueTime).Take(MaxRunning).Select(x => new { x.Id, x.DueTime }).ToListAsync();
-            return due.Select(x => (x.Id, x.DueTime.Value)).ToList();
+                .OrderBy(x => x.DueTime).Take(contested ? MaxRunning * Spread : MaxRunning).Select(x => new { x.Id, x.DueTime }).ToListAsync();
+            var result = due.Select(x => (x.Id, x.DueTime.Value)).ToArray();
+            //The nodes of a task see the same list, so they would all go for its first ones and most would come too late
+            if (contested) Random.Shared.Shuffle(result);
+            return result.ToList();
         }
 
         private static async Task Run(Guid sid, DateTime due)
@@ -174,6 +227,7 @@ namespace Hos.ScheduleMaster.QuartzHost.DelayedTask
             catch (Exception ex)
             {
                 //The task stays ready and is due again when the claim ends
+                _trouble = true;
                 LogHelper.Error("延时任务执行时发生意外错误，稍后会重新执行。", ex, sid);
             }
             finally
@@ -245,7 +299,11 @@ namespace Hos.ScheduleMaster.QuartzHost.DelayedTask
             DateTime? executeTime = started, claim = started + ScheduleDelayedEntity.ClaimTime;
             int taken = await db.ScheduleDelayeds.Where(x => x.Id == sid && x.Status == (int)ScheduleDelayStatus.Ready && x.DueTime == due)
                 .ExecuteUpdateAsync(s => s.SetProperty(x => x.ExecuteTime, executeTime).SetProperty(x => x.DueTime, claim));
-            if (taken == 0) return null;
+            if (taken == 0)
+            {
+                Volatile.Write(ref _lostAt, Environment.TickCount64);
+                return null;
+            }
             string name = $"延时任务[{entity.Topic}:{entity.ContentKey}]";
             var result = new Claimed(entity, name, claim);
             if (entity.IsClaimed())
