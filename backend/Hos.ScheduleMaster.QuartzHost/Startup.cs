@@ -49,6 +49,7 @@ namespace Hos.ScheduleMaster.QuartzHost
             //Task lock: database or Redis, from LockSetting
             services.AddHosLock(Configuration);
             services.AddTransient<Core.Interface.IScheduleService, Core.Services.ScheduleService>();
+            services.AddSingleton<Common.RunStatistics>();
             services.AddScoped<Common.RunTracer>();
             //Triggers next tasks on other workers
             services.AddTransient<Core.Services.RemoteCaller.ScheduleServiceClient>();
@@ -56,6 +57,7 @@ namespace Hos.ScheduleMaster.QuartzHost
             services.AddHostedService<AppStart.AppLifetimeHostedService>();
             services.AddHostedService<AppStart.ConfigurationRefreshService>();
             services.AddHostedService<AppStart.DelayedTaskConsumerService>();
+            services.AddHostedService<AppStart.RunStatisticsService>();
         }
 
         // This method gets called by the runtime. Use this method to configure the HTTP request pipeline.

@@ -35,6 +35,7 @@ namespace Hos.ScheduleMaster.xUnitTest.Worker
             var services = new ServiceCollection();
             services.AddScoped<SmDbContext>(_ => _m.Database.CreateContext());
             services.AddSingleton(lease);
+            services.AddSingleton<RunStatistics>();
             services.AddScoped<RunTracer>();
             services.AddTransient<IHosLock, DatabaseLock>();
             services.AddSingleton<IHttpClientFactory>(new FakeHttpClientFactory(_m.Http));

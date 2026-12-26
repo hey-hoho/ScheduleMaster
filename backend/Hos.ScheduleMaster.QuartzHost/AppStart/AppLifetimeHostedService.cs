@@ -62,6 +62,14 @@ namespace Hos.ScheduleMaster.QuartzHost.AppStart
             _logger.LogInformation("Hosted service OnStopping");
 
             _lifecycle.Stop().Wait();
+            try
+            {
+                _serviceProvider.GetRequiredService<Common.RunStatistics>().Flush().Wait();
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "the number of the last runs was not saved");
+            }
             Core.Log.LogManager.Shutdown();
         }
 

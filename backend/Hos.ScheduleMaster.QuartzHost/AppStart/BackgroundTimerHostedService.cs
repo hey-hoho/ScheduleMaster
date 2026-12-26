@@ -78,6 +78,23 @@
         }
     }
 
+    /// <summary>
+    /// Writes the number of runs, which the home page shows, every few seconds
+    /// </summary>
+    public class RunStatisticsService : BackgroundTimerHostedService
+    {
+        private readonly Common.RunStatistics _statistics;
+
+        public RunStatisticsService(Common.RunStatistics statistics, ILogger<RunStatisticsService> logger) : base(TimeSpan.FromSeconds(3), logger)
+        {
+            _statistics = statistics;
+        }
+
+        protected override TimeSpan FirstDelay => TimeSpan.FromSeconds(Random.Shared.Next(3));
+
+        protected override Task ExecuteAsync() => _statistics.Flush(false);
+    }
+
     public class DelayedTaskConsumerService : BackgroundTimerHostedService
     {
         ILogger<DelayedTaskConsumerService> _logger;

@@ -1,5 +1,4 @@
 ﻿using Hos.ScheduleMaster.Core;
-using Hos.ScheduleMaster.Core.Common;
 using Hos.ScheduleMaster.Core.Models;
 using Microsoft.EntityFrameworkCore;
 using System.Diagnostics;
@@ -18,10 +17,13 @@ namespace Hos.ScheduleMaster.QuartzHost.Common
 
         private Guid _traceId;
 
-        private readonly int _dateNum = Convert.ToInt32(DateTime.Today.ToString("yyyyMMdd"));
+        private readonly DateTime _day = DateTime.Today;
 
-        public RunTracer(SmDbContext dbContext)
+        private readonly RunStatistics _statistics;
+
+        public RunTracer(SmDbContext dbContext, RunStatistics statistics)
         {
+            _statistics = statistics;
             _dbContext = dbContext;
             _stopwatch = new Stopwatch();
         }
@@ -48,41 +50,7 @@ namespace Hos.ScheduleMaster.QuartzHost.Common
             await _dbContext.SaveChangesAsync();
             _dbContext.Entry(trace).State = EntityState.Detached;
 
-            bool isUpdate = true;
-            if (!await _dbContext.TraceStatisticss.AnyAsync(x => x.DateNum == _dateNum))
-            {
-                var stat = new TraceStatisticsEntity
-                {
-                    DateNum = _dateNum,
-                    DateStamp = DateTime.Today.ToTimeStamp(),
-                    Success = 0,
-                    Fail = 0,
-                    Other = 1,
-                    LastUpdateTime = now
-                };
-                _dbContext.TraceStatisticss.Add(stat);
-                try
-                {
-                    await _dbContext.SaveChangesAsync();
-                    isUpdate = false;
-                }
-                catch (DbUpdateException)
-                {
-                    //Another node has already inserted today's stats
-                }
-                finally
-                {
-                    _dbContext.Entry(stat).State = EntityState.Detached;
-                }
-            }
-            if (isUpdate)
-            {
-                await _dbContext.TraceStatisticss
-                    .Where(x => x.DateNum == _dateNum)
-                    .ExecuteUpdateAsync(s => s
-                        .SetProperty(x => x.Other, x => x.Other + 1)
-                        .SetProperty(x => x.LastUpdateTime, now));
-            }
+            _statistics.Begin(_day);
 
             _stopwatch.Restart();
         }
@@ -108,24 +76,7 @@ namespace Hos.ScheduleMaster.QuartzHost.Common
                     .SetProperty(x => x.ElapsedTime, elapsedSeconds)
                     .SetProperty(x => x.EndTime, now));
 
-            if (result == ScheduleRunResult.Success)
-            {
-                await _dbContext.TraceStatisticss
-                    .Where(x => x.DateNum == _dateNum)
-                    .ExecuteUpdateAsync(s => s
-                        .SetProperty(x => x.Success, x => x.Success + 1)
-                        .SetProperty(x => x.Other, x => x.Other - 1)
-                        .SetProperty(x => x.LastUpdateTime, now));
-            }
-            else if (result == ScheduleRunResult.Failed)
-            {
-                await _dbContext.TraceStatisticss
-                    .Where(x => x.DateNum == _dateNum)
-                    .ExecuteUpdateAsync(s => s
-                        .SetProperty(x => x.Fail, x => x.Fail + 1)
-                        .SetProperty(x => x.Other, x => x.Other - 1)
-                        .SetProperty(x => x.LastUpdateTime, now));
-            }
+            _statistics.Complete(_day, result);
 
             return Elapsed;
         }

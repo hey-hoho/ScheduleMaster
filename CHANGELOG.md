@@ -59,6 +59,7 @@ This release moves the platform to .NET 10, fixes the long-standing package relo
 - When a task cannot be started or resumed, the message says why and on which node. A task that is running but cannot be loaded, for example after its node restarted, is tried again after 10 seconds and then less and less often, instead of never.
 - "Run now" goes on to another node when the first one cannot be reached.
 - Overlapping runs of the same task are recorded as conflicts and logged as warnings instead of being reported as successful.
+- The number of runs of each day is added up on each worker and written every three seconds, instead of twice for every run. All workers had to wait for the same database row, which limited them together. The numbers on the dashboard may therefore be a few seconds old, and a worker that crashes loses the counts of its last seconds; the run records are not affected.
 - Code comments and developer-facing messages are in English; pages and user-facing messages stay in Chinese.
 
 ### Fixed
