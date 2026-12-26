@@ -57,6 +57,7 @@ namespace Hos.ScheduleMaster.QuartzHost
             services.AddHostedService<AppStart.AppLifetimeHostedService>();
             services.AddHostedService<AppStart.ConfigurationRefreshService>();
             services.AddHostedService<AppStart.DelayedTaskConsumerService>();
+            services.AddHostedService<AppStart.DelayedTaskCountService>();
             services.AddHostedService<AppStart.RunStatisticsService>();
         }
 

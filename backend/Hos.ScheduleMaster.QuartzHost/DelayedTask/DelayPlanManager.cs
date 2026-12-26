@@ -29,11 +29,6 @@ namespace Hos.ScheduleMaster.QuartzHost.DelayedTask
         private static readonly SemaphoreSlim _database = new(8);
 
         /// <summary>
-        /// Rounds between two counts of the waiting tasks
-        /// </summary>
-        private const int CountEvery = 10;
-
-        /// <summary>
         /// Tasks that this node has started and not finished. Those that wait for the database are not claimed yet, so they are still due.
         /// </summary>
         private static readonly System.Collections.Concurrent.ConcurrentDictionary<Guid, bool> _started = new();
@@ -41,7 +36,6 @@ namespace Hos.ScheduleMaster.QuartzHost.DelayedTask
         private static volatile bool _enabled;
         private static int _polling;
 
-        private static int _rounds;
         private static volatile int _count;
 
         /// <summary>
@@ -60,7 +54,6 @@ namespace Hos.ScheduleMaster.QuartzHost.DelayedTask
         public static void Init()
         {
             AdoptOldTasks();
-            _rounds = 0;
             _enabled = true;
         }
 
@@ -128,7 +121,8 @@ namespace Hos.ScheduleMaster.QuartzHost.DelayedTask
             try
             {
                 int free = MaxRunning - _started.Count;
-                var due = await FindDue(free > 0);
+                if (free <= 0) return Array.Empty<Task>();
+                var due = await FindDue();
                 if (!_enabled) return Array.Empty<Task>();
                 return due.Where(x => !_started.ContainsKey(x.Id)).Take(free).ToList().Select(x =>
                 {
@@ -142,21 +136,31 @@ namespace Hos.ScheduleMaster.QuartzHost.DelayedTask
             }
         }
 
-        private static async Task<List<(Guid Id, DateTime Time)>> FindDue(bool any)
+        /// <summary>
+        /// Count the waiting tasks, only to show the number. With very many tasks this takes long, so nothing may wait for it.
+        /// </summary>
+        /// <returns>Whether this node could count them</returns>
+        public static async Task<bool> CountWaiting(CancellationToken token = default)
+        {
+            if (!_enabled) return false;
+            using var scope = new ScopeDbContext();
+            if (!scope.GetService<Lease.NodeLease>().IsValid) return false;
+            var db = scope.GetDbContext();
+            db.Database.SetCommandTimeout(TimeSpan.FromMinutes(5));
+            int count = await ReadyTasks(db).CountAsync(token);
+            if (!_enabled) return false;
+            _count = count;
+            return true;
+        }
+
+        private static async Task<List<(Guid Id, DateTime Time)>> FindDue()
         {
             using var scope = new ScopeDbContext();
             //Cut off from the database, or another process has taken over the node
             if (!scope.GetService<Lease.NodeLease>().IsValid) return new();
-            var ready = ReadyTasks(scope.GetDbContext());
-            if (_rounds++ % CountEvery == 0)
-            {
-                int count = await ready.CountAsync();
-                if (_enabled) _count = count;
-            }
-            if (!any) return new();
             var now = DateTime.Now;
             //Only columns of the index, so that this does not wait for the updates of other nodes
-            var due = await ready.Where(x => x.DueTime <= now)
+            var due = await ReadyTasks(scope.GetDbContext()).Where(x => x.DueTime <= now)
                 .OrderBy(x => x.DueTime).Take(MaxRunning).Select(x => new { x.Id, x.DueTime }).ToListAsync();
             return due.Select(x => (x.Id, x.DueTime.Value)).ToList();
         }

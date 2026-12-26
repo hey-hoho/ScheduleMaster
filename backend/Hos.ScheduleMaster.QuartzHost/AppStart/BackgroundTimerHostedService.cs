@@ -95,6 +95,46 @@
         protected override Task ExecuteAsync() => _statistics.Flush(false);
     }
 
+    /// <summary>
+    /// Counts the waiting delayed tasks for the home page of the worker
+    /// </summary>
+    public class DelayedTaskCountService : BackgroundService
+    {
+        private static readonly TimeSpan Interval = TimeSpan.FromSeconds(10);
+
+        private readonly ILogger<DelayedTaskCountService> _logger;
+
+        public DelayedTaskCountService(ILogger<DelayedTaskCountService> logger)
+        {
+            _logger = logger;
+        }
+
+        protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+        {
+            while (true)
+            {
+                var watch = System.Diagnostics.Stopwatch.StartNew();
+                //The node has not joined yet, or is cut off
+                var interval = TimeSpan.FromSeconds(1);
+                if (Core.ConfigurationCache.RootServiceProvider != null)
+                {
+                    try
+                    {
+                        if (await DelayedTask.DelayPlanManager.CountWaiting(stoppingToken)) interval = Interval;
+                    }
+                    catch (Exception ex) when (!stoppingToken.IsCancellationRequested)
+                    {
+                        interval = Interval;
+                        _logger.LogWarning("cannot count the delayed tasks: {Message}", (ex.InnerException ?? ex).Message);
+                    }
+                }
+                //The database does not spend more than a small part of its time on this
+                var pause = watch.Elapsed * 20;
+                await Task.Delay(pause > interval ? pause : interval, stoppingToken);
+            }
+        }
+    }
+
     public class DelayedTaskConsumerService : BackgroundTimerHostedService
     {
         ILogger<DelayedTaskConsumerService> _logger;

@@ -448,8 +448,9 @@ namespace Hos.ScheduleMaster.xUnitTest.Worker
 
             Assert.Equal(calls, _m.Http.Requests.Count);
             Assert.Equal((int)(calls > 0 ? ScheduleDelayStatus.Successed : ScheduleDelayStatus.Ready), Delayed().Status);
-            //The first round counts what is waiting before the callbacks have ended
-            Assert.Equal(1, DelayPlanManager.Count);
+            Assert.Equal(0, DelayPlanManager.Count);
+            await DelayPlanManager.CountWaiting();
+            Assert.Equal(1 - calls, DelayPlanManager.Count);
         }
 
         public static TheoryData<int, int, int> OldTasks => new()
@@ -485,6 +486,7 @@ namespace Hos.ScheduleMaster.xUnitTest.Worker
             DelayPlanManager.Init();
 
             Assert.Empty(await DelayPlanManager.Poll());
+            await DelayPlanManager.CountWaiting();
             Assert.Equal(0, DelayPlanManager.Count);
         }
 
