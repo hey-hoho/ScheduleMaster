@@ -221,12 +221,13 @@ namespace Hos.ScheduleMaster.xUnitTest.ConsoleApi
             _m.AddSchedule(ScheduleStatus.Running, "stuck", "w2");
             _m.Database.Seed(
                 new ScheduleTraceEntity { TraceId = Guid.NewGuid(), ScheduleId = broken.Id, StartTime = DateTime.Now, EndTime = DateTime.Now, Result = 2, Node = "w1" },
+                new ScheduleTraceEntity { TraceId = Guid.NewGuid(), ScheduleId = broken.Id, StartTime = DateTime.Now.AddMinutes(-1), EndTime = DateTime.Now, Result = 4, Node = "w1" },
                 new SystemLogEntity { Category = 3, Message = "boom", ScheduleId = broken.Id, CreateTime = DateTime.Now.AddSeconds(1) },
                 new TraceStatisticsEntity { DateNum = int.Parse(DateTime.Today.ToString("yyyyMMdd")), DateStamp = DateTime.Today.ToTimeStamp(), Success = 3, Fail = 1, Other = 1, LastUpdateTime = DateTime.Now });
 
             var data = Read(As(new DashboardController { _scheduleService = _m.Schedules, _nodeService = _m.Nodes, _queryService = _m.Queries }).Get()).GetProperty("data");
 
-            Assert.Equal(new[] { "task-failed", "task-no-worker", "node-offline" }, data.GetProperty("attention").EnumerateArray().Select(x => x.GetProperty("kind").GetString()));
+            Assert.Equal(new[] { "task-failed", "task-no-worker", "node-offline", "task-missed" }, data.GetProperty("attention").EnumerateArray().Select(x => x.GetProperty("kind").GetString()));
             Assert.Equal("boom", data.GetProperty("attention")[0].GetProperty("error").GetString());
             Assert.Equal((5, 1), (data.GetProperty("today").GetProperty("total").GetInt32(), data.GetProperty("today").GetProperty("failed").GetInt32()));
             Assert.Equal("broken", data.GetProperty("timeline")[0].GetProperty("title").GetString());

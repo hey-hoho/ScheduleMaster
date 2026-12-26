@@ -138,6 +138,8 @@ master和worker都可以用命令行参数覆盖`appsettings.json`中的`NodeSet
 
 worker的监听地址用.NET的`--urls`参数设置。其他配置项都可以用.NET的环境变量方式覆盖，例如`DbConnector__Provider`、`DbConnector__ConnectionString`。
 
+到时间的任务没有空闲线程时会等待。超过`NodeSetting:MaxLateSeconds`（默认60秒）还没能开始，这次运行就会跳过，在运行记录中显示为“错过”，并写明原因。
+
 <br />
 
 ## 效果图

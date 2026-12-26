@@ -5,14 +5,14 @@ export interface Session { id: number; userName: string; realName: string; email
 
 export const TaskStatus = { stopped: 0, running: 1, paused: 2 } as const
 export const TaskType = { assembly: 1, http: 2 } as const
-export const RunResult = { none: 0, success: 1, failed: 2, conflict: 3 } as const
+export const RunResult = { none: 0, success: 1, failed: 2, conflict: 3, missed: 4 } as const
 export const DelayedStatus = { voided: 0, created: 1, ready: 2, done: 3, failed: 4 } as const
 /** Only a running node takes tasks */
 export const NodeStatus = { offline: 0, idle: 1, running: 2, stopping: 3, starting: 4, resting: 5 } as const
 export const LogCategory = { info: 1, warn: 2, error: 3 } as const
 
 /** Slots of five minutes from midnight */
-export interface Today { done: number[]; failed: number[]; pending: number[]; failedCount: number }
+export interface Today { done: number[]; failed: number[]; missed: number[]; pending: number[]; failedCount: number }
 export const SLOT_MINUTES = 5
 
 export interface TaskRow {
@@ -51,6 +51,7 @@ export interface NodeView { name: string; type: string; machine: string | null; 
 
 export type Attention =
   | { kind: 'task-failed'; id: string; title: string; time: string; today: number; nextRun: string | null; error: string | null }
+  | { kind: 'task-missed'; count: number; id: string; title: string; time: string }
   | { kind: 'task-no-worker'; count: number; id: string; title: string }
   | { kind: 'node-offline'; name: string; time: string | null }
   | { kind: 'no-worker' | 'more-failed' | 'delayed-failed'; count: number }

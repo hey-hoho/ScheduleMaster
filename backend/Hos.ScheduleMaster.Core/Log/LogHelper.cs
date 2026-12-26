@@ -59,6 +59,17 @@ namespace Hos.ScheduleMaster.Core.Log
             });
         }
 
+        public static void Warn(string message, Guid sid, Guid traceId)
+        {
+            LogManager.Queue.Write(new SystemLogEntity
+            {
+                Category = (int)LogCategory.Warn,
+                Message = message,
+                ScheduleId = sid,
+                TraceId = traceId
+            });
+        }
+
         public static void Error(Exception ex)
         {
             LogManager.Queue.Write(new SystemLogEntity

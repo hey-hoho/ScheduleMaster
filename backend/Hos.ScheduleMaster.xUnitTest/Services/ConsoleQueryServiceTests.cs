@@ -137,12 +137,26 @@ namespace Hos.ScheduleMaster.xUnitTest.Services
             AddTrace(running, now.AddMinutes(-9), ScheduleRunResult.Success);
             AddTrace(running, now.AddMinutes(-1), ScheduleRunResult.Null);
             AddTrace(other, now.AddMinutes(-2), ScheduleRunResult.Null);
+            AddTrace(other, now.AddMinutes(-1), ScheduleRunResult.Missed, "w2");
             //This run was cut off by a crash; the task has run again since then
             AddTrace(crashed, now.AddMinutes(-30), ScheduleRunResult.Null);
             AddTrace(crashed, now.AddMinutes(-3), ScheduleRunResult.Success, "w2");
             AddTrace(Guid.NewGuid(), now.AddDays(-2), ScheduleRunResult.Null);
 
             Assert.Equal(new Dictionary<string, int> { ["w1"] = 2 }, _m.Queries.QueryBusyCounts());
+        }
+
+        [Fact]
+        public void QueryMissed_HasTheLastTimeOfEachTask()
+        {
+            var now = DateTime.Now;
+            Guid task = Guid.NewGuid(), old = Guid.NewGuid();
+            AddTrace(task, now.AddHours(-3), ScheduleRunResult.Missed);
+            AddTrace(task, now.AddHours(-2), ScheduleRunResult.Missed);
+            AddTrace(task, now.AddHours(-1), ScheduleRunResult.Failed);
+            AddTrace(old, now.AddDays(-2), ScheduleRunResult.Missed);
+
+            Assert.Equal(new Dictionary<Guid, DateTime> { [task] = now.AddHours(-2) }, _m.Queries.QueryMissed(now.AddDays(-1)));
         }
 
         [Fact]

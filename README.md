@@ -138,6 +138,8 @@ The master and workers accept these arguments, which override `NodeSetting` in `
 
 A worker's listening address is set with the .NET `--urls` argument. Any other setting can be overridden with .NET environment variables, for example `DbConnector__Provider` and `DbConnector__ConnectionString`.
 
+A planned run that finds no free thread waits for one. If it could not start within `NodeSetting:MaxLateSeconds` (60 by default), it is skipped and shown as missed in the run records, with the reason.
+
 <br />
 
 ## Screenshots

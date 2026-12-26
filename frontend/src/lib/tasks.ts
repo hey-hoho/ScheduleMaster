@@ -15,7 +15,7 @@ export function onceText(task: Pick<TaskRow, 'startDate'>) {
   return at === null ? '启动后立即运行' : momentText(at)
 }
 
-export const hasRunsToday = (today: Today) => today.done.length + today.failed.length + today.pending.length > 0
+export const hasRunsToday = (today: Today) => today.done.length + today.failed.length + today.missed.length + today.pending.length > 0
 
 /** What stands in the column of the next run: the time and a remark */
 export function nextText(task: TaskRow): [string, string?] {

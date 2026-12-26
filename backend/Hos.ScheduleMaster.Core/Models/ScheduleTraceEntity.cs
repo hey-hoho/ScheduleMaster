@@ -131,7 +131,13 @@ namespace Hos.ScheduleMaster.Core.Models
         /// Cancelled by mutual exclusion
         /// </summary>
         [Description("互斥取消")]
-        Conflict = 3
+        Conflict = 3,
+
+        /// <summary>
+        /// Did not run, because it could not start in time. The start time is the planned one, and one record may stand for several runs in a row.
+        /// </summary>
+        [Description("错过")]
+        Missed = 4
 
     }
 }

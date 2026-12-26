@@ -129,6 +129,10 @@ namespace Hos.ScheduleMaster.Web.ConsoleApi
             items.InsertRange(0, first);
             if (broken.Count > AttentionTasks) items.Add(new { Kind = "more-failed", Count = broken.Count - AttentionTasks });
 
+            var missed = _queryService.QueryMissed(now.AddDays(-1));
+            var late = running.Where(x => missed.ContainsKey(x.Id)).OrderByDescending(x => missed[x.Id]).ToList();
+            if (late.Count > 0) items.Add(new { Kind = "task-missed", Count = late.Count, late[0].Id, late[0].Title, Time = missed[late[0].Id] });
+
             int delayed = _queryService.CountDelayedFailed(now.AddDays(-1));
             if (delayed > 0) items.Add(new { Kind = "delayed-failed", Count = delayed });
             return items;

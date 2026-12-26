@@ -32,6 +32,11 @@ namespace Hos.ScheduleMaster.Core.Interface
         Dictionary<Guid, int> QueryFailedToday();
 
         /// <summary>
+        /// Get the tasks that missed a planned run since a time, with the last one missed
+        /// </summary>
+        Dictionary<Guid, DateTime> QueryMissed(DateTime since);
+
+        /// <summary>
         /// Get the message of the last error log of a task
         /// </summary>
         SystemLogEntity QueryLastError(Guid scheduleId, DateTime since);

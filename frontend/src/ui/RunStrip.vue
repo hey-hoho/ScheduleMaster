@@ -34,6 +34,7 @@ const layers = computed(() => [
       <rect v-for="[a, b] in layer.bars" :key="a" :x="a * SLOT_MINUTES" :width="(b - a) * SLOT_MINUTES" :y="height * 0.225" :height="height * 0.55" :style="{ fill: layer.colour }" />
       <path :d="path(layer.ticks, 0.225, 0.775)" :style="{ stroke: layer.colour }" :stroke-width="layer.width" vector-effect="non-scaling-stroke" />
     </template>
+    <path :d="path(today.missed, 0.15, 0.85)" style="stroke: var(--warn)" stroke-width="3" vector-effect="non-scaling-stroke" />
     <path :d="path(today.failed, 0.08, 0.92)" style="stroke: var(--bad)" stroke-width="3.5" vector-effect="non-scaling-stroke" />
   </svg>
 </template>

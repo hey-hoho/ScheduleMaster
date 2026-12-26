@@ -35,6 +35,15 @@ namespace Hos.ScheduleMaster.QuartzHost.Common
         /// </summary>
         private static readonly ConcurrentDictionary<Guid, long> _finished = new ConcurrentDictionary<Guid, long>();
 
+        private static MissedRuns _missed;
+
+        private static readonly TimeSpan MissedRunsWait = TimeSpan.FromSeconds(5);
+
+        /// <summary>
+        /// Since when the triggers are held back
+        /// </summary>
+        private static DateTimeOffset _standbyFrom;
+
         private const string GenerationKey = "generation";
 
         /// <summary>
@@ -70,10 +79,14 @@ namespace Hos.ScheduleMaster.QuartzHost.Common
                 {
                     properties["quartz.threadPool.maxConcurrency"] = maxConcurrency.ToString();
                 }
+                var maxLate = TimeSpan.FromSeconds(ConfigurationCache.NodeSetting.MaxLateSeconds);
+                properties["quartz.jobStore.misfireThreshold"] = maxLate.TotalMilliseconds.ToString("0");
 
                 ISchedulerFactory factory = new StdSchedulerFactory(properties);
                 _scheduler = await factory.GetScheduler();
                 _scheduler.ListenerManager.AddSchedulerListener(new FinishedListener());
+                _missed = new MissedRuns(maxLate);
+                _scheduler.ListenerManager.AddTriggerListener(_missed);
             }
             _closing = false;
             await _scheduler.Start();
@@ -88,8 +101,16 @@ namespace Hos.ScheduleMaster.QuartzHost.Common
         {
             var scheduler = _scheduler;
             if (scheduler == null || _closing || scheduler.InStandbyMode == standby) return;
-            if (standby) await scheduler.Standby();
-            else await scheduler.Start();
+            if (standby)
+            {
+                _standbyFrom = DateTimeOffset.UtcNow;
+                await scheduler.Standby();
+            }
+            else
+            {
+                _missed?.AddStandby(_standbyFrom, DateTimeOffset.UtcNow);
+                await scheduler.Start();
+            }
         }
 
         /// <summary>
@@ -106,6 +127,7 @@ namespace Hos.ScheduleMaster.QuartzHost.Common
                 var schedules = await GetSchedules(scheduler);
                 await scheduler.Clear();
                 await scheduler.Shutdown(waitForTasks);
+                if (_missed != null) await _missed.Close(MissedRunsWait);
                 var busy = waitForTasks ? new HashSet<string>() : (await scheduler.GetCurrentlyExecutingJobs()).Select(x => x.JobDetail.Key.Name).ToHashSet();
                 //Unload the packages, because this process may load them again
                 foreach (var item in schedules.Where(x => !busy.Contains(x.Key))) Release(item.Value);
@@ -248,6 +270,20 @@ namespace Hos.ScheduleMaster.QuartzHost.Common
                     instance.CancellationTokenSource = new CancellationTokenSource();
                     CancellationToken token = instance.CancellationTokenSource.Token;
                     instance.RunnableInstance.CancellationToken = token;
+
+                    if (instance.Main.RunLoop)
+                    {
+                        //The runs planned during the pause are not made up for, so go on with a new trigger that starts now
+                        var trigger = GetTrigger(instance.Main);
+                        if (trigger.ComputeFirstFireTimeUtc(null) == null)
+                        {
+                            LogHelper.Warn(new NeverRunsException().Message, sid);
+                            return await Stop(sid);
+                        }
+                        trigger = GetTrigger(instance.Main);
+                        trigger.JobDataMap.Put(GenerationKey, instance.Main.Generation);
+                        await _scheduler.RescheduleJob(trigger.Key, trigger, token);
+                    }
 
                     //Resume running the task
                     await _scheduler.ResumeJob(jk, token);

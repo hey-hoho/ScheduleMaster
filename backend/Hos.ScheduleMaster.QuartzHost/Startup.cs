@@ -42,6 +42,7 @@ namespace Hos.ScheduleMaster.QuartzHost
             services.AddHealthChecks().AddCheck<Lease.LeaseHealthCheck>("lease", tags: new[] { "ready" });
             services.AddHttpClient();
 
+            Configuration.GetSection("NodeSetting").Get<NodeSetting>()?.Validate();
             services.AddScheduleMasterDb(Configuration);
             //Lease on the node name
             services.AddNodeLease(Configuration);

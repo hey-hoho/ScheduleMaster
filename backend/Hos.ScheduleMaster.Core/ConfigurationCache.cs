@@ -191,6 +191,22 @@ namespace Hos.ScheduleMaster.Core
         public int Priority { get; set; }
 
         public int MaxConcurrency { get; set; }
+
+        /// <summary>
+        /// Seconds that a planned run may start late. After that it is skipped and recorded as missed.
+        /// </summary>
+        public int MaxLateSeconds { get; set; } = 60;
+
+        /// <summary>
+        /// Check the settings when the program starts, so a mistake stops it at once
+        /// </summary>
+        public void Validate()
+        {
+            if (MaxLateSeconds < 1)
+            {
+                throw new InvalidOperationException("NodeSetting:MaxLateSeconds must be at least 1.");
+            }
+        }
     }
 
     public class DbConnector

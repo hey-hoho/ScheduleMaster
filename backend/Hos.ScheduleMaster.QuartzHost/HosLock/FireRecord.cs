@@ -15,7 +15,18 @@ namespace Hos.ScheduleMaster.QuartzHost.HosLock
         private static readonly TimeSpan MaxAhead = TimeSpan.FromMinutes(5);
 
         /// <summary>
-        /// Take a planned fire. Call this while holding the task lock.
+        /// The last fire that a node has taken
+        /// </summary>
+        public static async Task<DateTimeOffset?> GetLast(SmDbContext db, Guid sid)
+        {
+            long? last = await db.ScheduleLocks.Where(x => x.ScheduleId == sid).Select(x => (long?)x.LastFire).FirstOrDefaultAsync();
+            if (last is not > 0) return null;
+            var time = DateTimeOffset.FromUnixTimeMilliseconds(last.Value);
+            return time > DateTimeOffset.UtcNow.Add(MaxAhead) ? null : time;
+        }
+
+        /// <summary>
+        /// Take a planned fire, either to run it while holding the task lock or to record that it was missed
         /// </summary>
         /// <param name="db"></param>
         /// <param name="sid"></param>

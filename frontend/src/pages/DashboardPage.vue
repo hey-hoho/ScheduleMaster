@@ -43,6 +43,11 @@ function card(item: Attention): Card {
       }
     case 'no-worker':
       return { key: item.kind, title: '没有可以执行任务的节点', text: `${item.count} 个运行中的任务都不会执行。`, link: ['去节点管理', '/nodes'] }
+    case 'task-missed':
+      return {
+        key: item.kind, title: item.count > 1 ? `${item.count} 个任务错过了运行` : `${item.title}错过了运行`,
+        text: `最近一次是${momentText(parse(item.time)!)}${item.count > 1 ? `的${item.title}` : ''}，没能及时开始，已经跳过。`, link: ['查看原因', `/tasks/${item.id}/logs?result=4`],
+      }
     case 'task-no-worker':
       return {
         key: item.kind, title: item.count > 1 ? `${item.count} 个任务没有可用的执行节点` : `${item.title}没有可用的执行节点`,
@@ -86,7 +91,7 @@ const cards = computed(() => (data.value?.attention ?? []).map(card))
     <section v-if="data.timeline.length" class="card stack" aria-labelledby="timeline">
       <div class="between">
         <h2 id="timeline">今日运行时刻</h2>
-        <div class="legend small"><span><i class="good" />已运行</span><span><i class="bad" />失败</span><span><i style="background: var(--line-2)" />待运行</span></div>
+        <div class="legend small"><span><i class="good" />已运行</span><span><i class="bad" />失败</span><span v-if="data.timeline.some((x) => x.today.missed.length)"><i style="background: var(--warn)" />错过</span><span><i style="background: var(--line-2)" />待运行</span></div>
       </div>
       <div v-show-now class="scroll">
         <div class="timeline">

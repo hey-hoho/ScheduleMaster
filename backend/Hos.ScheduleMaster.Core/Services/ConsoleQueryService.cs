@@ -146,6 +146,15 @@ namespace Hos.ScheduleMaster.Core.Services
                 .ToList().ToDictionary(x => x.Key, x => x.Count);
         }
 
+        public Dictionary<Guid, DateTime> QueryMissed(DateTime since)
+        {
+            return _repositoryFactory.ScheduleTraces.TableNoTracking
+                .Where(x => x.Result == (int)ScheduleRunResult.Missed && x.StartTime >= since)
+                .GroupBy(x => x.ScheduleId)
+                .Select(g => new { g.Key, Last = g.Max(x => x.StartTime) })
+                .ToList().ToDictionary(x => x.Key, x => x.Last);
+        }
+
         public SystemLogEntity QueryLastError(Guid scheduleId, DateTime since)
         {
             return _repositoryFactory.SystemLogs.TableNoTracking
@@ -171,7 +180,7 @@ namespace Hos.ScheduleMaster.Core.Services
             foreach (var ids in open.Select(x => x.ScheduleId).Chunk(500))
             {
                 var part = _repositoryFactory.ScheduleTraces.TableNoTracking
-                    .Where(x => ids.Contains(x.ScheduleId) && x.StartTime >= from)
+                    .Where(x => ids.Contains(x.ScheduleId) && x.StartTime >= from && x.Result != (int)ScheduleRunResult.Missed)
                     .GroupBy(x => x.ScheduleId).Select(g => new { g.Key, Last = g.Max(x => x.StartTime) }).ToList();
                 part.ForEach(x => later[x.Key] = x.Last);
             }

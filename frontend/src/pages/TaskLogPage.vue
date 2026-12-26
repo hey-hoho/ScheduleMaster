@@ -68,17 +68,20 @@ const follow = setInterval(() => {
 onBeforeUnmount(() => clearInterval(follow))
 
 const RESULTS: Record<number, string> = {
-  [RunResult.success]: '这次跑成功了', [RunResult.failed]: '这次没有跑成功', [RunResult.conflict]: '这次没有运行', [RunResult.none]: '这次还没有结果',
+  [RunResult.success]: '这次跑成功了', [RunResult.failed]: '这次没有跑成功', [RunResult.conflict]: '这次没有运行', [RunResult.none]: '这次还没有结果', [RunResult.missed]: '错过了运行',
 }
 const failure = computed(() => logs.value?.find((x) => x.category === LogCategory.error))
 const isTimeout = computed(() => view.value?.metaType === TaskType.http && /HttpClient\.Timeout/.test(`${failure.value?.message} ${failure.value?.stackTrace}`))
 
+/** The log says how many runs were missed and why */
+const missedText = computed(() => logs.value?.[0]?.message ?? '到了计划的时间，但是没能及时开始运行，已经跳过。')
 const summary = computed(() => {
   const run = picked.value
   if (!run) return ''
   if (run.result === RunResult.success) return `在 ${run.node} 上运行，用时 ${seconds(run.seconds)} 秒。`
   if (run.result === RunResult.conflict) return '上一次还没运行完，或者已经由其他节点运行，这一次就取消了。'
   if (run.result === RunResult.none) return `正在 ${run.node} 上运行，或者节点中途退出了。`
+  if (run.result === RunResult.missed) return missedText.value
   if (isTimeout.value) return '对方接口在规定时间内没有响应，系统停止了等待。'
   return failure.value ? reasonOf(failure.value.message).split('\n')[0]!.slice(0, 200) : fresh.value ? '日志还在写入，几秒后会显示原因。' : '没有找到这次运行的日志，可能已经被清理。'
 })
@@ -89,6 +92,8 @@ const kindOf = (run: Trace) => TRIGGERS[run.triggerType] ?? '没有记录'
 const events = computed<Event[]>(() => {
   const run = picked.value
   if (!run) return []
+  // It did not start, and the text above already says everything
+  if (run.result === RunResult.missed) return []
   const time = (text: string) => clockText(parse(text)!, true)
   const list = (logs.value ?? []).map<Event>((log) => {
     const [title, why] = splitLog(log.message)
@@ -106,11 +111,11 @@ const bars = computed(() => [...(chart.data.value?.rows ?? [])].reverse())
 const longest = computed(() => Math.max(0.001, ...bars.value.map((x) => x.seconds)))
 /** Label the runs that stand out, so that the numbers do not run into each other */
 const labelled = (x: Trace) => x.result === RunResult.failed || x.seconds >= longest.value * 0.6
-const kindOfBar = (x: Trace) => (x.result === RunResult.success ? 'good' : x.result === RunResult.failed ? 'bad' : 'off')
-const BARS = { good: '成功', bad: '失败', off: '没有结果' }
+const kindOfBar = (x: Trace) => (x.result === RunResult.success ? 'good' : x.result === RunResult.failed ? 'bad' : x.result === RunResult.missed ? 'missed' : 'off')
+const BARS = { good: '成功', bad: '失败', missed: '错过', off: '没有结果' }
 /** Only what is in the chart */
 const legend = computed(() => Object.entries(BARS).filter(([kind]) => bars.value.some((x) => kindOfBar(x) === kind)))
-const tellBar = (x: Trace) => `${momentText(parse(x.start)!)}，${BARS[kindOfBar(x)]}，${seconds(x.seconds)} 秒`
+const tellBar = (x: Trace) => `${momentText(parse(x.start)!)}，${BARS[kindOfBar(x)]}${x.result === RunResult.missed ? '' : `，${seconds(x.seconds)} 秒`}`
 const span = computed(() => {
   const [first, last] = [bars.value[0], bars.value.at(-1)]
   return first && last ? `最近 ${bars.value.length} 次，${momentText(parse(first.start)!)} 至 ${momentText(parse(last.start)!)}` : ''
@@ -146,7 +151,7 @@ async function enlarge(log: Log) {
         <div class="chart" :style="{ gridTemplateColumns: `repeat(${bars.length}, minmax(14px, ${bars.length < 12 ? '60px' : '1fr'}))` }" role="group" aria-label="每次运行耗时柱状图">
           <button v-for="(b, i) in bars" :key="b.id" type="button" :aria-pressed="picked?.id === b.id" :aria-label="tellBar(b)" :title="tellBar(b)" @click="set({ run: b.id, page: query.page })">
             <span :class="{ bad: b.result === RunResult.failed }">{{ labelled(b) ? seconds(b.seconds) : '' }}</span>
-            <i :class="{ bad: b.result === RunResult.failed, off: kindOfBar(b) === 'off' }" :style="{ height: `${Math.max(3, (b.seconds / longest) * 98)}px` }" />
+            <i :class="{ bad: b.result === RunResult.failed, off: kindOfBar(b) === 'off', missed: kindOfBar(b) === 'missed' }" :style="{ height: `${Math.max(3, (b.seconds / longest) * 98)}px` }" />
             <small>{{ i % every === 0 ? clockText(parse(b.start)!) : '' }}</small>
           </button>
         </div>
@@ -162,7 +167,7 @@ async function enlarge(log: Log) {
               <option value="1">今天</option><option value="7">最近 7 天</option><option value="30">最近 30 天</option><option value="all">全部日期</option>
             </select>
             <select class="input" aria-label="运行结果" :value="query.result" @change="set({ result: ($event.target as HTMLSelectElement).value, run: '' })">
-              <option value="">全部结果</option><option value="1">运行成功</option><option value="2">运行失败</option><option value="3">互斥取消</option><option value="0">无结果</option>
+              <option value="">全部结果</option><option value="1">运行成功</option><option value="2">运行失败</option><option value="3">互斥取消</option><option value="4">错过</option><option value="0">无结果</option>
             </select>
           </div>
         </div>
@@ -179,7 +184,7 @@ async function enlarge(log: Log) {
                   <th scope="row"><button type="button" class="num" :aria-current="picked?.id === r.id ? 'true' : undefined">{{ momentText(parse(r.start)!) }}</button></th>
                   <td>{{ r.node }}</td>
                   <td>{{ kindOf(r) }}<span v-if="r.triggerName" class="small block anywhere">{{ r.triggerName }}</span></td>
-                  <td class="right"><span class="num">{{ r.end ? seconds(r.seconds) : '-' }}</span></td>
+                  <td class="right"><span class="num">{{ r.end && r.result !== RunResult.missed ? seconds(r.seconds) : '-' }}</span></td>
                   <td><StatusTag of="run" :value="r.result" /></td>
                 </tr>
               </tbody>
@@ -193,7 +198,7 @@ async function enlarge(log: Log) {
         <div class="title">
           <img :src="crab" alt="" class="crab" :class="{ failed: picked.result === RunResult.failed, busy: picked.result === RunResult.none }" width="56" height="56" />
           <div><h2>{{ momentText(parse(picked.start)!).replace(/^(\d\d:\d\d):\d\d$/, '$1') }} {{ RESULTS[picked.result] }}</h2><p class="anywhere">{{ summary }}</p>
-            <p v-if="picked.triggerType === TriggerType.plan" class="muted">按任务的运行规则触发。</p>
+            <p v-if="picked.triggerType === TriggerType.plan && picked.result !== RunResult.missed" class="muted">按任务的运行规则触发。</p>
             <p v-else-if="picked.triggerType === TriggerType.manual" class="muted anywhere">{{ picked.triggerName ? `由 ${picked.triggerName} 手动运行。` : '手动运行。' }}</p>
             <p v-else-if="picked.triggerType === TriggerType.task" class="muted anywhere">由前置任务 <RouterLink v-if="picked.triggerId" :to="`/tasks/${picked.triggerId}/logs`">{{ picked.triggerName }}</RouterLink><template v-else>{{ picked.triggerName }}（已删除）</template> 触发。</p>
           </div>
@@ -225,6 +230,7 @@ async function enlarge(log: Log) {
 i { background: var(--good); }
 i.off { background: var(--line-2); }
 i.bad { background: var(--bad); }
+i.missed { background: var(--warn); }
 .legend { display: flex; flex-wrap: wrap; gap: 4px 16px; }
 .legend span { display: flex; align-items: center; gap: 6px; }
 .legend i { width: 10px; height: 10px; border-radius: 2px; }

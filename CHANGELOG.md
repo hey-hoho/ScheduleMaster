@@ -24,6 +24,7 @@ This release moves the platform to .NET 10, fixes the long-standing package relo
 - New settings are added to existing databases when the master starts. An upgraded database keeps all its system logs; set `System_LogRetentionDays` to have old ones deleted automatically, as new installations do after 90 days.
 - An HTTP task now fails when the status code of the response is not 2xx: its keepers get the alert mail and its next tasks are not triggered. Check that the addresses of your tasks do not answer with another code on success.
 - `servernodes`, `schedules`, `schedulelocks`, `scheduledelayeds` and `scheduletraces` have new columns, `systemusers` has a new column and a longer one, and there are new indexes. Stop the master and all workers and run the script for your database in `db/upgrade/` before starting 3.0.0; without it the master and workers refuse to start and name the script to run.
+- A planned run that finds no free thread now waits up to 60 seconds instead of 5. A task that takes longer than its interval therefore also falls up to 60 seconds behind instead of 5. Change it with `NodeSetting:MaxLateSeconds` on the worker.
 - Publishing the master needs Node.js 22 or later, because it builds the web console; `-p:BuildFrontend=false` publishes a console that was built elsewhere. Running the published master does not need Node.js.
 - The .NET solution moved from `src/` to `backend/`, and the SQL scripts from `src/db/` to `db/`.
 
@@ -86,6 +87,7 @@ This release moves the platform to .NET 10, fixes the long-standing package relo
 - A delayed task that was cancelled during its callback could become active again.
 - A next task was silently skipped when it was not assigned to the node that ran the task before it. It now runs on one of its own nodes, and a warning is logged when no node can run it.
 - When the clocks of the workers differed by more than a second, the same planned run could happen on more than one of them; a short task also held its thread for another second to avoid that. The planned time of each run is now recorded in the database, also with the Redis lock.
+- Planned runs that could not start in time, because all threads were busy or the previous run took too long, were skipped without a trace. They now leave a run record with the result "missed" and the reason, and the dashboard points them out. Runs that are planned while a task is paused are neither recorded nor made up for.
 - A one-time task with an end time could run a second time a minute later.
 - Delayed tasks could be lost or late when many were added at the same time.
 - Deleted users still got the alert mails of the tasks they had been watching.

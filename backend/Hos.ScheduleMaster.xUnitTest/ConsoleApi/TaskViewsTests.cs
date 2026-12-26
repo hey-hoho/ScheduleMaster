@@ -50,6 +50,16 @@ namespace Hos.ScheduleMaster.xUnitTest.ConsoleApi
         }
 
         [Fact]
+        public void Create_MissedRun_IsShownButIsNotTheLastRun()
+        {
+            var view = TaskViews.Create(Task(), null, new[] { Run(13, 0, ScheduleRunResult.Failed), Run(14, 0, ScheduleRunResult.Missed) }, Now);
+
+            Assert.Equal(new[] { 14 * 12 }, view.Today.Missed);
+            Assert.Empty(view.Today.Done);
+            Assert.Equal((Now.Date.AddHours(13), (int)ScheduleRunResult.Failed), (view.LastRun, view.LastResult));
+        }
+
+        [Fact]
         public void Create_NothingToday_FallsBackToTheFailureAndThenToTheLastSuccess()
         {
             var task = Task();

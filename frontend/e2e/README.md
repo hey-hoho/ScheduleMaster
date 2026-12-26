@@ -14,7 +14,7 @@ npm ci
 npm run e2e
 ```
 
-`npm run e2e -- tasks` runs only `tasks.spec.ts`. The tests use the installed Microsoft Edge, so no browser is downloaded.
+`npm run e2e -- tasks` runs only `tasks.spec.ts`. `missed.spec.ts` waits until a task has fallen behind by `NodeSetting:MaxLateSeconds`; start `worker1` with `NodeSetting__MaxLateSeconds=5` to save a minute. The tests use the installed Microsoft Edge, so no browser is downloaded.
 
 ## Settings
 

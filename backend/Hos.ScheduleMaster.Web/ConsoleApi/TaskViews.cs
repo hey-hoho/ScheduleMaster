@@ -12,6 +12,8 @@ namespace Hos.ScheduleMaster.Web.ConsoleApi
 
         public List<int> Failed { get; set; } = new List<int>();
 
+        public List<int> Missed { get; set; } = new List<int>();
+
         public List<int> Pending { get; set; } = new List<int>();
 
         public int FailedCount { get; set; }
@@ -76,7 +78,8 @@ namespace Hos.ScheduleMaster.Web.ConsoleApi
                 Today = Today(task, runs, now)
             };
 
-            var last = runs.Where(x => x.Result != (int)ScheduleRunResult.Null).MaxBy(x => x.LastTime);
+            //A missed run did not take place, so it says nothing about how the task last went
+            var last = runs.Where(x => x.Result != (int)ScheduleRunResult.Null && x.Result != (int)ScheduleRunResult.Missed).MaxBy(x => x.LastTime);
             if (last != null)
             {
                 view.LastRun = last.LastTime;
@@ -117,7 +120,8 @@ namespace Hos.ScheduleMaster.Web.ConsoleApi
             {
                 Failed = Slots(failed),
                 FailedCount = failed.Sum(x => x.Count),
-                Done = Slots(runs.Where(x => x.Result != (int)ScheduleRunResult.Failed))
+                Missed = Slots(runs.Where(x => x.Result == (int)ScheduleRunResult.Missed)),
+                Done = Slots(runs.Where(x => x.Result != (int)ScheduleRunResult.Failed && x.Result != (int)ScheduleRunResult.Missed))
             };
             if (task.Status == (int)ScheduleStatus.Running)
             {
