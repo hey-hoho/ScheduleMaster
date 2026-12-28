@@ -131,7 +131,7 @@ namespace Hos.ScheduleMaster.Web.ConsoleApi
         public ActionResult ResetPassword(int id)
         {
             if (_accountService.GetUserById(id) == null) return Missing("用户不存在或已删除");
-            string password = _config.GetValue<string>("AppSettings:AdminDefaultPwd");
+            string password = InitialPassword.ForReset(_config);
             if (string.IsNullOrEmpty(password)) return Fail("没有配置默认密码（AppSettings:AdminDefaultPwd）");
             _accountService.UpdateUserPassword(id, password);
             return Done();

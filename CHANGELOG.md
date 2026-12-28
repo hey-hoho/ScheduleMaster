@@ -31,6 +31,7 @@ This release moves the platform to .NET 10, fixes the long-standing package relo
 ### Added
 
 - A new web console, written in Vue 3 in `frontend/`, that replaces all the old pages and also works on phones. The dashboard lists what needs attention and what runs today; the run log of a task shows each run with its result, duration and error; lists keep their filters in the address, and the addresses of the old pages lead to the new ones.
+- Whoever signs in to the console with an initial password (`111111`, or the one in `AppSettings:AdminDefaultPwd` that a reset sets) has to change it before doing anything else. This also applies to existing accounts that still use it. The open API still accepts such an account; its secret changes with the password.
 - A page to change your own password. The password also signs calls to the open API, so programs that use the account need the new one.
 - A home page for the worker that shows whether it is connected, how many tasks it is running and holds, and how long it has been up. It needs no login, so it shows no addresses or task names.
 - End-to-end tests of the console, which run against a real master and two workers.

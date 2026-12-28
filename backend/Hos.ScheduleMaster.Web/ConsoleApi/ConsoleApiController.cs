@@ -101,7 +101,8 @@ namespace Hos.ScheduleMaster.Web.ConsoleApi
     }
 
     /// <summary>
-    /// Answers 401 unless the request comes from a signed-in user whose account is still active
+    /// Answers 401 unless the request comes from a signed-in user whose account is still active,
+    /// and 403 while that user still has an initial password
     /// </summary>
     [AttributeUsage(AttributeTargets.Class)]
     public class ConsoleLoginAttribute : Attribute, IAuthorizationFilter
@@ -118,6 +119,12 @@ namespace Hos.ScheduleMaster.Web.ConsoleApi
             if (user == null)
             {
                 context.Result = ConsoleJson.Result(new ConsoleResult { Success = false, Message = "登录已失效，请重新登录" }, StatusCodes.Status401Unauthorized);
+                return;
+            }
+            if (!context.ActionDescriptor.EndpointMetadata.Any(x => x is InitialPasswordAllowedAttribute)
+                && InitialPassword.IsUsedBy(context.HttpContext.RequestServices.GetRequiredService<IConfiguration>(), user))
+            {
+                context.Result = ConsoleJson.Result(new ConsoleResult { Success = false, Message = "正在使用初始密码，请先修改密码" }, StatusCodes.Status403Forbidden);
                 return;
             }
             context.HttpContext.Items[UserKey] = user;

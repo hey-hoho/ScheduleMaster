@@ -7,7 +7,11 @@ using Hos.ScheduleMaster.Web.ConsoleApi;
 using Hos.ScheduleMaster.xUnitTest.Infrastructure;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Abstractions;
+using Microsoft.AspNetCore.Mvc.Filters;
+using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 using Xunit;
 
 namespace Hos.ScheduleMaster.xUnitTest.ConsoleApi
@@ -362,10 +366,9 @@ namespace Hos.ScheduleMaster.xUnitTest.ConsoleApi
             Assert.DoesNotContain("top-secret", Read(Nodes().List()).GetRawText());
         }
 
-        private UsersController Users() => As(new UsersController
-        {
-            _config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string> { ["AppSettings:AdminDefaultPwd"] = "reset-me" }).Build()
-        });
+        private static readonly IConfiguration Config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string> { ["AppSettings:AdminDefaultPwd"] = "reset-me" }).Build();
+
+        private UsersController Users() => As(new UsersController { _config = Config });
 
         private int AddUser(string name) => Read(Users().Add(new UserForm { UserName = name, Password = "p1", RealName = name })).GetProperty("data").GetProperty("id").GetInt32();
 
@@ -466,12 +469,66 @@ namespace Hos.ScheduleMaster.xUnitTest.ConsoleApi
         [Fact]
         public async Task ChangePassword_ChecksTheCurrentOne()
         {
-            var session = As(new SessionController());
+            var session = As(new SessionController { _config = Config });
 
             Assert.NotEmpty(Error(Read(await session.ChangePassword(new PasswordForm { Current = "wrong", Password = "new" })), "current"));
             Assert.NotEmpty(Error(Read(await session.ChangePassword(new PasswordForm { Current = "111111", Password = "111111" })), "password"));
             Assert.NotEmpty(Error(Read(await session.ChangePassword(new PasswordForm { Current = "111111", Password = new string('x', 21) })), "password"));
+            Assert.Contains("初始密码", Error(Read(await session.ChangePassword(new PasswordForm { Current = "111111", Password = "reset-me" })), "password"));
             Assert.NotNull(_m.Accounts.LoginCheck("admin", "111111"));
+        }
+
+        /// <summary>
+        /// The status code that the filter answers for a method of a controller, null when it lets the request through
+        /// </summary>
+        private int? Refusal<T>(string method)
+        {
+            var user = _m.Accounts.GetUserById(1);
+            var services = new ServiceCollection().AddSingleton(Config).AddScoped(_ => _m.Database.CreateContext()).BuildServiceProvider();
+            using var scope = services.CreateScope();
+            var http = new DefaultHttpContext
+            {
+                RequestServices = scope.ServiceProvider,
+                User = new ClaimsPrincipal(new ClaimsIdentity(new[]
+                {
+                    new Claim(ClaimTypes.NameIdentifier, "1"),
+                    new Claim(ConsoleLoginAttribute.StampClaim, ConsoleLoginAttribute.Stamp(user))
+                }, "cookie"))
+            };
+            var action = new ActionDescriptor { EndpointMetadata = typeof(T).GetMethod(method).GetCustomAttributes(true).ToList() };
+            var context = new AuthorizationFilterContext(new ActionContext(http, new RouteData(), action), new List<IFilterMetadata>());
+            new ConsoleLoginAttribute().OnAuthorization(context);
+            return (context.Result as JsonResult)?.StatusCode;
+        }
+
+        [Theory]
+        [InlineData("111111")]
+        [InlineData("reset-me")]
+        public void InitialPassword_AllowsNothingButChangingIt(string password)
+        {
+            _m.Accounts.UpdateUserPassword(1, password);
+
+            Assert.Equal(403, Refusal<TasksController>(nameof(TasksController.List)));
+            Assert.Equal(403, Refusal<UsersController>(nameof(UsersController.Add)));
+            Assert.Null(Refusal<SessionController>(nameof(SessionController.Get)));
+            Assert.Null(Refusal<SessionController>(nameof(SessionController.ChangePassword)));
+            Assert.Null(Refusal<SessionController>(nameof(SessionController.Logout)));
+            Assert.True(Read(As(new SessionController { _config = Config }).Get()).GetProperty("data").GetProperty("mustChangePassword").GetBoolean());
+
+            _m.Accounts.UpdateUserPassword(1, "my-own");
+
+            Assert.Null(Refusal<TasksController>(nameof(TasksController.List)));
+            Assert.False(Read(As(new SessionController { _config = Config }).Get()).GetProperty("data").GetProperty("mustChangePassword").GetBoolean());
+        }
+
+        [Fact]
+        public void InitialPassword_WithoutOneForResets_IsThatOfANewInstallation()
+        {
+            var empty = new ConfigurationBuilder().Build();
+
+            Assert.True(InitialPassword.IsUsedBy(empty, _m.Accounts.GetUserById(1)));
+            Assert.False(InitialPassword.Is(empty, null));
+            Assert.False(InitialPassword.Is(empty, "reset-me"));
         }
 
         [Fact]

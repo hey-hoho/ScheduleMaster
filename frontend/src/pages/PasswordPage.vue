@@ -7,6 +7,7 @@ import { session } from '../lib/session'
 import { useErrors } from '../lib/use'
 import BackLink from '../ui/BackLink.vue'
 import FormField from '../ui/FormField.vue'
+import InlineAlert from '../ui/InlineAlert.vue'
 
 const router = useRouter()
 const form = reactive({ current: '', password: '', again: '' })
@@ -36,7 +37,8 @@ async function save() {
 </script>
 
 <template>
-  <div class="head"><h1>修改密码</h1><div class="row"><BackLink to="/" /><button type="submit" form="password" class="btn primary">保存新密码</button></div></div>
+  <div class="head"><h1>修改密码</h1><div class="row"><BackLink v-if="!session?.mustChangePassword" to="/" /><button type="submit" form="password" class="btn primary">保存新密码</button></div></div>
+  <InlineAlert v-if="session?.mustChangePassword" kind="warn" title="请先修改初始密码" text="初始密码是公开的，任何人都能用它登录。修改以后才能使用其他功能。" />
   <div class="split">
     <form id="password" class="card wide" novalidate @submit.prevent="save">
       <div class="stack narrow">

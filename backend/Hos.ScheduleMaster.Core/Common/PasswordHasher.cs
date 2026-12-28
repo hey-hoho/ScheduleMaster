@@ -16,6 +16,11 @@ namespace Hos.ScheduleMaster.Core.Common
     /// </summary>
     public static class PasswordHasher
     {
+        /// <summary>
+        /// The password of the user that a new database starts with
+        /// </summary>
+        public const string InitialPassword = "111111";
+
         private const string Prefix = "pbkdf2$";
         private const int Iterations = 600_000;
         private const int SaltSize = 16;

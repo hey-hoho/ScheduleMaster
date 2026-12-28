@@ -25,7 +25,7 @@ async function disable(u: User) {
   await reload(true)
 }
 async function reset(u: User) {
-  if (await ask({ kind: 'warn', title: `重置“${call(u)}”的密码？`, list: ['密码会变成系统配置的初始密码', '用这个账号调用接口的程序，要换成新的密钥', '请提醒对方登录后马上修改密码'], ok: '重置密码', doing: '正在重置…', work: () => api.userAction(u.id, 'reset-password') })) toast('ok', '密码已重置', `“${call(u)}”可以用初始密码登录了`)
+  if (await ask({ kind: 'warn', title: `重置“${call(u)}”的密码？`, list: ['密码会变成系统配置的初始密码', '用这个账号调用接口的程序，要换成新的密钥', '对方用初始密码登录后，必须先修改密码'], ok: '重置密码', doing: '正在重置…', work: () => api.userAction(u.id, 'reset-password') })) toast('ok', '密码已重置', `“${call(u)}”可以用初始密码登录了`)
 }
 async function remove(u: User) {
   if (await ask({ kind: 'warn', title: `删除用户“${call(u)}”？`, list: ['这个用户不能再登录，也不能调用接口', '不会再收到任务告警邮件，正在运行的任务要重新启动后才生效'], ok: '删除用户', doing: '正在删除…', work: () => api.deleteUser(u.id) })) toast('ok', `用户“${call(u)}”已删除`)

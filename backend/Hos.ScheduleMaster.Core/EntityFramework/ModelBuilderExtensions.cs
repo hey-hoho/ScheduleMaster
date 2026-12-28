@@ -27,7 +27,7 @@ namespace Hos.ScheduleMaster.Core.EntityFramework
                     Status = 1,
                     UserName = "admin",
                     RealName = "admin",
-                    Password = SecurityHelper.MD5("111111")
+                    Password = SecurityHelper.MD5(PasswordHasher.InitialPassword)
                 }
                 );
 

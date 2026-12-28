@@ -21,7 +21,7 @@ npm run e2e
 | Environment variable | Default | Description |
 | --- | --- | --- |
 | `E2E_URL` | `http://127.0.0.1:30000` | Address of the master |
-| `E2E_USER`, `E2E_PASSWORD` | `admin`, `111111` | Account to sign in with |
+| `E2E_USER`, `E2E_PASSWORD` | `admin`, `e2e-password` | Account to sign in with. If it still has the initial password `111111`, the tests change it to this one first |
 | `E2E_CHANNEL` | `msedge` | Browser: `msedge` or `chrome` |
 | `E2E_TARGET_PORT` | `31999` | Port of a small HTTP server the test tasks call; the port 1000 above it receives the test mail |
 | `E2E_SCREENSHOTS` | `e2e/screenshots` | Where the screenshots go |

@@ -78,7 +78,7 @@ ASP.NET Core 10、EntityFramework Core 10、MySQL/SQL Server/PostgreSQL/Oracle�
 其他发布方式亦可。下面以运行2个worker节点为例：
 
 ### 在Windows中运行
-* 找到master的发布目录，执行命令`dotnet Hos.ScheduleMaster.Web.dll`启动程序，**首次启动会自动创建数据库表结构并初始化种子数据**，打开浏览器输入ip和端口访问即可（初始用户名`admin`，密码`111111`）。
+* 找到master的发布目录，执行命令`dotnet Hos.ScheduleMaster.Web.dll`启动程序，**首次启动会自动创建数据库表结构并初始化种子数据**，打开浏览器输入ip和端口访问即可（初始用户名`admin`，密码`111111`，首次登录后必须先修改密码）。
 * 找到worker的发布目录，执行命令`dotnet Hos.ScheduleMaster.QuartzHost.dll --urls http://*:30001`启动程序，打开浏览器输入ip和端口会看到它的主页，上面有worker的连接状态和正在运行的任务数。
 * 把worker的发布目录复制一份（每个worker要有自己的目录，程序包会解压到目录下的`wwwroot/plugins`中），在新目录中执行命令`dotnet Hos.ScheduleMaster.QuartzHost.dll --urls http://*:30002 --identity=worker2 --port=30002`启动第二个worker。
 * 登录到master中，可以看到**节点管理**菜单下各节点的运行状态。
@@ -95,7 +95,7 @@ ASP.NET Core 10、EntityFramework Core 10、MySQL/SQL Server/PostgreSQL/Oracle�
 docker compose up -d --build
 ```
 
-启动后打开 http://localhost:30000 ，用`admin`和密码`111111`登录，节点列表中能看到master和`worker1`，可以用自带的`Hos.ScheduleMaster.Demo`程序包创建任务试运行。在`.env`文件中设置`MYSQL_ROOT_PASSWORD`或`MASTER_PORT`可以修改数据库密码或控制台端口。`docker compose down`停止所有容器，加上`-v`会同时删除数据库和程序包。
+启动后打开 http://localhost:30000 ，用`admin`和密码`111111`登录并按提示修改密码，节点列表中能看到master和`worker1`，可以用自带的`Hos.ScheduleMaster.Demo`程序包创建任务试运行。在`.env`文件中设置`MYSQL_ROOT_PASSWORD`或`MASTER_PORT`可以修改数据库密码或控制台端口。`docker compose down`停止所有容器，加上`-v`会同时删除数据库和程序包。
 
 要再加一个worker，复制`worker`服务，改用不同的`NodeSetting__IdentityName`和`NodeSetting__IP`（即新服务的名称）。
 

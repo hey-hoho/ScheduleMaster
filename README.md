@@ -78,7 +78,7 @@ When a task runs on several workers, they take a lock so that each run happens o
 Any other way of publishing works too. The example below runs 2 worker nodes:
 
 ### Run on Windows
-* In the master's publish folder, run `dotnet Hos.ScheduleMaster.Web.dll`. **On first start it creates the database tables and seed data automatically.** Open the IP and port in a browser (initial user name `admin`, password `111111`).
+* In the master's publish folder, run `dotnet Hos.ScheduleMaster.Web.dll`. **On first start it creates the database tables and seed data automatically.** Open the IP and port in a browser (initial user name `admin`, password `111111`; you have to change the password after the first login).
 * In the worker's publish folder, run `dotnet Hos.ScheduleMaster.QuartzHost.dll --urls http://*:30001`. Opening the IP and port in a browser shows its home page with the state of the worker and how many tasks it is running.
 * Make a copy of the worker's publish folder (each worker needs its own folder, because task packages are extracted to its `wwwroot/plugins`), and in the copy run `dotnet Hos.ScheduleMaster.QuartzHost.dll --urls http://*:30002 --identity=worker2 --port=30002` to start a second worker.
 * Log in to the master; the **节点管理** (Nodes) menu shows the status of each node. The web UI is in Chinese.
@@ -95,7 +95,7 @@ Copy the published files to Linux; the steps are the same as on Windows.
 docker compose up -d --build
 ```
 
-Then open http://localhost:30000 and sign in as `admin` with the password `111111`; the node list shows the master and `worker1`, and you can create a task with the bundled `Hos.ScheduleMaster.Demo` package. Set `MYSQL_ROOT_PASSWORD` or `MASTER_PORT` in a `.env` file to change the database password or the console port. `docker compose down` stops everything; add `-v` to delete the database and packages too.
+Then open http://localhost:30000 and sign in as `admin` with the password `111111`, which you have to change first; the node list shows the master and `worker1`, and you can create a task with the bundled `Hos.ScheduleMaster.Demo` package. Set `MYSQL_ROOT_PASSWORD` or `MASTER_PORT` in a `.env` file to change the database password or the console port. `docker compose down` stops everything; add `-v` to delete the database and packages too.
 
 To add another worker, copy the `worker` service with a different `NodeSetting__IdentityName` and `NodeSetting__IP` (its service name).
 

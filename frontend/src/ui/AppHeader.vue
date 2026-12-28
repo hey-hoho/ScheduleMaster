@@ -70,7 +70,7 @@ async function signOut() {
       <img :src="crab" alt="" width="34" height="34" />
       <span class="wordmark"><img :src="wordmark" alt="" /></span>
     </RouterLink>
-    <nav ref="nav" aria-label="主导航">
+    <nav v-if="!session?.mustChangePassword" ref="nav" aria-label="主导航">
       <RouterLink v-for="[to, text] in NAV" :key="to" :to="to" :aria-current="route.meta.nav === to ? 'page' : undefined" active-class="" exact-active-class="">{{ text }}</RouterLink>
     </nav>
     <div class="right">

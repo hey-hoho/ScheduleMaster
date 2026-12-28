@@ -1,5 +1,5 @@
-import { call, dialog, expect, test, toast, unique } from './fixtures'
-import { PASSWORD, USER } from './env'
+import { call, dialog, expect, fits, shoot, test, toast, unique } from './fixtures'
+import { INITIAL_PASSWORD, PASSWORD, USER } from './env'
 
 test.describe('没有登录时', () => {
   test.use({ storageState: { cookies: [], origins: [] } })
@@ -196,6 +196,32 @@ test('用户：创建、修改、禁用、启用、重置密码、删除', async
   await expect(toast(page, '密码已重置')).toBeVisible()
   other = await signIn('second-pass')
   await expect(other.guest.getByText('登录没有成功')).toBeVisible()
+  await other.context.close()
+
+  // With the initial password, nothing works until it is changed
+  other = await signIn(INITIAL_PASSWORD)
+  const { guest } = other
+  await expect(guest).toHaveURL(/\/password$/)
+  await expect(guest.getByText('请先修改初始密码')).toBeVisible()
+  await expect(guest.getByRole('navigation')).toHaveCount(0)
+  await expect(guest.getByLabel('当前密码')).toBeVisible()
+  await shoot(guest, 'desktop/修改初始密码')
+  await guest.setViewportSize({ width: 390, height: 844 })
+  await fits(guest)
+  await shoot(guest, 'mobile/修改初始密码')
+  await guest.goto('/tasks')
+  await expect(guest).toHaveURL(/\/password$/)
+  for (const path of ['dashboard', 'tasks', 'users', 'settings']) expect((await other.context.request.get(`/console-api/${path}`)).status(), path).toBe(403)
+  await guest.getByLabel('当前密码').fill(INITIAL_PASSWORD)
+  await guest.getByLabel('新密码', { exact: true }).fill('third-pass')
+  await guest.getByLabel('再输入一次新密码').fill('third-pass')
+  await guest.getByRole('button', { name: '保存新密码' }).click()
+  await dialog(guest).getByRole('button', { name: '去登录' }).click()
+  await guest.getByLabel('用户名').fill(name)
+  await guest.getByLabel('密码').fill('third-pass')
+  await guest.getByRole('button', { name: '登录' }).click()
+  await expect(guest.getByRole('heading', { level: 1 })).toContainText('今天已运行')
+  await expect(guest.getByRole('navigation')).toBeVisible()
   await other.context.close()
 
   await row.getByRole('button', { name: '删除' }).click()

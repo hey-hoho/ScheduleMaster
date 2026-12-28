@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using Hos.ScheduleMaster.Core;
 using Hos.ScheduleMaster.Core.Common;
 using Hos.ScheduleMaster.Core.Models;
 using Microsoft.AspNetCore.Authentication;
@@ -25,10 +26,13 @@ namespace Hos.ScheduleMaster.Web.ConsoleApi
     [Route(Prefix + "/session")]
     public class SessionController : ConsoleApiController
     {
+        [Autowired]
+        public IConfiguration _config { get; set; }
+
         /// <summary>
         /// Who is signed in
         /// </summary>
-        [HttpGet]
+        [HttpGet, InitialPasswordAllowed]
         public ActionResult Get() => Done(View(CurrentUser));
 
         [HttpPost, AllowAnonymous]
@@ -63,7 +67,7 @@ namespace Hos.ScheduleMaster.Web.ConsoleApi
         /// <summary>
         /// Change the password of the signed-in user; every login made with the old one ends
         /// </summary>
-        [HttpPost("password")]
+        [HttpPost("password"), InitialPasswordAllowed]
         public async Task<ActionResult> ChangePassword([FromBody] PasswordForm form)
         {
             var errors = new Dictionary<string, string>();
@@ -72,6 +76,7 @@ namespace Hos.ScheduleMaster.Web.ConsoleApi
             if (string.IsNullOrEmpty(form?.Password)) errors["password"] = "请填写新密码";
             else if (form.Password.Length > UsersController.MaxLength) errors["password"] = $"最多 {UsersController.MaxLength} 个字符";
             else if (form.Password == form.Current) errors["password"] = "不能和当前密码相同";
+            else if (InitialPassword.Is(_config, form.Password)) errors["password"] = "不能使用初始密码";
             if (errors.Count > 0) return Invalid(errors);
 
             _accountService.UpdateUserPassword(CurrentUser.Id, form.Password);
@@ -79,12 +84,13 @@ namespace Hos.ScheduleMaster.Web.ConsoleApi
             return Done();
         }
 
-        private static object View(SystemUserEntity user) => new
+        private object View(SystemUserEntity user) => new
         {
             user.Id,
             user.UserName,
             user.RealName,
             user.Email,
+            MustChangePassword = InitialPassword.IsUsedBy(_config, user),
             Version = AppVersion
         };
 

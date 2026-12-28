@@ -1,7 +1,7 @@
 import { http } from './http'
 
 export interface User { id: number; userName: string; realName: string; phone: string | null; email: string | null; status: number; createTime: string; lastLogin: string | null }
-export interface Session { id: number; userName: string; realName: string; email: string | null; version: string }
+export interface Session { id: number; userName: string; realName: string; email: string | null; version: string; /** The password is an initial one; nothing else works until it is changed */ mustChangePassword: boolean }
 
 export const TaskStatus = { stopped: 0, running: 1, paused: 2 } as const
 export const TaskType = { assembly: 1, http: 2 } as const

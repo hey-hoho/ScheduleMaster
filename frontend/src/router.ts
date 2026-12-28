@@ -57,6 +57,7 @@ router.beforeEach(async (to) => {
     return true
   }
   if (!user && !to.meta.open) return { path: '/login', query: to.fullPath === '/' ? {} : { from: to.fullPath } }
+  if (user?.mustChangePassword && to.path !== '/password') return '/password'
   if (user && to.path === '/login') return '/'
   return true
 })

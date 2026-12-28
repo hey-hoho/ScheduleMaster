@@ -1,6 +1,6 @@
 # Starts MySQL, a master and a worker that registers itself with the master:
 #   docker compose up -d --build
-# Then open http://localhost:30000 (user admin, password 111111).
+# Then open http://localhost:30000 (user admin, password 111111, to be changed at the first login).
 #
 # Optional settings, in a .env file next to this file or in the environment:
 #   MYSQL_ROOT_PASSWORD  password of the MySQL root user (default: ScheduleMaster@2026)
