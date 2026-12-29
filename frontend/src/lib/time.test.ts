@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { distanceText, durationText, fromInput, fullText, momentText, parse, syncClock, now, toInput } from './time'
+import { distanceText, durationText, fromInput, fullText, momentText, parse, spanText, syncClock, now, toInput } from './time'
 
 const at = parse('2026-12-22 14:32:00')!
 
@@ -25,6 +25,10 @@ describe('time', () => {
     ['2026-12-22 12:00:00', '2 小时前'],
     ['2026-12-25 14:32:00', '3 天后'],
   ])('%s is %s', (text, said) => expect(distanceText(parse(text)!, at)).toBe(said))
+
+  it.each([
+    [-5000, '不到 1 分钟'], [59_000, '不到 1 分钟'], [60_000, '1 分钟'], [3_599_000, '59 分钟'], [7_500_000, '2 小时 5 分钟'], [86_400_000, '1 天 0 小时'], [273_600_000, '3 天 4 小时'],
+  ])('%i ms is %s', (span, said) => expect(spanText(span)).toBe(said))
 
   it('names whole units only', () => {
     expect([600, 86400, 5400, 90, 7200].map(durationText)).toEqual(['10 分钟', '1 天', '90 分钟', '90 秒', '2 小时'])

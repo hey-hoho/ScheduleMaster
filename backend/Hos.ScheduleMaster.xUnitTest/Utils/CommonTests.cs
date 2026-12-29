@@ -9,6 +9,17 @@ namespace Hos.ScheduleMaster.xUnitTest.Utils
     public class SecurityHelperTests
     {
         [Theory]
+        [InlineData(false, "4F0D-AB12\n", "4f0dab12")]
+        [InlineData(true, "4F0D-AB12", "03de1d929275")]
+        [InlineData(false, null, "03de1d929275")]
+        [InlineData(false, "", "03de1d929275")]
+        [InlineData(false, "denied", "03de1d929275")]
+        public void HostId_IsThatOfTheSystemOrOfTheContainer(bool inContainer, string systemId, string expected)
+        {
+            Assert.Equal(expected, HostInfo.FindId(inContainer, () => systemId == "denied" ? throw new UnauthorizedAccessException() : systemId, "03de1d929275"));
+        }
+
+        [Theory]
         [InlineData("111111", "96e79218965eb72c92a549dd5a330112")]
         [InlineData("", "d41d8cd98f00b204e9800998ecf8427e")]
         [InlineData("中文", "a7bac2239fcdcb3a067903d8077c4a07")]

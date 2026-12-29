@@ -25,6 +25,8 @@ namespace Hos.ScheduleMaster.Web.AppStart
                 node.NodeName = setting.IdentityName;
                 node.NodeType = setting.Role;
                 node.MachineName = Environment.MachineName;
+                node.MachineId = Core.Common.HostInfo.Id;
+                node.StartTime = Core.Common.HostInfo.StartTime;
                 node.AccessProtocol = setting.Protocol;
                 node.Host = $"{setting.IP}:{setting.Port}";
                 node.AccessSecret = Guid.NewGuid().ToString("n");

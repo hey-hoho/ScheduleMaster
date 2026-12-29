@@ -47,6 +47,11 @@ namespace Hos.ScheduleMaster.Core.Interface
         Dictionary<string, int> QueryBusyCounts();
 
         /// <summary>
+        /// Count the started tasks that each node has to run, paused ones included
+        /// </summary>
+        Dictionary<string, int> QueryTaskCounts();
+
+        /// <summary>
         /// Get the running tasks that none of the given workers can run
         /// </summary>
         List<TaskListItem> QueryTasksWithoutWorker(ICollection<string> workers);

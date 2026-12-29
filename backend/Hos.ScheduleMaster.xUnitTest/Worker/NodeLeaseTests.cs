@@ -1,4 +1,5 @@
 using Hos.ScheduleMaster.Core;
+using Hos.ScheduleMaster.Core.Common;
 using Hos.ScheduleMaster.Core.Models;
 using Hos.ScheduleMaster.QuartzHost.Lease;
 using Hos.ScheduleMaster.xUnitTest.Infrastructure;
@@ -55,6 +56,7 @@ namespace Hos.ScheduleMaster.xUnitTest.Worker
             var row = Row();
             Assert.Equal(("w1", "worker", "w1:30001", 1, 20), (row.NodeName, row.NodeType, row.Host, row.Priority, row.MaxConcurrency));
             Assert.Equal((lease.InstanceId, lease.Secret, 1L, 60, 1, desired), (row.InstanceId, row.AccessSecret, row.HeartbeatSeq, row.LeaseSeconds, row.Status, row.DesiredState));
+            Assert.Equal((HostInfo.Id, HostInfo.StartTime), (row.MachineId, row.StartTime));
         }
 
         [Fact]
@@ -70,6 +72,7 @@ namespace Hos.ScheduleMaster.xUnitTest.Worker
 
             var row = Row();
             Assert.Equal((7, 1), (row.Priority, row.DesiredState));
+            Assert.Equal((HostInfo.Id, HostInfo.StartTime), (row.MachineId, row.StartTime));
             Assert.Equal(("http", "w1:30001", 1, lease.Secret), (row.AccessProtocol, row.Host, row.Status, row.AccessSecret));
             Assert.False(IsLocked(left));
             Assert.True(IsLocked(other));

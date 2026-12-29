@@ -6,7 +6,9 @@ ALTER TABLE "servernodes" ADD (
     "desiredstate" NUMBER(10) DEFAULT 2 NOT NULL,
     "instanceid" NVARCHAR2(32) NULL,
     "heartbeatseq" NUMBER(19) DEFAULT 0 NOT NULL,
-    "leaseseconds" NUMBER(10) DEFAULT 30 NOT NULL
+    "leaseseconds" NUMBER(10) DEFAULT 30 NOT NULL,
+    "machineid" NVARCHAR2(64) NULL,
+    "starttime" TIMESTAMP(7) NULL
 );
 
 ALTER TABLE "schedules" ADD ("generation" NUMBER(19) DEFAULT 0 NOT NULL);

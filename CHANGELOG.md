@@ -39,6 +39,7 @@ This release moves the platform to .NET 10, fixes the long-standing package relo
 - Automatic cleanup of old system logs and run traces, set with `System_LogRetentionDays` (90 by default) and `System_TraceRetentionDays` (0 by default); 0 keeps everything (#66).
 - Workers hold their name with a lease in the database and renew it with heartbeats. A worker that crashed, restarted or lost the network comes back without anyone connecting it (#69), and one that is cut off from the database stops firing tasks before another process can take over its name.
 - Workers compare their tasks with the database every 10 seconds. Stopping, pausing, resuming, editing and starting a task no longer fail because a worker does not answer; it catches up by itself, and the console names the nodes that load a started task later.
+- The list of nodes shows how long each node has been up and how many tasks it has, and the host ID instead of the host name: the machine ID of the operating system, or the container ID in a container.
 - `/health/ready` on the worker, which answers 200 only while it is registered, for readiness probes.
 - Oracle support, and the `DbConnector:Version` setting (#84).
 - Each run record shows what started it: the plan of the task, a user, or the task before it. The page of a task lists the tasks that trigger it. Runs from before the upgrade have no record of it.

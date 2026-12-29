@@ -33,6 +33,19 @@ namespace Hos.ScheduleMaster.Core.Models
         public string MachineName { get; set; }
 
         /// <summary>
+        /// Machine id, in a container the container id, see <see cref="Common.HostInfo"/>
+        /// </summary>
+        [Column("machineid")]
+        [MaxLength(64)]
+        public string MachineId { get; set; }
+
+        /// <summary>
+        /// When the process that holds the node started, only for display
+        /// </summary>
+        [Column("starttime")]
+        public DateTime? StartTime { get; set; }
+
+        /// <summary>
         /// Access protocol, http/https
         /// </summary>
         [Required]

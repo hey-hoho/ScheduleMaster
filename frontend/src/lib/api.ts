@@ -47,7 +47,7 @@ export interface Trace {
 }
 export interface Log { id: number; category: number; message: string; stackTrace: string | null; node: string; scheduleId: string | null; time: string }
 
-export interface NodeView { name: string; type: string; machine: string | null; protocol: string; host: string; status: number; /** What the administrator wants, also while it is offline */ enabled: boolean; lastUpdate: string | null; priority: number; maxConcurrency: number; busy: number }
+export interface NodeView { name: string; type: string; machine: string | null; /** Null until a node of an older version has started again */ machineId: string | null; protocol: string; host: string; status: number; /** What the administrator wants, also while it is offline */ enabled: boolean; lastUpdate: string | null; startTime: string | null; priority: number; maxConcurrency: number; /** Only in the list of nodes */ tasks: number | null; busy: number }
 
 export type Attention =
   | { kind: 'task-failed'; id: string; title: string; time: string; today: number; nextRun: string | null; error: string | null }

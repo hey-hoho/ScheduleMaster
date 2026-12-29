@@ -40,22 +40,27 @@ namespace Hos.ScheduleMaster.Web.ConsoleApi
         {
             var pager = _nodeService.QueryNodePager(new ListPager<ServerNodeEntity>(1, 1000));
             var busy = _queryService.QueryBusyCounts();
-            return Done(pager.Rows.OrderBy(x => x.NodeType == "worker").ThenBy(x => x.NodeName).Select(x => View(x, _nodeService.GetState(x), busy)));
+            var tasks = _queryService.QueryTaskCounts();
+            return Done(pager.Rows.OrderBy(x => x.NodeType == "worker").ThenBy(x => x.NodeName).Select(x => View(x, _nodeService.GetState(x), busy, tasks)));
         }
 
-        public static object View(ServerNodeEntity node, NodeState state, Dictionary<string, int> busy) => new
+        public static object View(ServerNodeEntity node, NodeState state, Dictionary<string, int> busy, Dictionary<string, int> tasks = null) => new
         {
             Name = node.NodeName,
             Type = node.NodeType,
             Machine = node.MachineName,
+            node.MachineId,
             Protocol = node.AccessProtocol,
             node.Host,
             Status = (int)state,
             //What the administrator wants, which also counts for a node that is offline
             Enabled = node.DesiredState == (int)NodeState.Running,
             LastUpdate = node.LastUpdateTime,
+            StartTime = state == NodeState.Offline ? null : node.StartTime,
             node.Priority,
             node.MaxConcurrency,
+            //Only the list of nodes shows it
+            Tasks = tasks?.GetValueOrDefault(node.NodeName),
             Busy = state != NodeState.Offline && state != NodeState.Idle ? busy.GetValueOrDefault(node.NodeName) : 0
         };
 

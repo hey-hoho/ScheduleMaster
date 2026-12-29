@@ -188,6 +188,16 @@ namespace Hos.ScheduleMaster.Core.Services
                 .GroupBy(x => x.Node).ToDictionary(g => g.Key, g => g.Count());
         }
 
+        public Dictionary<string, int> QueryTaskCounts()
+        {
+            return (from e in _repositoryFactory.ScheduleExecutors.TableNoTracking
+                    join s in _repositoryFactory.Schedules.TableNoTracking on e.ScheduleId equals s.Id
+                    where s.Status == (int)ScheduleStatus.Running || s.Status == (int)ScheduleStatus.Paused
+                    group e by e.WorkerName into g
+                    select new { g.Key, Count = g.Count() }).ToList()
+                .Where(x => !string.IsNullOrEmpty(x.Key)).ToDictionary(x => x.Key, x => x.Count);
+        }
+
         public List<TaskListItem> QueryTasksWithoutWorker(ICollection<string> workers)
         {
             var executors = _repositoryFactory.ScheduleExecutors.TableNoTracking;

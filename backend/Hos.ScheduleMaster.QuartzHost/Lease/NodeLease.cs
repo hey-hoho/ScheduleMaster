@@ -1,4 +1,5 @@
 using Hos.ScheduleMaster.Core;
+using Hos.ScheduleMaster.Core.Common;
 using Hos.ScheduleMaster.Core.EntityFramework;
 using Hos.ScheduleMaster.Core.Log;
 using Hos.ScheduleMaster.Core.Models;
@@ -136,6 +137,8 @@ namespace Hos.ScheduleMaster.QuartzHost.Lease
                 NodeName = node.IdentityName,
                 NodeType = node.Role,
                 MachineName = node.MachineName,
+                MachineId = HostInfo.Id,
+                StartTime = HostInfo.StartTime,
                 AccessProtocol = node.Protocol,
                 Host = $"{node.IP}:{node.Port}",
                 AccessSecret = grant.Secret,
@@ -180,6 +183,8 @@ namespace Hos.ScheduleMaster.QuartzHost.Lease
                     .SetProperty(x => x.LastUpdateTime, now)
                     .SetProperty(x => x.NodeType, node.Role)
                     .SetProperty(x => x.MachineName, node.MachineName)
+                    .SetProperty(x => x.MachineId, HostInfo.Id)
+                    .SetProperty(x => x.StartTime, HostInfo.StartTime)
                     .SetProperty(x => x.AccessProtocol, node.Protocol)
                     .SetProperty(x => x.Host, host)
                     .SetProperty(x => x.MaxConcurrency, node.MaxConcurrency), cancellationToken) > 0;

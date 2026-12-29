@@ -85,6 +85,15 @@ export function distanceText(t: Time, at: Time = now.value): string {
   return `${text}${t >= at ? '后' : '前'}`
 }
 
+/** 3 天 4 小时, 2 小时 5 分钟, 不到 1 分钟 */
+export function spanText(span: number): string {
+  const minutes = Math.max(0, Math.floor(span / MINUTE))
+  const hours = Math.floor(minutes / 60)
+  if (hours >= 24) return `${Math.floor(hours / 24)} 天 ${hours % 24} 小时`
+  if (hours) return `${hours} 小时 ${minutes % 60} 分钟`
+  return minutes ? `${minutes} 分钟` : '不到 1 分钟'
+}
+
 /** 10 分钟, 24 小时, 90 秒 */
 export function durationText(seconds: number): string {
   for (const [size, unit] of [[86400, '天'], [3600, '小时'], [60, '分钟']] as const) {

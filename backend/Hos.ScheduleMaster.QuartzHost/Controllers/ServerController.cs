@@ -25,8 +25,6 @@ namespace Hos.ScheduleMaster.QuartzHost.Controllers
             return Ok();
         }
 
-        private static readonly DateTime StartTime = System.Diagnostics.Process.GetCurrentProcess().StartTime;
-
         /// <summary>
         /// What the home page shows. Anyone who can reach the worker can read it, so it has no addresses, task names or settings,
         /// and it is answered from memory without asking the database.
@@ -42,7 +40,7 @@ namespace Hos.ScheduleMaster.QuartzHost.Controllers
                 Running = running,
                 Tasks = tasks,
                 Delayed = DelayedTask.DelayPlanManager.Count,
-                StartTime = StartTime.ToString("yyyy-MM-dd HH:mm:ss"),
+                StartTime = Core.Common.HostInfo.StartTime.ToString("yyyy-MM-dd HH:mm:ss"),
                 Now = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss"),
                 Version = typeof(Base.TaskBase).Assembly.GetName().Version?.ToString(3)
             });

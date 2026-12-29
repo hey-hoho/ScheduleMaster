@@ -49,7 +49,7 @@ namespace Microsoft.Extensions.DependencyInjection
         {
             try
             {
-                db.ServerNodes.Select(x => new { x.DesiredState, x.InstanceId, x.HeartbeatSeq, x.LeaseSeconds }).FirstOrDefault();
+                db.ServerNodes.Select(x => new { x.DesiredState, x.InstanceId, x.HeartbeatSeq, x.LeaseSeconds, x.MachineId, x.StartTime }).FirstOrDefault();
                 db.Schedules.Select(x => new { x.Generation }).FirstOrDefault();
                 db.ScheduleLocks.Select(x => new { x.LastFire }).FirstOrDefault();
                 db.ScheduleDelayeds.Select(x => new { x.DueTime }).FirstOrDefault();

@@ -127,6 +127,8 @@ create table servernodes
 		primary key,
 	nodetype varchar(20) charset utf8mb4 not null,
 	machinename varchar(100) charset utf8mb4 null,
+	machineid varchar(64) charset utf8mb4 null,
+	starttime datetime(6) null,
 	accessprotocol varchar(20) charset utf8mb4 not null,
 	host varchar(100) charset utf8mb4 not null,
 	accesssecret varchar(50) charset utf8mb4 null,

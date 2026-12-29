@@ -51,6 +51,7 @@ async function save() {
         <div class="grid-2">
           <FormField v-slot="f" label="节点名称"><input v-bind="f" :value="data.name" class="input" type="text" readonly /></FormField>
           <FormField v-slot="f" label="主机名"><input v-bind="f" :value="data.machine" class="input" type="text" readonly /></FormField>
+          <FormField v-slot="f" label="主机 ID"><input v-bind="f" :value="data.machineId ?? '-'" class="input" type="text" readonly /></FormField>
           <FormField v-slot="f" label="主机地址"><input v-bind="f" :value="`${data.protocol}://${data.host}`" class="input" type="text" readonly /></FormField>
           <FormField v-slot="f" label="任务并发量" tip="这个节点能同时执行任务的最大数量。"><input v-bind="f" :value="data.maxConcurrency" class="input" type="text" readonly /></FormField>
           <FormField v-slot="f" label="权重" tip="有多个可用节点时，系统按权重随机挑选。数字越大，被选中的机会越多；填 0 表示尽量不选。" hint="0 到 1000" :error="errors.priority"><input v-bind="f" v-model.number="form.priority" class="input" type="number" min="0" max="1000" @input="clear('priority')" /></FormField>

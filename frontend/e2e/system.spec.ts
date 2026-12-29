@@ -7,6 +7,7 @@ test('节点：改权重，其他信息只能看', async ({ page, request }) => 
   await expect(page.getByRole('row').filter({ hasText: '主节点' }).getByRole('link', { name: '编辑' })).toHaveCount(0)
   await row.getByRole('link', { name: '编辑' }).click()
   await expect(page.getByLabel('主机地址')).toHaveAttribute('readonly')
+  await expect(page.getByLabel('主机 ID')).toHaveValue(/^[0-9a-z-]{8,64}$/i)
   const weight = page.getByRole('spinbutton', { name: '权重' })
   const before = await weight.inputValue()
   await weight.fill('2000')
@@ -16,6 +17,30 @@ test('节点：改权重，其他信息只能看', async ({ page, request }) => 
   await page.getByRole('button', { name: '保存节点' }).click()
   await expect(row).toContainText('77')
   await call(request, 'put', 'nodes/item?name=worker2', { priority: Number(before) })
+})
+
+test('节点列表显示主机 ID、在线时间和任务数', async ({ page, request }) => {
+  type Node = { name: string; type: string; machineId: string; startTime: string; tasks: number }
+  const tasksOf = async (name: string) => (await call<Node[]>(request, 'get', 'nodes')).find((x) => x.name === name)!
+  const before = (await tasksOf('worker1')).tasks
+  const { id } = await call<{ id: string }>(request, 'post', 'tasks', taskForm({ title: unique('算数'), url: `${TARGET}/ok`, workers: ['worker1'] }))
+  try {
+    const node = await tasksOf('worker1')
+    expect(node.tasks).toBe(before + 1)
+    await page.goto('/nodes')
+    await expect(page.getByRole('columnheader', { name: '任务数' })).toBeVisible()
+    const cell = async (row: string, column: string) => {
+      const at = (await page.getByRole('columnheader').allTextContents()).indexOf(column)
+      return page.getByRole('row').filter({ hasText: row }).locator('th, td').nth(at)
+    }
+    await expect(await cell('worker1', '任务数')).toHaveText(String(before + 1))
+    await expect(await cell('worker1', '主机 ID')).toHaveText(node.machineId.slice(0, 12))
+    for (const row of ['worker1', 'worker2', '主节点']) await expect(await cell(row, '在线时间')).toHaveText(/分钟|小时|天/)
+    await expect(await cell('主节点', '任务数')).toHaveText('-')
+    await expect(page.getByRole('columnheader', { name: '主机名' })).toHaveCount(0)
+    await page.getByLabel('查找').fill(node.machineId)
+    await expect(page.getByRole('row').filter({ hasText: 'worker1' })).toBeVisible()
+  } finally { await removeTask(request, id) }
 })
 
 test('节点：运行中的不能删除，下线的可以', async ({ page, request }) => {
@@ -28,7 +53,7 @@ test('节点：运行中的不能删除，下线的可以', async ({ page, reque
   await page.route('**/console-api/nodes', async (route) => {
     const response = await route.fetch()
     const body = await response.json()
-    const gone = { ...body.data.find((x: { name: string }) => x.name === 'worker1'), name: 'gone-1', status: 0, enabled: true, busy: 0 }
+    const gone = { ...body.data.find((x: { name: string }) => x.name === 'worker1'), name: 'gone-1', status: 0, enabled: true, busy: 0, startTime: null }
     await route.fulfill({ json: { ...body, data: [...body.data, gone] } })
   })
   await page.reload()

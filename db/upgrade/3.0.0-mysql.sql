@@ -5,7 +5,9 @@ ALTER TABLE servernodes
     ADD COLUMN desiredstate int NOT NULL DEFAULT 2,
     ADD COLUMN instanceid varchar(32) CHARACTER SET utf8mb4 NULL,
     ADD COLUMN heartbeatseq bigint NOT NULL DEFAULT 0,
-    ADD COLUMN leaseseconds int NOT NULL DEFAULT 30;
+    ADD COLUMN leaseseconds int NOT NULL DEFAULT 30,
+    ADD COLUMN machineid varchar(64) CHARACTER SET utf8mb4 NULL,
+    ADD COLUMN starttime datetime(6) NULL;
 
 ALTER TABLE schedules ADD COLUMN generation bigint NOT NULL DEFAULT 0;
 

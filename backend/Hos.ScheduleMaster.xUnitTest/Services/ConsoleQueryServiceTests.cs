@@ -147,6 +147,19 @@ namespace Hos.ScheduleMaster.xUnitTest.Services
         }
 
         [Fact]
+        public void QueryTaskCounts_CountsStartedTasksOfEachNode()
+        {
+            AddTask("both", ScheduleStatus.Running, null, 0, "w1", "w2");
+            AddTask("paused", ScheduleStatus.Paused, null, 0, "w1");
+            AddTask("stopped", ScheduleStatus.Stop, null, 0, "w1");
+            AddTask("deleted", ScheduleStatus.Deleted, null, 0, "w3");
+            //Delayed tasks use the same table
+            _m.Database.Seed(new ScheduleExecutorEntity { ScheduleId = Guid.NewGuid(), WorkerName = "w1" });
+
+            Assert.Equal(new Dictionary<string, int> { ["w1"] = 2, ["w2"] = 1 }, _m.Queries.QueryTaskCounts().OrderBy(x => x.Key).ToDictionary());
+        }
+
+        [Fact]
         public void QueryMissed_HasTheLastTimeOfEachTask()
         {
             var now = DateTime.Now;

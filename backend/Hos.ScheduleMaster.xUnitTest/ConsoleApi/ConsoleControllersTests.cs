@@ -359,6 +359,24 @@ namespace Hos.ScheduleMaster.xUnitTest.ConsoleApi
         }
 
         [Fact]
+        public void Nodes_ShowSinceWhenTheyRunAndTheirTasks()
+        {
+            var start = new DateTime(2026, 12, 1, 8, 0, 0);
+            _m.AddWorker("w1");
+            _m.AddWorker("w2", status: 0);
+            _m.Database.Query(db => { foreach (var x in db.ServerNodes) { x.StartTime = start; x.MachineId = "abc123"; } return db.SaveChanges(); });
+            var task = MasterServices.NewSchedule("t");
+            task.Status = (int)ScheduleStatus.Running;
+            _m.Database.Seed(task, new ScheduleExecutorEntity { ScheduleId = task.Id, WorkerName = "w1" });
+
+            var list = Read(Nodes().List()).GetProperty("data").EnumerateArray().ToDictionary(x => x.GetProperty("name").GetString());
+
+            Assert.Equal(("2026-12-01 08:00:00", 1, "abc123"), (list["w1"].GetProperty("startTime").GetString(), list["w1"].GetProperty("tasks").GetInt32(), list["w1"].GetProperty("machineId").GetString()));
+            //One that is offline does not run any more
+            Assert.Equal((JsonValueKind.Null, 0), (list["w2"].GetProperty("startTime").ValueKind, list["w2"].GetProperty("tasks").GetInt32()));
+        }
+
+        [Fact]
         public void Nodes_DoNotShowTheSecret()
         {
             _m.AddWorker("w1", secret: "top-secret");
