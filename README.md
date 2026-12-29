@@ -1,114 +1,357 @@
+<div align="center">
 
-![schedulemaster](https://i.loli.net/2020/11/23/o34pijrvENnexkl.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="frontend/src/assets/logo-white.png">
+  <img src="docs/images/logo.png" alt="ScheduleMaster" height="72">
+</picture>
+
+**A distributed job scheduler for .NET, with a web console, HTTP and plugin tasks, and delayed callbacks.**
+
+[![CI](https://github.com/hey-hoho/ScheduleMasterCore/actions/workflows/dotnet-core.yml/badge.svg)](https://github.com/hey-hoho/ScheduleMasterCore/actions/workflows/dotnet-core.yml)
+[![NuGet](https://img.shields.io/nuget/v/ScheduleMaster)](https://www.nuget.org/packages/ScheduleMaster)
+[![Downloads](https://img.shields.io/nuget/dt/ScheduleMaster)](https://www.nuget.org/packages/ScheduleMaster)
+[![License](https://img.shields.io/github/license/hey-hoho/ScheduleMasterCore)](LICENSE)
+[![Stars](https://img.shields.io/github/stars/hey-hoho/ScheduleMasterCore)](https://github.com/hey-hoho/ScheduleMasterCore/stargazers)
 
 English | [简体中文](README_CN.md)
 
-See the [changelog](CHANGELOG.md) for what changed in each version.
+[Quick start](#quick-start) · [Documentation](#documentation) · [Changelog](CHANGELOG.md) · [Report an issue](https://github.com/hey-hoho/ScheduleMasterCore/issues)
 
-ScheduleMaster is an open-source distributed job scheduling system. It is built on .NET 10 and runs cross-platform on multiple nodes.
+</div>
 
+![Dashboard](docs/images/dashboard.png)
 
-[![Build Status](https://dev.azure.com/591310381/ScheduleMasterCore/_apis/build/status/ScheduleMasterCore?branchName=master)](https://dev.azure.com/591310381/ScheduleMasterCore/_build/latest?definitionId=4&branchName=master)
-![Nuget](https://img.shields.io/nuget/dt/ScheduleMaster)
-![GitHub last commit](https://img.shields.io/github/last-commit/hey-hoho/ScheduleMasterCore)
-![.NET Core](https://github.com/hey-hoho/ScheduleMasterCore/workflows/.NET%20Core/badge.svg)
+## What is ScheduleMaster?
 
+ScheduleMaster runs your scheduled work on one or many machines and shows you what happened to every run. You manage tasks in a web console or through a REST API; a **master** keeps track of them, and **workers** run them on time.
+
+A task can be:
+
+- **An HTTP call** to any service, in any language, on a cron schedule or once.
+- **A .NET plugin**: a class that you upload as a zip package and that runs inside the worker.
+- **A delayed task**: a callback at a given moment, such as cancelling an order that was not paid within 30 minutes.
+
+All it needs is .NET 10 and a database that you probably have already: MySQL, SQL Server, PostgreSQL or Oracle.
 
 ## Features
-- [x] Simple web UI;
-- [x] Dynamic task management: create, start, stop, pause, resume, delete and more;
-- [x] High availability, cross-platform multi-node deployment;
-- [x] Data safety: a task is never scheduled by several instances at once;
-- [x] Automatic recovery from node failures: a worker that crashed, restarted or lost the network joins again and loads its tasks by itself, and leftover task locks are released;
-- [x] Custom parameters;
-- [x] Task plugins are written on .NET 10 by referencing the `ScheduleMaster` NuGet package;
-- [x] Custom configuration files with hot reload;
-- [x] Task keepers get email alerts when a run fails;
-- [x] Task dependencies: automatic triggering and shared task results;
-- [x] Plugin-based development with isolated task environments; updated packages are picked up without restarting the worker;
-- [x] Visual cron expression builder with a preview of the next run times;
-- [x] End-to-end logging, so every run can be traced;
-- [x] System logs and run records can be cleaned automatically after a retention period;
-- [x] User access control;
-- [x] Open REST API for seamless integration with business systems;
-- [x] Scheduling reports and statistics;
-- [ ] Task groups;
-- [ ] Reusable, separate schedules;
-- [x] Run on specified nodes;
-- [x] HTTP tasks;
-- [x] Delayed tasks;
-- [ ] Task monitoring;
-- [ ] Resource monitoring;
-- [x] Configurable HTTP task request timeout, and retry count and interval for failed delayed-task callbacks;
-- [ ] Automatic retry of failed task runs;
-- [ ] Redis cache;
-- [x] Multiple databases: MySQL, SQL Server, PostgreSQL, Oracle;
-- [ ] Finer-grained user permissions;
-- [ ] Richer reports and statistics;
 
-<br />
+**Scheduling**
 
-## Tech stack
-ASP.NET Core 10, Entity Framework Core 10, MySQL/SQL Server/PostgreSQL/Oracle, Quartz.NET, Vue 3, TypeScript, Vite
+- Cron and one-time tasks, with a cron builder that previews the next run times
+- Start, stop, pause, resume, edit or run a task at any time
+- Task dependencies: a finished task triggers the next ones and passes on its result
+- Delayed tasks with configurable retries, stored in the database so that they survive restarts
 
-<br />
+**Reliability**
+
+- A lock makes sure that each planned run of a task happens on only one worker; it lives in the database or in Redis
+- Workers register themselves and send heartbeats. After a crash, a restart or a network failure they rejoin and load their tasks again
+- Runs that could not start in time are recorded as missed, with the reason
+- Email alerts to the keepers of a task when a run fails
+
+**Operations**
+
+- A web console for desktop and phone, with a dashboard, statistics, and the log and result of every run
+- Automatic cleanup of old logs and run records
+- Health endpoint for readiness probes, Docker images and a Docker Compose file
+- Runs on Windows and Linux
+
+**Development**
+
+- Plugins need a single NuGet package and one method, and each task loads its code in its own `AssemblyLoadContext`
+- New plugin versions are picked up without restarting the worker
+- Custom parameters, and configuration files that reload when they change
+- A REST API to create and control tasks from your own systems
 
 ## Architecture
-![architecture.png](https://i.loli.net/2020/11/23/z2Tglw4EBxNhp3I.png)
 
+```mermaid
+flowchart LR
+    browser([Web console]) --> master
+    systems([Your systems]) -- REST API --> master
+    subgraph cluster [ScheduleMaster]
+        master[Master]
+        worker1[Worker 1]
+        worker2[Worker 2]
+        workern[Worker N]
+        master -- HTTP --> worker1 & worker2 & workern
+    end
+    master --> db[(Database)]
+    worker1 & worker2 & workern --> db
+    worker1 & worker2 & workern -. optional locks .-> redis[(Redis)]
+    worker1 & worker2 & workern -- run --> tasks([HTTP services and plugins])
+```
 
-## Getting started
+| Part | Role |
+| --- | --- |
+| **Master** | Web console and REST API. Manages tasks, nodes and users, and stores the plugin packages |
+| **Worker** | Schedules and runs the tasks that are assigned to it. Add as many as you need |
+| **Database** | Tasks, nodes, logs and run records. The master and all workers use the same one |
+| **Redis** | Optional. Holds the task locks instead of the database |
 
-> Prerequisites: `Visual Studio 2026` (or another IDE that supports .NET 10), `.NET 10 SDK`, `Node.js 22+` (publishing the master builds its web pages), and one database: `MySQL 8.0+`, `SQL Server`, `PostgreSQL` or `Oracle 19c+`; `Linux (optional)`, `Docker (optional)`.
+Built with ASP.NET Core 10, Entity Framework Core 10, Quartz.NET, Vue 3 and TypeScript.
 
-The steps below use MySQL as the database and start the system **with configuration files**. See the documentation for the other ways.
+## Quick start
 
-The source code has three parts: `backend/` holds the .NET solution (master, worker, plugin base and tests), `frontend/` the web console, and `db/` the SQL scripts.
-
-Download the source code, open `backend/ScheduleMasterCore.sln` in Visual Studio and build it.
-
-Open `appsettings.json` in the root of the Hos.ScheduleMaster.Web project. First configure the database in the `DbConnector` section: `Provider` is the database type (`mysql`, `sqlserver`, `postgresql`, `oracle`) and `ConnectionString` the connection string (the comment in the file has an example for each database); for Oracle, also set `Version` to the database's major version (such as `19`, `21`, `23`). Then, in the `NodeSetting` section, set `IP` to the IP address the master will be deployed on (the master port is 30000 and does not need to change). Right-click the project, choose Publish... and publish it to a local folder.
-
-Open `appsettings.json` in the root of the Hos.ScheduleMaster.QuartzHost project. Configure `DbConnector` here too, then, in the `NodeSetting` section, set the worker name `IdentityName`, set `IP` to the IP address it will be deployed on and `Port` to the port it listens on (30001 recommended). Right-click the project, choose Publish... and publish it to a local folder. To add more workers, configure `IdentityName`, `IP` and `Port` the same way, or override them with the startup arguments below. A worker registers itself in the database when it starts, and it then shows up in the master. If it crashes or loses the database, the master shows it as offline after about 30 seconds (`NodeLease:LeaseSeconds`), and it comes back by itself when the problem is gone.
-
-When a task runs on several workers, they take a lock so that each run happens on only one of them. The `LockSetting` section of the worker's `appsettings.json` chooses where the lock lives: `Provider` is `default` (lock rows in the database) or `redis`. For Redis, set `Redis:ConnectionString` (such as `localhost:6379` or `redis:6379,password=xxx`); `Redis:ExpirySeconds` (30 by default) is how long a lock lasts without renewal: a running task keeps renewing it, and the locks of a worker that crashes expire after that time. Every worker of a master must use the same provider. If Redis cannot be reached, no worker runs the task, and a warning is written to the task's log.
-
-> Quick publish tip: on Windows, run `publish.ps1` in PowerShell to publish to `d:/sm-publish`; on Linux, run `sh publish.sh` to publish to `/home/sm-publish`.
-
-Any other way of publishing works too. The example below runs 2 worker nodes:
-
-### Run on Windows
-* In the master's publish folder, run `dotnet Hos.ScheduleMaster.Web.dll`. **On first start it creates the database tables and seed data automatically.** Open the IP and port in a browser (initial user name `admin`, password `111111`; you have to change the password after the first login).
-* In the worker's publish folder, run `dotnet Hos.ScheduleMaster.QuartzHost.dll --urls http://*:30001`. Opening the IP and port in a browser shows its home page with the state of the worker and how many tasks it is running.
-* Make a copy of the worker's publish folder (each worker needs its own folder, because task packages are extracted to its `wwwroot/plugins`), and in the copy run `dotnet Hos.ScheduleMaster.QuartzHost.dll --urls http://*:30002 --identity=worker2 --port=30002` to start a second worker.
-* Log in to the master; the **节点管理** (Nodes) menu shows the status of each node. The web UI is in Chinese.
-
-### Run on Linux
-> Make sure the `.NET 10` (ASP.NET Core) runtime is installed first.
-
-Copy the published files to Linux; the steps are the same as on Windows.
-
-### Quick start with Docker Compose
-`docker-compose.yml` in the repository root builds the images from source and starts MySQL, a master and a worker. The worker registers itself with the master, so no other setup is needed:
+With [Docker Compose](https://docs.docker.com/compose/) you get MySQL, a master and a worker with one command. The images are built from the source, so the first start takes a few minutes.
 
 ```shell
+git clone https://github.com/hey-hoho/ScheduleMasterCore.git
+cd ScheduleMasterCore
 docker compose up -d --build
 ```
 
-Then open http://localhost:30000 and sign in as `admin` with the password `111111`, which you have to change first; the node list shows the master and `worker1`, and you can create a task with the bundled `Hos.ScheduleMaster.Demo` package. Set `MYSQL_ROOT_PASSWORD` or `MASTER_PORT` in a `.env` file to change the database password or the console port. `docker compose down` stops everything; add `-v` to delete the database and packages too.
+1. Open <http://localhost:30000> and sign in as `admin` with the password `111111`. You have to choose a new password first. The console is in Chinese.
+2. Open **节点管理** (Nodes): the master and `worker1` should be online.
+3. Open **任务列表** (Tasks) and create your first task, for example an HTTP task that calls one of your services.
 
-To add another worker, copy the `worker` service with a different `NodeSetting__IdentityName` and `NodeSetting__IP` (its service name).
+Set `MYSQL_ROOT_PASSWORD` or `MASTER_PORT` in a `.env` file to change the database password or the port of the console. `docker compose down` stops everything; with `-v` it also **deletes the database and the packages**.
 
-### Run in Docker
-> Inside a container, `localhost` is the container itself, not the host. Use the host's IP for the database in the connection string (with Docker Desktop, `host.docker.internal` also works). Change `appsettings.json` before publishing, or override it at run time with an environment variable such as `-e "DbConnector__ConnectionString=..."`.
+To add a worker, copy the `worker` service in `docker-compose.yml` and give it its own name in `NodeSetting__IdentityName` and `NodeSetting__IP`.
 
-* In the master's publish folder, run `docker build -t ms_master .` to build the master image, then `docker run -d -p 30000:30000 --name="mymaster" ms_master` to start the container.
-* In the worker's publish folder, run `docker build -t ms_worker .` to build the worker image, then `docker run -d -p 30001:8080 --name="myworker1" ms_worker --identity=docker-worker1 --ip=<your host IP> --port=30001` to start worker1 (in .NET 10 containers the app listens on port 8080 by default).
-* Then run `docker run -d -p 30002:8080 --name="myworker2" ms_worker --identity=docker-worker2 --ip=<your host IP> --port=30002` to start worker2.
-* Run `docker ps` to check the containers. If one does not start, check its log.
+## Usage
 
-### Developing the web console
-The console is a Vue 3 application in `frontend/` that talks to the master through `/console-api`. Publishing the master runs `npm ci` and `npm run build` there and puts the result into the master's `wwwroot`, so one process serves both. A master started from Visual Studio or with `dotnet run` has no pages of its own; use the development server with it:
+### Write a plugin task
+
+Add the package to a .NET 10 class library:
+
+```shell
+dotnet add package ScheduleMaster
+```
+
+Inherit from `TaskBase` and implement `Run`:
+
+```csharp
+using Hos.ScheduleMaster.Base;
+
+namespace MyCompany.Jobs;
+
+public class DailyReport : TaskBase
+{
+    public override void Run(TaskContext context)
+    {
+        var region = context.GetArgument<string>("region");
+        context.WriteLog($"Creating the report for {region}");
+
+        // Available to the next task as context.PreviousResult
+        context.Result = new { region, rows = 42 };
+    }
+}
+```
+
+Build it and zip the output **without** `Hos.ScheduleMaster.Base.dll`. The zip must have the name of the assembly, here `MyCompany.Jobs.zip`. Then upload it when you create the task in the console. [`Hos.ScheduleMaster.Demo`](backend/Hos.ScheduleMaster.Demo) has more examples: parameters, configuration files, dependencies, cancellation and dependency injection.
+
+### Create a task through the API
+
+Every request carries a user name and a secret, which is `md5(user + md5(password) + user)` in lower case. This creates a delayed task that calls your service after 30 minutes:
+
+```bash
+USER_NAME=api-user
+PASSWORD=your-password
+md5() { printf %s "$1" | md5sum | cut -d' ' -f1; }
+
+curl http://localhost:30000/api/DelayTask/Create \
+  -H "ms_auth_user: $USER_NAME" \
+  -H "ms_auth_secret: $(md5 "$USER_NAME$(md5 "$PASSWORD")$USER_NAME")" \
+  --data-urlencode "SourceApp=shop" \
+  --data-urlencode "Topic=cancel-unpaid-order" \
+  --data-urlencode "ContentKey=SO-10001" \
+  --data-urlencode "DelayTimeSpan=1800" \
+  --data-urlencode "DelayAbsoluteTime=$(date -d '+30 minutes' '+%Y-%m-%d %H:%M:%S')" \
+  --data-urlencode "NotifyUrl=http://shop.example.com/orders/cancel" \
+  --data-urlencode "NotifyDataType=application/json" \
+  --data-urlencode 'NotifyBody={"orderNo":"SO-10001"}' \
+  --data-urlencode "Executors=worker1"
+```
+
+A callback can arrive more than once, for example after a retry, so your endpoint has to be idempotent. The [API guide](docs/2-使用API接入任务.md) (Chinese) describes all fields and how to create the other kinds of tasks.
+
+## Deployment
+
+### Requirements
+
+| | Version |
+| --- | --- |
+| To run | ASP.NET Core Runtime 10 |
+| To build | .NET SDK 10, and Node.js 22 or later for the web console |
+| Database (one of them) | MySQL 8.0+, SQL Server, PostgreSQL, Oracle 19c+ |
+| Optional | Redis, Docker |
+
+### Publish and run
+
+1. Publish both programs. `publish.ps1` (Windows, to `d:/sm-publish`) and `publish.sh` (Linux, to `/home/sm-publish`) do the same.
+
+   ```shell
+   dotnet publish backend/Hos.ScheduleMaster.Web -c Release -o publish/master
+   dotnet publish backend/Hos.ScheduleMaster.QuartzHost -c Release -o publish/worker1
+   ```
+
+2. Edit `appsettings.json` in both folders. Set `DbConnector` to the same database, and `NodeSetting:IP` and `NodeSetting:Port` to the address at which the other nodes reach this one.
+
+3. Start the master. **The first start creates the tables and the `admin` user.**
+
+   ```shell
+   cd publish/master
+   dotnet Hos.ScheduleMaster.Web.dll
+   ```
+
+4. Start the worker. It registers itself and appears in the console.
+
+   ```shell
+   cd publish/worker1
+   dotnet Hos.ScheduleMaster.QuartzHost.dll --urls http://*:30001
+   ```
+
+For another worker, copy the folder, because each worker extracts packages into its own `wwwroot/plugins`, and start it under a different name:
+
+```shell
+dotnet Hos.ScheduleMaster.QuartzHost.dll --urls http://*:30002 --identity=worker2 --port=30002
+```
+
+<details>
+<summary><b>Run the published programs in Docker</b></summary>
+
+Inside a container, `localhost` is the container itself. Use the IP of the host in the connection string; with Docker Desktop, `host.docker.internal` works too.
+
+```shell
+# In the publish folder of the master
+docker build -t ms_master .
+docker run -d -p 30000:30000 --name mymaster ms_master --ip=<host IP>
+
+# In the publish folder of the worker; the program listens on port 8080 in the container
+docker build -t ms_worker .
+docker run -d -p 30001:8080 --name myworker1 ms_worker --identity=docker-worker1 --ip=<host IP> --port=30001
+docker run -d -p 30002:8080 --name myworker2 ms_worker --identity=docker-worker2 --ip=<host IP> --port=30002
+```
+
+A worker that is stopped waits for its running tasks, but Docker kills it after 10 seconds. Allow more time with `docker stop -t <seconds>`.
+
+</details>
+
+### Before you go to production
+
+- Put a reverse proxy with HTTPS in front of the master. API secrets and passwords would otherwise travel in plain text.
+- Let only the master reach the workers, and only the nodes reach the database and Redis.
+- Create a separate user for each system that calls the API. All users have the same rights in the console.
+- Keep the clocks of all servers in sync.
+- Use `/health/ready` of the worker as its readiness probe, and give workers fixed names, for example with a Kubernetes StatefulSet.
+
+## Configuration
+
+Settings are read from `appsettings.json`. Environment variables override them, with two underscores between the levels, such as `DbConnector__ConnectionString`.
+
+| Setting | Default | Description |
+| --- | --- | --- |
+| `DbConnector:Provider` | `mysql` | `mysql`, `sqlserver`, `postgresql` or `oracle` |
+| `DbConnector:ConnectionString` | | Connection string. The comments in the file have an example for each database |
+| `DbConnector:Version` | | Only for Oracle: the major version, `19`, `21` or `23` |
+| `AppSettings:AdminDefaultPwd` | `111111` | Master: the password that a user gets when it is reset |
+| `NodeSetting:MaxConcurrency` | `20` | Worker: how many tasks run at the same time |
+| `NodeSetting:MaxLateSeconds` | `60` | Worker: how long a planned run may wait for a free thread before it is recorded as missed |
+| `NodeSetting:MaxDelayedCallbacks` | `100` | Worker: how many delayed callbacks run at the same time |
+| `NodeLease:LeaseSeconds` | `30` | Worker: how long after its last heartbeat it counts as offline |
+| `LockSetting:Provider` | `default` | Worker: `default` keeps the task locks in the database, `redis` in Redis. All workers must use the same |
+| `LockSetting:Redis:ConnectionString` | `localhost:6379` | Worker: Redis address, such as `redis:6379,password=xxx` |
+| `LockSetting:Redis:ExpirySeconds` | `30` | Worker: how long the lock of a crashed worker stays. Running tasks renew theirs |
+
+If the workers use Redis and cannot reach it, they do not run the tasks and write a warning to the task log.
+
+<details>
+<summary><b>Command line arguments</b></summary>
+
+These override `NodeSetting`, so that one build or image can start several nodes:
+
+| Argument | Description |
+| --- | --- |
+| `--identity=<name>` | Name of the node, different for every node |
+| `--ip=<address>` | Address at which the other nodes reach this one |
+| `--port=<port>` | Port at which the other nodes reach this one; for a container, the port on the host |
+| `--protocol=http` | Protocol |
+| `--priority=<number>` | Initial weight of a worker. Change it in the console once the worker is registered |
+| `--maxc=<number>` | `MaxConcurrency` of a worker |
+| `--autor=false` | A new worker stays idle until it is enabled in the console. `SMCORE_AUTOR=false` in the environment does the same |
+
+The .NET argument `--urls` sets the address on which a worker listens.
+
+</details>
+
+Mail server, log retention, retries and timeouts are set in the console under **系统设置** (Settings).
+
+## Performance
+
+Measured with MySQL and all programs on one machine (Core Ultra 9 185H, 32 GB):
+
+| Load | Workers | Lost runs | p99 delay |
+| --- | --: | --: | --: |
+| 400 scheduled HTTP runs per second | 1 | 0 | 1.0 s |
+| 500 scheduled HTTP runs per second | 2 | 0 | 0.9 s |
+| 200 delayed callbacks per second | 1 | 0 | 1.0 s |
+| 300 delayed callbacks per second | 2 | 0 | 1.5 s |
+| 100 scheduled + 50 delayed per second, for 10 minutes | 2 | 0 | 0.3 s / 1.0 s |
+
+Your results depend on the hardware, the database and how long the tasks take. See the [report](docs/4-压力测试报告.md) (Chinese) for the details and use the [load test tool](loadtest/README.md) to measure your own setup.
+
+## Upgrading
+
+> [!IMPORTANT]
+> Version 3.0 changes the database and does not work with older workers. Back up the database, stop the master and **all** workers, run the script for your database in [`db/upgrade/`](db/upgrade), and then start the new version everywhere.
+
+Read the [upgrade notes](CHANGELOG.md) first. Plugins that reference the `ScheduleMaster` package have to move to .NET 10.
+
+## Screenshots
+
+<details>
+<summary><b>Show the console</b></summary>
+
+| | |
+| --- | --- |
+| ![Tasks](docs/images/tasks.png)<br>Tasks | ![Creating a task](docs/images/task-form.png)<br>Creating a task |
+| ![Run log of a task](docs/images/task-log.png)<br>Run log of a task | ![Delayed tasks](docs/images/delayed.png)<br>Delayed tasks |
+| ![Nodes](docs/images/nodes.png)<br>Nodes | ![Dashboard](docs/images/dashboard.png)<br>Dashboard |
+
+</details>
+
+## Documentation
+
+The guides are in Chinese. There is also a [wiki](https://github.com/hey-hoho/ScheduleMasterCore/wiki), and the author writes about the project in a [blog](https://www.cnblogs.com/hohoa/category/1628282.html).
+
+| Topic | Guides |
+| --- | --- |
+| Deployment | [Overview](docs/1-部署方式介绍.md) · [Configuration files](docs/1-配置文件启动.md) · [Command line arguments](docs/1-动态参数启动.md) |
+| Usage | [Writing plugins](docs/2-编写业务代码.md) · [REST API](docs/2-使用API接入任务.md) · [Delayed tasks](docs/2-延时任务.md) · [Settings](docs/2-参数配置.md) |
+| Internals | [Node registration](docs/3-节点注册流程.md) · [Node life cycle](docs/3-节点生命周期设计.md) |
+| Performance | [Test plan](docs/4-压力测试方案.md) · [Report](docs/4-压力测试报告.md) |
+
+## Roadmap
+
+- [ ] Automatic retry of failed runs
+- [ ] Task groups
+- [ ] Schedules that several tasks share
+- [ ] Task and resource monitoring
+- [ ] Finer-grained user permissions
+- [ ] Richer reports and statistics
+- [ ] Redis cache
+
+Ideas and votes are welcome in the [issues](https://github.com/hey-hoho/ScheduleMasterCore/issues).
+
+## Development
+
+```text
+backend/    .NET solution: master, worker, plugin base, demo plugins and unit tests
+frontend/   Web console (Vue 3) and its end-to-end tests
+db/         SQL scripts
+docs/       Guides
+loadtest/   Load test tool
+```
+
+Build and test the backend:
+
+```shell
+dotnet build backend/ScheduleMasterCore.sln
+dotnet test backend/Hos.ScheduleMaster.xUnitTest
+```
+
+A master that is started with `dotnet run` or from the IDE has no pages of its own. Run the development server of the console next to it and open <http://localhost:5173>:
 
 ```shell
 cd frontend
@@ -116,70 +359,44 @@ npm ci
 npm run dev
 ```
 
-Then open http://localhost:5173. Set the environment variable `SM_MASTER` if the master is not at `http://localhost:30000`.
+Set `SM_MASTER` if the master is not at `http://localhost:30000`. `npm test` runs the unit tests, `npm run build` checks the types and builds the pages, and `npm run e2e` runs the [end-to-end tests](frontend/e2e/README.md).
 
-* `npm test` runs the unit tests, and `npm run build` checks the types and builds the pages into `frontend/dist`.
-* `npm run e2e` runs the end-to-end tests against a running master and two workers; see [frontend/e2e/README.md](frontend/e2e/README.md).
-* To publish the master on a machine without Node.js, build `frontend/dist` elsewhere, copy it over and add `-p:BuildFrontend=false` to `dotnet publish`.
-* To serve the pages from another web server such as nginx, serve `frontend/dist` with `index.html` as the fallback, and forward `/console-api`, `/api` and `/static` to the master.
+<details>
+<summary><b>Build or host the console separately</b></summary>
 
-### Startup arguments
-The master and workers accept these arguments, which override `NodeSetting` in `appsettings.json`:
+Publishing the master builds the console and puts it into `wwwroot`.
 
-| Argument | Description |
-| --- | --- |
-| `--identity=<name>` | Node name (`IdentityName`), different for every worker |
-| `--ip=<address>` | Address other nodes use to reach this node (`IP`) |
-| `--port=<port>` | Port other nodes use to reach this node (`Port`); in a container, the host port it is mapped to |
-| `--protocol=http` | Protocol (`Protocol`) |
-| `--priority=<number>` | Initial worker weight (`Priority`); once the worker is registered, change it in the console |
-| `--maxc=<number>` | Maximum number of concurrent tasks on a worker (`MaxConcurrency`) |
-| `--autor=false` | A worker that registers for the first time stays idle until an administrator enables it in the console. The environment variable `SMCORE_AUTOR=false` does the same |
+- To publish on a machine without Node.js, build `frontend/dist` elsewhere, copy it over and add `-p:BuildFrontend=false` to `dotnet publish`.
+- To serve the pages from nginx or another web server, serve `frontend/dist` with `index.html` as the fallback, and forward `/console-api`, `/api` and `/static` to the master.
 
-A worker's listening address is set with the .NET `--urls` argument. Any other setting can be overridden with .NET environment variables, for example `DbConnector__Provider` and `DbConnector__ConnectionString`.
+</details>
 
-A planned run that finds no free thread waits for one. If it could not start within `NodeSetting:MaxLateSeconds` (60 by default), it is skipped and shown as missed in the run records, with the reason.
+## Contributing
 
-A worker makes up to 100 callbacks of delayed tasks at the same time. When callbacks are slow, `NodeSetting:MaxDelayedCallbacks` allows more.
+Contributions of every kind are welcome.
 
-<br />
-
-## Screenshots
-![Dashboard](docs/images/dashboard.png)
-
-![Tasks](docs/images/tasks.png)
-
-![Creating a task](docs/images/task-form.png)
-
-![Run log of a task](docs/images/task-log.png)
-
-![Delayed tasks](docs/images/delayed.png)
-
-![Nodes](docs/images/nodes.png)
-
-<br />
-
-## Documentation
-
-- https://github.com/hey-hoho/ScheduleMasterCore/wiki
-
-<br />
+1. For a bug, open an [issue](https://github.com/hey-hoho/ScheduleMasterCore/issues) with the version, the database and the steps to reproduce it. For a larger change, open one before you start, so that we can agree on the approach.
+2. Fork the repository and create a branch.
+3. Add tests for what you change, and make sure that the tests of the backend and the console pass.
+4. Open a pull request against `master` that says what it changes and why.
 
 ## Community
 
-QQ group: 824535095
-
-<br />
-
-## Who uses it
-
-- https://github.com/hey-hoho/ScheduleMasterCore/issues/24
-
-<br />
+- Questions and bugs: [GitHub issues](https://github.com/hey-hoho/ScheduleMasterCore/issues)
+- QQ group: 824535095
+- Do you use ScheduleMaster? Tell us in [issue 24](https://github.com/hey-hoho/ScheduleMasterCore/issues/24).
 
 ## Sponsor
 
-Any amount is welcome; please leave a note with your donation~
+If ScheduleMaster helps you, you can support its development with any amount. Please leave a note with your donation.
 
-![wechat.png](https://i.loli.net/2020/11/23/sfiVUxcbzX3CvO1.png)
-![alipay.png](https://i.loli.net/2020/11/23/3Lzrm6QURgnJVsA.png)
+<details>
+<summary><b>WeChat and Alipay</b></summary>
+
+<img src="https://i.loli.net/2020/11/23/sfiVUxcbzX3CvO1.png" alt="WeChat" height="260"> <img src="https://i.loli.net/2020/11/23/3Lzrm6QURgnJVsA.png" alt="Alipay" height="260">
+
+</details>
+
+## License
+
+ScheduleMaster is released under the [Apache License 2.0](LICENSE).
