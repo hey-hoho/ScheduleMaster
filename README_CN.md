@@ -7,15 +7,15 @@
 
 **基于 .NET 的分布式任务调度系统，自带 Web 控制台，支持 HTTP 任务、插件任务和延时回调。**
 
-[![CI](https://github.com/hey-hoho/ScheduleMasterCore/actions/workflows/dotnet-core.yml/badge.svg)](https://github.com/hey-hoho/ScheduleMasterCore/actions/workflows/dotnet-core.yml)
+[![CI](https://github.com/hey-hoho/ScheduleMaster/actions/workflows/dotnet-core.yml/badge.svg)](https://github.com/hey-hoho/ScheduleMaster/actions/workflows/dotnet-core.yml)
 [![NuGet](https://img.shields.io/nuget/v/ScheduleMaster)](https://www.nuget.org/packages/ScheduleMaster)
 [![Downloads](https://img.shields.io/nuget/dt/ScheduleMaster)](https://www.nuget.org/packages/ScheduleMaster)
-[![License](https://img.shields.io/github/license/hey-hoho/ScheduleMasterCore)](LICENSE)
-[![Stars](https://img.shields.io/github/stars/hey-hoho/ScheduleMasterCore)](https://github.com/hey-hoho/ScheduleMasterCore/stargazers)
+[![License](https://img.shields.io/github/license/hey-hoho/ScheduleMaster)](LICENSE)
+[![Stars](https://img.shields.io/github/stars/hey-hoho/ScheduleMaster)](https://github.com/hey-hoho/ScheduleMaster/stargazers)
 
 [English](README.md) | 简体中文
 
-[快速开始](#快速开始) · [文档](#文档) · [更新日志](CHANGELOG_CN.md) · [反馈问题](https://github.com/hey-hoho/ScheduleMasterCore/issues)
+[快速开始](#快速开始) · [文档](#文档) · [更新日志](CHANGELOG_CN.md) · [反馈问题](https://github.com/hey-hoho/ScheduleMaster/issues)
 
 </div>
 
@@ -96,8 +96,8 @@ flowchart LR
 使用 [Docker Compose](https://docs.docker.com/compose/)，一条命令就能启动 MySQL、一个 master 和一个 worker。镜像从源码构建，首次启动需要几分钟。
 
 ```shell
-git clone https://github.com/hey-hoho/ScheduleMasterCore.git
-cd ScheduleMasterCore
+git clone https://github.com/hey-hoho/ScheduleMaster.git
+cd ScheduleMaster
 docker compose up -d --build
 ```
 
@@ -313,7 +313,7 @@ worker 的监听地址用 .NET 的 `--urls` 参数设置。
 
 ## 文档
 
-除了下面的文档，还可以查看 [Wiki](https://github.com/hey-hoho/ScheduleMasterCore/wiki) 和作者的[博客系列文章](https://www.cnblogs.com/hohoa/category/1628282.html)。
+除了下面的文档，还可以查看 [Wiki](https://github.com/hey-hoho/ScheduleMaster/wiki) 和作者的[博客系列文章](https://www.cnblogs.com/hohoa/category/1628282.html)。
 
 | 主题 | 文档 |
 | --- | --- |
@@ -332,7 +332,7 @@ worker 的监听地址用 .NET 的 `--urls` 参数设置。
 - [ ] 更完善的报表统计
 - [ ] 接入 Redis 缓存
 
-欢迎在 [issues](https://github.com/hey-hoho/ScheduleMasterCore/issues) 中提出想法或表达支持。
+欢迎在 [issues](https://github.com/hey-hoho/ScheduleMaster/issues) 中提出想法或表达支持。
 
 ## 参与开发
 
@@ -347,7 +347,7 @@ loadtest/   压测工具
 构建并测试后端：
 
 ```shell
-dotnet build backend/ScheduleMasterCore.sln
+dotnet build backend/ScheduleMaster.sln
 dotnet test backend/Hos.ScheduleMaster.xUnitTest
 ```
 
@@ -375,16 +375,16 @@ npm run dev
 
 欢迎任何形式的贡献。
 
-1. 发现问题时，请提交 [issue](https://github.com/hey-hoho/ScheduleMasterCore/issues)，写明版本、数据库和重现步骤。较大的改动请先提 issue 讨论方案，再开始编写。
+1. 发现问题时，请提交 [issue](https://github.com/hey-hoho/ScheduleMaster/issues)，写明版本、数据库和重现步骤。较大的改动请先提 issue 讨论方案，再开始编写。
 2. Fork 仓库并创建分支。
 3. 为改动补充测试，并确认后端和控制台的测试都能通过。
 4. 向 `master` 分支提交 pull request，说明改了什么、为什么改。
 
 ## 社区
 
-- 提问和反馈：[GitHub issues](https://github.com/hey-hoho/ScheduleMasterCore/issues)
+- 提问和反馈：[GitHub issues](https://github.com/hey-hoho/ScheduleMaster/issues)
 - QQ 群：824535095
-- 正在使用 ScheduleMaster？欢迎在 [issue 24](https://github.com/hey-hoho/ScheduleMasterCore/issues/24) 中告诉我们。
+- 正在使用 ScheduleMaster？欢迎在 [issue 24](https://github.com/hey-hoho/ScheduleMaster/issues/24) 中告诉我们。
 
 ## 赞赏
 

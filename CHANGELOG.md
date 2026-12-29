@@ -2,7 +2,7 @@
 
 English | [简体中文](CHANGELOG_CN.md)
 
-All notable changes to ScheduleMasterCore are listed here. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+All notable changes to ScheduleMaster are listed here. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [3.0.0] - Unreleased
 
@@ -26,7 +26,8 @@ This release moves the platform to .NET 10, fixes the long-standing package relo
 - `servernodes`, `schedules`, `schedulelocks`, `scheduledelayeds` and `scheduletraces` have new columns, `systemusers` has a new column and a longer one, and there are new indexes. Stop the master and all workers and run the script for your database in `db/upgrade/` before starting 3.0.0; without it the master and workers refuse to start and name the script to run.
 - A planned run that finds no free thread now waits up to 60 seconds instead of 5. A task that takes longer than its interval therefore also falls up to 60 seconds behind instead of 5. Change it with `NodeSetting:MaxLateSeconds` on the worker.
 - Publishing the master needs Node.js 22 or later, because it builds the web console; `-p:BuildFrontend=false` publishes a console that was built elsewhere. Running the published master does not need Node.js.
-- The .NET solution moved from `src/` to `backend/`, and the SQL scripts from `src/db/` to `db/`. `db.sql` and `add_index.sql`, for creating the tables by hand, are now one file for MySQL, `db/ddl.sql`.
+- The repository is now `hey-hoho/ScheduleMaster`, without `Core`. The old address still leads to it.
+- The .NET solution moved from `src/ScheduleMasterCore.sln` to `backend/ScheduleMaster.sln`, and the SQL scripts from `src/db/` to `db/`. `db.sql` and `add_index.sql`, for creating the tables by hand, are now one file for MySQL, `db/ddl.sql`.
 
 ### Added
 
@@ -145,7 +146,7 @@ This release moves the platform to .NET 10, fixes the long-standing package relo
 
 First release: a master to manage assembly tasks and a worker to run them, on MySQL.
 
-[3.0.0]: https://github.com/hey-hoho/ScheduleMasterCore/compare/v2.2...v3.0.0
-[2.2]: https://github.com/hey-hoho/ScheduleMasterCore/compare/v2.1...v2.2
-[2.1]: https://github.com/hey-hoho/ScheduleMasterCore/compare/v1.0...v2.1
-[1.0]: https://github.com/hey-hoho/ScheduleMasterCore/releases/tag/v1.0
+[3.0.0]: https://github.com/hey-hoho/ScheduleMaster/compare/v2.2...v3.0.0
+[2.2]: https://github.com/hey-hoho/ScheduleMaster/compare/v2.1...v2.2
+[2.1]: https://github.com/hey-hoho/ScheduleMaster/compare/v1.0...v2.1
+[1.0]: https://github.com/hey-hoho/ScheduleMaster/releases/tag/v1.0

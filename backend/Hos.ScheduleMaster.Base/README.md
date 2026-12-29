@@ -1,8 +1,8 @@
 # ScheduleMaster
 
-The base library for plugin tasks of [ScheduleMasterCore](https://github.com/hey-hoho/ScheduleMasterCore), a distributed task scheduling platform for .NET. Write a class, upload it in the web console, and the platform runs it on a cron schedule, on several nodes, with logs, alerts and failover.
+The base library for plugin tasks of [ScheduleMaster](https://github.com/hey-hoho/ScheduleMaster), a distributed task scheduling platform for .NET. Write a class, upload it in the web console, and the platform runs it on a cron schedule, on several nodes, with logs, alerts and failover.
 
-[中文说明](https://github.com/hey-hoho/ScheduleMasterCore/blob/master/README_CN.md)
+[中文说明](https://github.com/hey-hoho/ScheduleMaster/blob/master/README_CN.md)
 
 ## Usage
 
@@ -41,10 +41,10 @@ Build it and zip the output **without** `Hos.ScheduleMaster.Base.dll`. The zip m
 
 ## Compatibility
 
-Version 3 works with ScheduleMasterCore 3 and needs .NET 10. For ScheduleMasterCore 2, use version 2.2.0.
+Version 3 works with ScheduleMaster 3 and needs .NET 10. For ScheduleMaster 2, use version 2.2.0.
 
 ## Links
 
-- [Examples](https://github.com/hey-hoho/ScheduleMasterCore/tree/master/backend/Hos.ScheduleMaster.Demo)
-- [Changelog](https://github.com/hey-hoho/ScheduleMasterCore/blob/master/CHANGELOG.md)
-- [Report a problem](https://github.com/hey-hoho/ScheduleMasterCore/issues)
+- [Examples](https://github.com/hey-hoho/ScheduleMaster/tree/master/backend/Hos.ScheduleMaster.Demo)
+- [Changelog](https://github.com/hey-hoho/ScheduleMaster/blob/master/CHANGELOG.md)
+- [Report a problem](https://github.com/hey-hoho/ScheduleMaster/issues)

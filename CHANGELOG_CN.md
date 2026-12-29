@@ -2,7 +2,7 @@
 
 [English](CHANGELOG.md) | 简体中文
 
-本文记录 ScheduleMasterCore 各版本的重要改动，格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。
+本文记录 ScheduleMaster 各版本的重要改动，格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。
 
 ## [3.0.0] - 未发布
 
@@ -26,7 +26,8 @@
 - `servernodes`、`schedules`、`schedulelocks`、`scheduledelayeds` 和 `scheduletraces` 增加了字段，`systemusers` 增加了一个字段并加长了一个字段，另外还有新的索引。启动 3.0.0 之前，请停止 master 和所有 worker，并执行 `db/upgrade/` 中对应数据库的脚本。没有执行时，master 和 worker 会拒绝启动，并提示要执行哪个脚本。
 - 到时间的任务没有空闲线程时，现在最多等 60 秒再运行，原来只等 5 秒。任务运行得比它的间隔还慢时，也会因此落后最多 60 秒，而不是 5 秒。用 worker 的 `NodeSetting:MaxLateSeconds` 修改。
 - 发布 master 需要 Node.js 22 或更高版本，因为发布时会构建 Web 控制台；用 `-p:BuildFrontend=false` 可以发布在别处构建好的控制台。运行已发布的 master 不需要 Node.js。
-- .NET 解决方案从 `src/` 移到了 `backend/`，SQL 脚本从 `src/db/` 移到了 `db/`。手动建表用的 `db.sql` 和 `add_index.sql` 合并为 `db/ddl.sql`，仅用于 MySQL。
+- 仓库改名为 `hey-hoho/ScheduleMaster`，去掉了 `Core`，旧地址会自动跳转。
+- .NET 解决方案从 `src/ScheduleMasterCore.sln` 移到了 `backend/ScheduleMaster.sln`，SQL 脚本从 `src/db/` 移到了 `db/`。手动建表用的 `db.sql` 和 `add_index.sql` 合并为 `db/ddl.sql`，仅用于 MySQL。
 
 ### 新增
 
@@ -145,7 +146,7 @@
 
 第一个版本：用 master 管理程序集任务，用 worker 运行任务，使用 MySQL 数据库。
 
-[3.0.0]: https://github.com/hey-hoho/ScheduleMasterCore/compare/v2.2...v3.0.0
-[2.2]: https://github.com/hey-hoho/ScheduleMasterCore/compare/v2.1...v2.2
-[2.1]: https://github.com/hey-hoho/ScheduleMasterCore/compare/v1.0...v2.1
-[1.0]: https://github.com/hey-hoho/ScheduleMasterCore/releases/tag/v1.0
+[3.0.0]: https://github.com/hey-hoho/ScheduleMaster/compare/v2.2...v3.0.0
+[2.2]: https://github.com/hey-hoho/ScheduleMaster/compare/v2.1...v2.2
+[2.1]: https://github.com/hey-hoho/ScheduleMaster/compare/v1.0...v2.1
+[1.0]: https://github.com/hey-hoho/ScheduleMaster/releases/tag/v1.0

@@ -6,7 +6,7 @@ import { session } from '../lib/session'
 import { now, parts } from '../lib/time'
 import LineIcon from './LineIcon.vue'
 
-const HOME = 'https://github.com/hey-hoho/ScheduleMasterCore'
+const HOME = 'https://github.com/hey-hoho/ScheduleMaster'
 const FEATURES = [
   ['clock', '定时和延时', '按 Cron 规则定时运行，或在一段时间后运行一次。可以请求 HTTP 接口，也可以运行 .NET 程序包。'],
   ['nodes', '多节点高可用', '任务分配到多个节点，同一时刻只由一个节点运行。节点故障恢复后会自动重新加入。'],

@@ -7,15 +7,15 @@
 
 **A distributed job scheduler for .NET, with a web console, HTTP and plugin tasks, and delayed callbacks.**
 
-[![CI](https://github.com/hey-hoho/ScheduleMasterCore/actions/workflows/dotnet-core.yml/badge.svg)](https://github.com/hey-hoho/ScheduleMasterCore/actions/workflows/dotnet-core.yml)
+[![CI](https://github.com/hey-hoho/ScheduleMaster/actions/workflows/dotnet-core.yml/badge.svg)](https://github.com/hey-hoho/ScheduleMaster/actions/workflows/dotnet-core.yml)
 [![NuGet](https://img.shields.io/nuget/v/ScheduleMaster)](https://www.nuget.org/packages/ScheduleMaster)
 [![Downloads](https://img.shields.io/nuget/dt/ScheduleMaster)](https://www.nuget.org/packages/ScheduleMaster)
-[![License](https://img.shields.io/github/license/hey-hoho/ScheduleMasterCore)](LICENSE)
-[![Stars](https://img.shields.io/github/stars/hey-hoho/ScheduleMasterCore)](https://github.com/hey-hoho/ScheduleMasterCore/stargazers)
+[![License](https://img.shields.io/github/license/hey-hoho/ScheduleMaster)](LICENSE)
+[![Stars](https://img.shields.io/github/stars/hey-hoho/ScheduleMaster)](https://github.com/hey-hoho/ScheduleMaster/stargazers)
 
 English | [简体中文](README_CN.md)
 
-[Quick start](#quick-start) · [Documentation](#documentation) · [Changelog](CHANGELOG.md) · [Report an issue](https://github.com/hey-hoho/ScheduleMasterCore/issues)
+[Quick start](#quick-start) · [Documentation](#documentation) · [Changelog](CHANGELOG.md) · [Report an issue](https://github.com/hey-hoho/ScheduleMaster/issues)
 
 </div>
 
@@ -96,8 +96,8 @@ Built with ASP.NET Core 10, Entity Framework Core 10, Quartz.NET, Vue 3 and Type
 With [Docker Compose](https://docs.docker.com/compose/) you get MySQL, a master and a worker with one command. The images are built from the source, so the first start takes a few minutes.
 
 ```shell
-git clone https://github.com/hey-hoho/ScheduleMasterCore.git
-cd ScheduleMasterCore
+git clone https://github.com/hey-hoho/ScheduleMaster.git
+cd ScheduleMaster
 docker compose up -d --build
 ```
 
@@ -313,7 +313,7 @@ Read the [upgrade notes](CHANGELOG.md) first. Plugins that reference the `Schedu
 
 ## Documentation
 
-The guides are in Chinese. There is also a [wiki](https://github.com/hey-hoho/ScheduleMasterCore/wiki), and the author writes about the project in a [blog](https://www.cnblogs.com/hohoa/category/1628282.html).
+The guides are in Chinese. There is also a [wiki](https://github.com/hey-hoho/ScheduleMaster/wiki), and the author writes about the project in a [blog](https://www.cnblogs.com/hohoa/category/1628282.html).
 
 | Topic | Guides |
 | --- | --- |
@@ -332,7 +332,7 @@ The guides are in Chinese. There is also a [wiki](https://github.com/hey-hoho/Sc
 - [ ] Richer reports and statistics
 - [ ] Redis cache
 
-Ideas and votes are welcome in the [issues](https://github.com/hey-hoho/ScheduleMasterCore/issues).
+Ideas and votes are welcome in the [issues](https://github.com/hey-hoho/ScheduleMaster/issues).
 
 ## Development
 
@@ -347,7 +347,7 @@ loadtest/   Load test tool
 Build and test the backend:
 
 ```shell
-dotnet build backend/ScheduleMasterCore.sln
+dotnet build backend/ScheduleMaster.sln
 dotnet test backend/Hos.ScheduleMaster.xUnitTest
 ```
 
@@ -375,16 +375,16 @@ Publishing the master builds the console and puts it into `wwwroot`.
 
 Contributions of every kind are welcome.
 
-1. For a bug, open an [issue](https://github.com/hey-hoho/ScheduleMasterCore/issues) with the version, the database and the steps to reproduce it. For a larger change, open one before you start, so that we can agree on the approach.
+1. For a bug, open an [issue](https://github.com/hey-hoho/ScheduleMaster/issues) with the version, the database and the steps to reproduce it. For a larger change, open one before you start, so that we can agree on the approach.
 2. Fork the repository and create a branch.
 3. Add tests for what you change, and make sure that the tests of the backend and the console pass.
 4. Open a pull request against `master` that says what it changes and why.
 
 ## Community
 
-- Questions and bugs: [GitHub issues](https://github.com/hey-hoho/ScheduleMasterCore/issues)
+- Questions and bugs: [GitHub issues](https://github.com/hey-hoho/ScheduleMaster/issues)
 - QQ group: 824535095
-- Do you use ScheduleMaster? Tell us in [issue 24](https://github.com/hey-hoho/ScheduleMasterCore/issues/24).
+- Do you use ScheduleMaster? Tell us in [issue 24](https://github.com/hey-hoho/ScheduleMaster/issues/24).
 
 ## Sponsor
 
