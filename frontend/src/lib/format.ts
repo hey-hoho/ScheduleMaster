@@ -7,6 +7,10 @@ export const valueOf = (e: Event) => (e.target as HTMLInputElement | HTMLSelectE
 /** The reason in the text of an error log, without the wrapper .NET puts around errors of background work */
 export const reasonOf = (message: string) => message.replace(/^[\s\S]*?ERROR：/, '').trim().replace(/^One or more errors occurred\. \(([\s\S]*)\)$/, '$1')
 
+/** Whether an HTTP task gave up waiting. Logs written before 3.0.0 only have the text of .NET. */
+export const isTimeout = (log: { message: string; stackTrace: string | null }) =>
+  /^请求超过\d+秒没有响应/.test(reasonOf(log.message)) || /HttpClient\.Timeout/.test(`${log.message} ${log.stackTrace}`)
+
 /** What happened and why, of a log line */
 export function splitLog(message: string): [what: string, why: string] {
   const at = message.indexOf('，ERROR：')

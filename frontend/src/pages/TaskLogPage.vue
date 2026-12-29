@@ -4,7 +4,7 @@ import { useRoute } from 'vue-router'
 import crab from '../assets/icon.png'
 import { api, LogCategory, RunResult, TaskStatus, TaskType, TriggerType, type Log, type Trace } from '../lib/api'
 import { ask, copy, messageOf } from '../lib/feedback'
-import { reasonOf, splitLog } from '../lib/format'
+import { isTimeout, reasonOf, splitLog } from '../lib/format'
 import { useTaskActions } from '../lib/tasks'
 import { clockText, dateText, DAY, momentText, now, parse, startOfDay } from '../lib/time'
 import { useLoad, useQuery } from '../lib/use'
@@ -71,7 +71,7 @@ const RESULTS: Record<number, string> = {
   [RunResult.success]: '这次跑成功了', [RunResult.failed]: '这次没有跑成功', [RunResult.conflict]: '这次没有运行', [RunResult.none]: '这次还没有结果', [RunResult.missed]: '错过了运行',
 }
 const failure = computed(() => logs.value?.find((x) => x.category === LogCategory.error))
-const isTimeout = computed(() => view.value?.metaType === TaskType.http && /HttpClient\.Timeout/.test(`${failure.value?.message} ${failure.value?.stackTrace}`))
+const timedOut = computed(() => view.value?.metaType === TaskType.http && !!failure.value && isTimeout(failure.value))
 
 /** The log says how many runs were missed and why */
 const missedText = computed(() => logs.value?.[0]?.message ?? '到了计划的时间，但是没能及时开始运行，已经跳过。')
@@ -82,7 +82,7 @@ const summary = computed(() => {
   if (run.result === RunResult.conflict) return '上一次还没运行完，或者已经由其他节点运行，这一次就取消了。'
   if (run.result === RunResult.none) return `正在 ${run.node} 上运行，或者节点中途退出了。`
   if (run.result === RunResult.missed) return missedText.value
-  if (isTimeout.value) return '对方接口在规定时间内没有响应，系统停止了等待。'
+  if (timedOut.value) return '对方接口在规定时间内没有响应，系统停止了等待。'
   return failure.value ? reasonOf(failure.value.message).split('\n')[0]!.slice(0, 200) : fresh.value ? '日志还在写入，几秒后会显示原因。' : '没有找到这次运行的日志，可能已经被清理。'
 })
 
@@ -214,7 +214,7 @@ async function enlarge(log: Log) {
               <button type="button" class="btn" @click="enlarge(log)">放大查看</button>
             </details>
           </template>
-          <p v-if="isTimeout" class="note tail">超时时间可在<RouterLink to="/settings#http">系统设置</RouterLink>里修改。</p>
+          <p v-if="timedOut" class="note tail">超时时间可在<RouterLink to="/settings#http">系统设置</RouterLink>里修改。</p>
         </template>
       </section>
     </div>

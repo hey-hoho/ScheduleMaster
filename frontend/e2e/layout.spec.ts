@@ -197,3 +197,19 @@ test('运行日志：默认选中第一条，成功和失败用不同颜色', as
   expect(await colour('.runs .status', 'color')).toBe('rgb(191, 63, 48)')
   for (const id of [good, bad]) await removeTask(request, id)
 })
+
+test('运行日志：请求超时说明原因，并指向系统设置', async ({ page, request }) => {
+  const headers = [{ key: 'sm-timeout', value: '1', remark: '' }]
+  const { id } = await call<{ id: string }>(request, 'post', 'tasks', taskForm({ title: unique('请求超时'), url: `${TARGET}/slow`, headers }))
+  await call(request, 'post', `tasks/${id}/run`, {})
+  expect(await runResult(request, id)).toBe(2)
+
+  await page.goto(`/tasks/${id}/logs`)
+  const detail = page.getByRole('region', { name: '运行详情' })
+  await expect(detail).toContainText('对方接口在规定时间内没有响应')
+  await expect(detail).toContainText('请求超过1秒没有响应')
+  await shoot(page, 'desktop/31-运行日志-请求超时')
+  await detail.getByRole('link', { name: '系统设置' }).click()
+  await expect(page).toHaveURL(/\/settings#http$/)
+  await removeTask(request, id)
+})
