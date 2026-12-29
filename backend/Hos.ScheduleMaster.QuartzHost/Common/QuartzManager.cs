@@ -44,7 +44,7 @@ namespace Hos.ScheduleMaster.QuartzHost.Common
         /// </summary>
         private static DateTimeOffset _standbyFrom;
 
-        private const string GenerationKey = "generation";
+        private const string InstanceKey = "instance";
 
         /// <summary>
         /// Whether tasks can be loaded
@@ -87,6 +87,10 @@ namespace Hos.ScheduleMaster.QuartzHost.Common
                 ISchedulerFactory factory = new StdSchedulerFactory(properties);
                 _scheduler = await factory.GetScheduler();
                 _scheduler.ListenerManager.AddSchedulerListener(new FinishedListener());
+                var runs = new JobRunListener();
+                runs.OnSuccess += StartedEvent;
+                runs.OnOnceFailed += OnceFailedEvent;
+                _scheduler.ListenerManager.AddJobListener(runs);
                 _missed = new MissedRuns(maxLate);
                 _scheduler.ListenerManager.AddTriggerListener(_missed);
             }
@@ -144,21 +148,31 @@ namespace Hos.ScheduleMaster.QuartzHost.Common
             foreach (var key in await scheduler.GetJobKeys(GroupMatcher<JobKey>.AnyGroup()))
             {
                 var job = await scheduler.GetJobDetail(key);
-                if (job?.JobDataMap["instance"] is IHosSchedule schedule) result[key.Name] = schedule;
+                if (job?.JobDataMap[InstanceKey] is IHosSchedule schedule) result[key.Name] = schedule;
             }
             return result;
         }
 
-        private static void Release(IHosSchedule schedule)
+        /// <summary>
+        /// Free what a task holds, above all its package. Does nothing the second time.
+        /// </summary>
+        internal static void Release(IHosSchedule schedule)
         {
-            try
+            lock (schedule)
             {
-                schedule.RunnableInstance?.Dispose();
-                schedule.Dispose();
-            }
-            catch (Exception ex)
-            {
-                LogHelper.Error("释放任务实例失败！", ex, schedule.Main.Id);
+                try
+                {
+                    if (schedule.RunnableInstance != null) MoveLogs(schedule);
+                    schedule.RunnableInstance?.Dispose();
+                }
+                catch (Exception ex)
+                {
+                    LogHelper.Error("释放任务实例失败！", ex, schedule.Main.Id);
+                }
+                finally
+                {
+                    schedule.Dispose();
+                }
             }
         }
 
@@ -186,7 +200,7 @@ namespace Hos.ScheduleMaster.QuartzHost.Common
             if (scheduler == null || scheduler.IsShutdown) return null;
             var job = await scheduler.GetJobDetail(new JobKey(sid.ToString()));
             if (job == null) return null;
-            long generation = (job.JobDataMap["instance"] as IHosSchedule)?.Main.Generation ?? -1;
+            long generation = (job.JobDataMap[InstanceKey] as IHosSchedule)?.Main.Generation ?? -1;
             return new LoadedTask(generation, await scheduler.GetTriggerState(new TriggerKey(sid.ToString())) == TriggerState.Paused);
         }
 
@@ -230,7 +244,7 @@ namespace Hos.ScheduleMaster.QuartzHost.Common
                 {
                     var jobDetail = await _scheduler.GetJobDetail(jk);
 
-                    var instance = jobDetail.JobDataMap["instance"] as IHosSchedule;
+                    var instance = jobDetail.JobDataMap[InstanceKey] as IHosSchedule;
                     CancellationToken token = instance == null ? default : instance.CancellationTokenSource.Token;
 
                     //Pause the task if it exists
@@ -266,7 +280,7 @@ namespace Hos.ScheduleMaster.QuartzHost.Common
                 if (await _scheduler.CheckExists(jk))
                 {
                     var jobDetail = await _scheduler.GetJobDetail(jk);
-                    var instance = jobDetail.JobDataMap["instance"] as IHosSchedule;
+                    var instance = jobDetail.JobDataMap[InstanceKey] as IHosSchedule;
 
                     //Reset the token
                     instance.CancellationTokenSource = new CancellationTokenSource();
@@ -283,7 +297,7 @@ namespace Hos.ScheduleMaster.QuartzHost.Common
                             return await Stop(sid);
                         }
                         trigger = GetTrigger(instance.Main);
-                        trigger.JobDataMap.Put(GenerationKey, instance.Main.Generation);
+                        trigger.JobDataMap.Put(InstanceKey, instance);
                         await _scheduler.RescheduleJob(trigger.Key, trigger, token);
                     }
 
@@ -315,12 +329,11 @@ namespace Hos.ScheduleMaster.QuartzHost.Common
                 if (job != null)
                 {
                     CancellationToken token = default;
-                    var instance = job.JobDataMap["instance"] as IHosSchedule;
+                    var instance = job.JobDataMap[InstanceKey] as IHosSchedule;
                     //Release resources
                     if (instance != null)
                     {
-                        instance.RunnableInstance?.Dispose();
-                        instance.Dispose();
+                        Release(instance);
                         token = instance.CancellationTokenSource.Token;
                     }
                     //Delete the task's Quartz settings
@@ -328,7 +341,6 @@ namespace Hos.ScheduleMaster.QuartzHost.Common
                     await _scheduler.PauseTrigger(trigger, token);
                     await _scheduler.UnscheduleJob(trigger, token);
                     await _scheduler.DeleteJob(jk, token);
-                    _scheduler.ListenerManager.RemoveJobListener(sid.ToString());
                     //Send the cancellation signal
                     instance?.CancellationTokenSource.Cancel();
                     LogHelper.Info($"任务已经停止运行！", sid);
@@ -378,67 +390,57 @@ namespace Hos.ScheduleMaster.QuartzHost.Common
         {
             JobDataMap map = new JobDataMap
             {
-                new KeyValuePair<string, object> ("instance",schedule),
+                new KeyValuePair<string, object> (InstanceKey,schedule),
             };
             string jobKey = schedule.Main.Id.ToString();
             IJobDetail job = JobBuilder.Create().OfType(schedule.GetQuartzJobType()).WithIdentity(jobKey).UsingJobData(map).Build();
 
-            //Add the listener
-            var listener = new JobRunListener(jobKey);
-            listener.OnSuccess += StartedEvent;
-            listener.OnOnceFailed += OnceFailedEvent;
-            scheduler.ListenerManager.AddJobListener(listener, KeyMatcher<JobKey>.KeyEquals(new JobKey(jobKey)));
-
             ITrigger trigger = GetTrigger(schedule.Main);
-            trigger.JobDataMap.Put(GenerationKey, schedule.Main.Generation);
-            try
-            {
-                await scheduler.ScheduleJob(job, trigger, schedule.CancellationTokenSource.Token);
-            }
-            catch
-            {
-                scheduler.ListenerManager.RemoveJobListener(jobKey);
-                throw;
-            }
+            trigger.JobDataMap.Put(InstanceKey, schedule);
+            await scheduler.ScheduleJob(job, trigger, schedule.CancellationTokenSource.Token);
             if (schedule.Main.RunLoop) SaveNextRunTime(schedule.Main, trigger);
             LogHelper.Info($"任务[{schedule.Main.Title}]启动成功！", schedule.Main.Id);
 
             _ = Task.Run(async () =>
               {
                   //Move logs from the task instance to the system log queue; this loop must not exit on an exception, or task logs will keep piling up (#57)
-                  while (true)
-                  {
-                      var instance = schedule.RunnableInstance;
-                      if (instance == null) break;
-                      Base.Dto.ScheduleLog log = null;
-                      try
-                      {
-                          log = instance.ReadLog();
-                          if (log != null)
-                          {
-                              LogManager.Queue.Write(new SystemLogEntity
-                              {
-                                  Category = log.Category,
-                                  Message = log.Message,
-                                  ScheduleId = log.ScheduleId,
-                                  Node = log.Node,
-                                  StackTrace = log.StackTrace,
-                                  TraceId = log.TraceId,
-                                  CreateTime = log.CreateTime
-                              });
-                          }
-                      }
-                      catch (Exception ex)
-                      {
-                          Console.Error.WriteLine($"[ScheduleMaster] failed to read logs of task {schedule.Main.Id}: {ex.Message}");
-                          log = null;
-                      }
-                      if (log == null)
-                      {
-                          await Task.Delay(3000);
-                      }
-                  }
+                  while (MoveLogs(schedule)) await Task.Delay(3000);
               });
+        }
+
+        /// <summary>
+        /// Move the logs that a task has written so far to the system log queue
+        /// </summary>
+        /// <returns>False once the task is released</returns>
+        private static bool MoveLogs(IHosSchedule schedule)
+        {
+            //Keep the instance out of the caller's loop, where it would hold the package while the loop waits
+            var instance = schedule.RunnableInstance;
+            if (instance == null) return false;
+            //A task that never stops writing must not hold up its release
+            var until = DateTime.Now;
+            try
+            {
+                while (instance.ReadLog() is { } log)
+                {
+                    LogManager.Queue.Write(new SystemLogEntity
+                    {
+                        Category = log.Category,
+                        Message = log.Message,
+                        ScheduleId = log.ScheduleId,
+                        Node = log.Node,
+                        StackTrace = log.StackTrace,
+                        TraceId = log.TraceId,
+                        CreateTime = log.CreateTime
+                    });
+                    if (log.CreateTime > until) break;
+                }
+            }
+            catch (Exception ex)
+            {
+                Console.Error.WriteLine($"[ScheduleMaster] failed to read logs of task {schedule.Main.Id}: {ex.Message}");
+            }
+            return true;
         }
 
         /// <summary>
@@ -569,17 +571,33 @@ namespace Hos.ScheduleMaster.QuartzHost.Common
         }
 
         /// <summary>
-        /// Remembers the tasks that will not fire any more
+        /// Remembers the tasks that will not fire any more, and releases them.
+        /// Quartz may hold its lock during these calls, so they must not take long.
         /// </summary>
         private class FinishedListener : SchedulerListenerSupport
         {
+            /// <summary>
+            /// Tasks whose plan is over. A run asked for by hand may still be waiting or running.
+            /// </summary>
+            private readonly ConcurrentDictionary<string, IHosSchedule> _ending = new ConcurrentDictionary<string, IHosSchedule>();
+
             public override Task TriggerFinalized(ITrigger trigger, CancellationToken cancellationToken = default)
             {
-                //A run asked for by hand has a trigger of its own, without the generation
-                if (trigger.Key.Name == trigger.JobKey.Name && Guid.TryParse(trigger.Key.Name, out var sid) && trigger.JobDataMap[GenerationKey] is long generation)
+                //A run asked for by hand has a trigger of its own, without the instance
+                if (trigger.Key.Name == trigger.JobKey.Name && trigger.JobDataMap[InstanceKey] is IHosSchedule schedule)
                 {
-                    _finished[sid] = generation;
+                    _finished[schedule.Main.Id] = schedule.Main.Generation;
+                    _ending[trigger.JobKey.Name] = schedule;
                 }
+                return Task.CompletedTask;
+            }
+
+            /// <summary>
+            /// Quartz drops a task after its last run, and then nobody else can find the instance any more
+            /// </summary>
+            public override Task JobDeleted(JobKey jobKey, CancellationToken cancellationToken = default)
+            {
+                if (_ending.TryRemove(jobKey.Name, out var schedule)) _ = Task.Run(() => Release(schedule), CancellationToken.None);
                 return Task.CompletedTask;
             }
         }
@@ -616,19 +634,9 @@ namespace Hos.ScheduleMaster.QuartzHost.Common
     {
         public delegate void SuccessEventHandler(Guid sid, bool planned, DateTime? nextTime);
 
-        public string Name { get; set; }
+        public string Name => nameof(JobRunListener);
         public event SuccessEventHandler OnSuccess;
         public event Action<Guid> OnOnceFailed;
-
-
-        public JobRunListener()
-        {
-        }
-
-        public JobRunListener(string name)
-        {
-            Name = name;
-        }
 
         public Task JobExecutionVetoed(IJobExecutionContext context, CancellationToken cancellationToken)
         {
@@ -645,6 +653,8 @@ namespace Hos.ScheduleMaster.QuartzHost.Common
             IJobDetail job = context.JobDetail;
             var instance = job.JobDataMap["instance"] as IHosSchedule;
             bool planned = context.Trigger.Key.Name == job.Key.Name;
+            //It was stopped during the run
+            if (instance?.RunnableInstance == null) return Task.CompletedTask;
 
             if (jobException == null)
             {

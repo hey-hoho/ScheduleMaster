@@ -97,6 +97,9 @@ This release moves the platform to .NET 10, fixes the long-standing package relo
 - With hundreds of thousands of waiting delayed tasks, workers started due ones seconds late, because they counted all waiting tasks first, only to show the number. The count now runs on its own and less often the longer it takes.
 - A one-time task with an end time could run a second time a minute later.
 - Delayed tasks could be lost or late when many were added at the same time.
+- After a change of the HTTP request timeout, tasks that were already started kept the old one until they were stopped and started again. The setting is now read for every run, and the log of a run that timed out says how many seconds it waited instead of only "A task was canceled".
+- The worker never released the package of a one-time task after its run, or of a recurring task after its end time, not even when the task was stopped, so its memory grew with the number of such tasks. An assembly task that could not be started took up more memory with every retry as well.
+- The task logs of the last few seconds could be lost when a task was stopped.
 - Deleted users still got the alert mails of the tasks they had been watching.
 - On Oracle, creating the first user after installation failed, and logs with a message or stack trace over 2000 characters were lost, together with the others written at the same time; such texts are now shortened.
 

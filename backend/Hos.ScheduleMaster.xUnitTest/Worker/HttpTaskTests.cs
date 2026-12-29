@@ -67,5 +67,46 @@ namespace Hos.ScheduleMaster.xUnitTest.Worker
 
             Assert.Throws<AggregateException>(Run);
         }
+
+        /// <summary>
+        /// Answers after two seconds
+        /// </summary>
+        private class SlowHandler : HttpMessageHandler, IHttpClientFactory
+        {
+            public HttpClient CreateClient(string name) => new HttpClient(this, false);
+
+            protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+            {
+                await Task.Delay(2000, cancellationToken);
+                return new HttpResponseMessage(HttpStatusCode.OK);
+            }
+        }
+
+        private void SetTimeout(int seconds)
+        {
+            _database.Query(db =>
+            {
+                db.SystemConfigs.Single(x => x.Key == "Http_RequestTimeout").Value = seconds.ToString();
+                return db.SaveChanges();
+            });
+            ConfigurationCache.Reload();
+        }
+
+        [Fact]
+        public void Timeout_ChangedInTheSettings_AppliesToAStartedTask()
+        {
+            var services = new ServiceCollection();
+            services.AddScoped<SmDbContext>(_ => _database.CreateContext());
+            services.AddSingleton<IHttpClientFactory>(new SlowHandler());
+            ConfigurationCache.RootServiceProvider = services.BuildServiceProvider();
+            SetTimeout(1);
+            var started = new HttpTask(new ScheduleHttpOptionEntity { RequestUrl = "http://target/run", Method = "POST", ContentType = "application/json", Headers = "[]", Body = "{}" });
+
+            var ex = Assert.Throws<AggregateException>(() => new TaskContext(started).InstanceRun());
+            Assert.Equal("请求超过1秒没有响应", ex.InnerException.Message);
+
+            SetTimeout(30);
+            new TaskContext(started).InstanceRun();
+        }
     }
 }

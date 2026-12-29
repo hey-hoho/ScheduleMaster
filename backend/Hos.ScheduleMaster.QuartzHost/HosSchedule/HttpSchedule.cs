@@ -33,7 +33,6 @@ namespace Hos.ScheduleMaster.QuartzHost.HosSchedule
 
         public void Dispose()
         {
-            RunnableInstance.Dispose();
             RunnableInstance = null;
         }
     }
@@ -41,7 +40,7 @@ namespace Hos.ScheduleMaster.QuartzHost.HosSchedule
     {
         private readonly ScheduleHttpOptionEntity _option;
 
-        private readonly TimeSpan _timeout = TimeSpan.FromSeconds(10);
+        private const int DefaultTimeout = 10;
 
         private const string HEADER_TIMEOUT = "sm-timeout";
 
@@ -55,19 +54,6 @@ namespace Hos.ScheduleMaster.QuartzHost.HosSchedule
                 _option = httpOption;
 
                 _headers = HosScheduleFactory.ConvertParamsJson(httpOption.Headers);
-
-                if (_headers.ContainsKey(HEADER_TIMEOUT) && int.TryParse(_headers[HEADER_TIMEOUT].ToString(), out int result) && result > 0)
-                {
-                    _timeout = TimeSpan.FromSeconds(result);
-                }
-                else
-                {
-                    int config = ConfigurationCache.GetField<int>("Http_RequestTimeout");
-                    if (config > 0)
-                    {
-                        _timeout = TimeSpan.FromSeconds(config);
-                    }
-                }
 
                 string requestBody = string.Empty;
                 string url = httpOption.RequestUrl;
@@ -90,6 +76,16 @@ namespace Hos.ScheduleMaster.QuartzHost.HosSchedule
         }
 
 
+        /// <summary>
+        /// Seconds to wait for the answer. Read for every run, so that a changed setting also applies to tasks that are already started.
+        /// </summary>
+        private int GetTimeout()
+        {
+            if (_headers.TryGetValue(HEADER_TIMEOUT, out var own) && int.TryParse(own?.ToString(), out int seconds) && seconds > 0) return seconds;
+            int config = ConfigurationCache.GetField<int>("Http_RequestTimeout");
+            return config > 0 ? config : DefaultTimeout;
+        }
+
         public override void Run(TaskContext context)
         {
             if (_option == null) return;
@@ -110,7 +106,8 @@ namespace Hos.ScheduleMaster.QuartzHost.HosSchedule
                     httpClient.DefaultRequestHeaders.Add(item.Key, item.Value.ToString());
                 }
 
-                httpClient.Timeout = _timeout;
+                int timeout = GetTimeout();
+                httpClient.Timeout = TimeSpan.FromSeconds(timeout);
 
                 var httpRequest = new HttpRequestMessage
                 {
@@ -119,7 +116,7 @@ namespace Hos.ScheduleMaster.QuartzHost.HosSchedule
                     RequestUri = new Uri(_option.RequestUrl)
                 };
 
-                using var response = await httpClient.SendAsync(httpRequest, CancellationToken);
+                using var response = await Send(httpClient, httpRequest, timeout);
                 context.WriteLog($"请求结束，响应码：{response.StatusCode.GetHashCode().ToString()}，响应内容：{(response.Content.Headers.ContentType?.MediaType == "text/html" ? "html文档" : await response.Content.ReadAsStringAsync())}");
                 if (!response.IsSuccessStatusCode)
                 {
@@ -127,6 +124,19 @@ namespace Hos.ScheduleMaster.QuartzHost.HosSchedule
                 }
             }
 
+        }
+
+        private async Task<HttpResponseMessage> Send(HttpClient client, HttpRequestMessage request, int timeout)
+        {
+            try
+            {
+                return await client.SendAsync(request, CancellationToken);
+            }
+            catch (TaskCanceledException ex) when (ex.InnerException is TimeoutException)
+            {
+                //Otherwise the log only says that a task was canceled
+                throw new TimeoutException($"请求超过{timeout}秒没有响应", ex);
+            }
         }
 
     }

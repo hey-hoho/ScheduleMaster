@@ -45,8 +45,10 @@ namespace Hos.ScheduleMaster.QuartzHost.HosSchedule
 
         public void Dispose()
         {
-            AssemblyHelper.UnLoadAssemblyLoadContext(loadContext);
             RunnableInstance = null;
+            var context = loadContext;
+            loadContext = null;
+            AssemblyHelper.UnLoadAssemblyLoadContext(context);
         }
     }
 }

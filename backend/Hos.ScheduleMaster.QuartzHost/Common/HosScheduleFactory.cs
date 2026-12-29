@@ -40,10 +40,19 @@ namespace Hos.ScheduleMaster.QuartzHost.Common
             result.Keepers = context.Keepers;
             result.Children = context.Children;
             result.CancellationTokenSource = new System.Threading.CancellationTokenSource();
-            result.CreateRunnableInstance(context);
-            result.RunnableInstance.TaskId = context.Schedule.Id;
-            result.RunnableInstance.CancellationToken = result.CancellationTokenSource.Token;
-            result.RunnableInstance.Initialize();
+            try
+            {
+                result.CreateRunnableInstance(context);
+                result.RunnableInstance.TaskId = context.Schedule.Id;
+                result.RunnableInstance.CancellationToken = result.CancellationTokenSource.Token;
+                result.RunnableInstance.Initialize();
+            }
+            catch
+            {
+                //It is tried again and again, so the package must not stay loaded
+                QuartzManager.Release(result);
+                throw;
+            }
             return result;
         }
 

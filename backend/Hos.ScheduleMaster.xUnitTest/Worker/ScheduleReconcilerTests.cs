@@ -1,4 +1,7 @@
+using System.Runtime.Loader;
 using Hos.ScheduleMaster.Core;
+using Hos.ScheduleMaster.Core.Common;
+using Hos.ScheduleMaster.Core.Log;
 using Hos.ScheduleMaster.Core.Models;
 using Hos.ScheduleMaster.Core.Services.RemoteCaller;
 using Hos.ScheduleMaster.QuartzHost.Common;
@@ -169,6 +172,109 @@ namespace Hos.ScheduleMaster.xUnitTest.Worker
             Change(id, x => (x.Generation, x.NextRunTime) = (2, DateTime.Now));
             await _tasks.SyncAll();
             await Until(() => Task.FromResult(_m.GetSchedule(id).TotalRunCount == 2));
+        }
+
+        /// <summary>
+        /// A task of the demo package
+        /// </summary>
+        private Guid AddAssembly(string className, Action<ScheduleEntity> change)
+        {
+            const string Demo = "Hos.ScheduleMaster.Demo";
+            if (!_m.Database.Query(db => db.ServerNodes.Any(x => x.NodeType == "master")))
+            {
+                _m.Database.Seed(new ServerNodeEntity { NodeName = "m", NodeType = "master", AccessProtocol = "http", Host = "m:30000", MachineName = "m" });
+            }
+            _m.Http.Responder = _ => new HttpResponseMessage(System.Net.HttpStatusCode.NotModified);
+            var id = Add(x =>
+            {
+                (x.MetaType, x.AssemblyName, x.ClassName) = ((int)ScheduleMetaType.Assembly, Demo, $"{Demo}.{className}");
+                change(x);
+            });
+            string source = $"{ConfigurationCache.PluginPathPrefix}\\3c915575-7171-4d95-b08e-9f082b3f58b0".ToPhysicalPath();
+            string target = $"{ConfigurationCache.PluginPathPrefix}\\{id}".ToPhysicalPath();
+            Directory.CreateDirectory(target);
+            foreach (var file in Directory.GetFiles(source)) File.Copy(file, Path.Combine(target, Path.GetFileName(file)));
+            return id;
+        }
+
+        private static int LoadedPackages()
+        {
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+            return AssemblyLoadContext.All.Count(x => x is PluginLoadContext);
+        }
+
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public async Task LastRunIsOver_PackageIsReleased_AndItsLogsAreKept(bool once)
+        {
+            await Until(() => Task.FromResult(LoadedPackages() == 0));
+            var id = AddAssembly("Simple", x =>
+            {
+                if (once) (x.RunLoop, x.StartDate, x.NextRunTime) = (false, null, DateTime.Now);
+                else (x.CronExpression, x.EndDate) = ("* * * * * ?", DateTime.Now.AddSeconds(3));
+            });
+
+            Assert.Equal(SyncOutcome.Done, (await _tasks.Sync(id)).Outcome);
+            await Until(async () => await Loaded(id) == null);
+            await Until(() => Task.FromResult(LoadedPackages() == 0));
+
+            int runs = _m.GetSchedule(id).TotalRunCount;
+            Assert.True(once ? runs == 1 : runs > 0);
+            LogManager.Flush();
+            Assert.Equal(runs, _m.Database.Query(db => db.SystemLogs.Count(x => x.ScheduleId == id && x.Message.StartsWith("当前时间"))));
+        }
+
+        [Theory]
+        [InlineData("NoSuchClass")]
+        [InlineData("Simple")]
+        public async Task LoadFailsOrIsStopped_PackageIsReleased(string className)
+        {
+            await Until(() => Task.FromResult(LoadedPackages() == 0));
+            var id = AddAssembly(className, _ => { });
+
+            var expected = className == "Simple" ? SyncOutcome.Done : SyncOutcome.Failed;
+            Assert.Equal(expected, (await _tasks.Sync(id)).Outcome);
+            Change(id, x => x.Status = 0);
+            await _tasks.SyncAll();
+
+            await Until(() => Task.FromResult(LoadedPackages() == 0));
+        }
+
+        [Fact]
+        public async Task PlanIsOver_ARunByHandThatWaits_StillRuns()
+        {
+            _m.Http.Responder = _ => { Thread.Sleep(500); return FakeHttpHandler.Status(System.Net.HttpStatusCode.OK, "ok"); };
+            var id = AddOnce(null, DateTime.Now);
+            _m.Database.Seed(new ScheduleHttpOptionEntity { ScheduleId = id, RequestUrl = "http://target/run", Method = "POST", ContentType = "application/json", Headers = "[]", Body = "{}" });
+            await _tasks.Sync(id);
+            await Until(() => Task.FromResult(_m.Http.Requests.Count == 1));
+
+            Assert.True(await QuartzManager.RunOnce(id, ByHand));
+
+            await Until(async () => await Loaded(id) == null);
+            Assert.Equal((2, 2), (_m.Http.Requests.Count, _m.GetSchedule(id).TotalRunCount));
+        }
+
+        [Fact]
+        public async Task StoppedDuringTheRun_ItsEndIsNotReported()
+        {
+            var gate = new ManualResetEventSlim();
+            _m.Http.Responder = _ => { gate.Wait(10_000); return FakeHttpHandler.Status(System.Net.HttpStatusCode.OK, "ok"); };
+            var next = DateTime.Now;
+            var id = AddOnce(null, next);
+            _m.Database.Seed(new ScheduleHttpOptionEntity { ScheduleId = id, RequestUrl = "http://target/run", Method = "POST", ContentType = "application/json", Headers = "[]", Body = "{}" });
+            await _tasks.Sync(id);
+            await Until(() => Task.FromResult(_m.Http.Requests.Count == 1));
+
+            Assert.True(await QuartzManager.Stop(id));
+            gate.Set();
+            await Until(async () => (await QuartzManager.GetSummary()).Running == 0);
+            await Task.Delay(300);
+
+            var saved = _m.GetSchedule(id);
+            Assert.Equal((0, next), (saved.TotalRunCount, saved.NextRunTime));
         }
 
         [Fact]
