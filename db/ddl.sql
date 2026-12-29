@@ -1,3 +1,6 @@
+-- Tables, indexes and initial settings for MySQL. Select the database before running it.
+-- The master creates all of this by itself in an empty database; use this file only to create the tables by hand.
+-- To upgrade the database of an older version, run the script in db/upgrade instead.
 
 create table `__efmigrationshistory`
 (
@@ -189,16 +192,42 @@ create table systemusers
 )
 ;
 
+create table tracestatistics
+(
+	datenum int not null
+		primary key,
+	datestamp bigint not null,
+	success int not null,
+	fail int not null,
+	other int not null,
+	lastupdatetime datetime(6) not null
+)
+;
 
 
+-- Indexes
+CREATE INDEX scheduletraces_schedule_time_index ON scheduletraces (scheduleid, starttime);
+CREATE INDEX scheduletraces_starttime_index ON scheduletraces (starttime DESC);
+CREATE INDEX scheduletraces_result_index ON scheduletraces (result);
+CREATE INDEX systemlogs_traceid_index ON systemlogs (traceid);
+CREATE INDEX systemlogs_createtime_index ON systemlogs (createtime DESC);
+CREATE INDEX systemlogs_scheduleid_index ON systemlogs (scheduleid, createtime);
+CREATE INDEX scheduledelayeds_createtime_index ON scheduledelayeds (createtime DESC);
+CREATE INDEX scheduledelayeds_contentkey_index ON scheduledelayeds (contentkey);
+CREATE INDEX scheduledelayeds_due_index ON scheduledelayeds (status, duetime);
+CREATE INDEX scheduleexecutors_schedule_index ON scheduleexecutors (scheduleid);
 
-INSERT INTO schedule_master.systemconfigs (`key`, `group`, name, value, sort, isreuired, remark, createtime, updatetime, updateusername) VALUES ('Assembly_ImagePullPolicy', '³ÌĞò¼¯ÅäÖÃ', 'ÎÄ¼ş°üÀ­È¡²ßÂÔ', 'IfNotPresent', 1, 1, 'Always-×ÜÊÇÀ­È¡£¬IfNotPresent-±¾µØÃ»ÓĞÊ±À­È¡£¬Ä¬ÈÏÊÇAlways', '2020-04-05 08:57:18.417000', '2020-04-05 17:12:09.487020', 'admin');
-INSERT INTO schedule_master.systemconfigs (`key`, `group`, name, value, sort, isreuired, remark, createtime, updatetime, updateusername) VALUES ('Email_FromAccount', 'ÓÊ¼şÅäÖÃ', '·¢¼şÈËÕËºÅ', '', 3, 1, 'seed by efcore auto migration', '2020-04-05 15:38:14.583060', '2020-04-05 17:12:09.492483', 'admin');
-INSERT INTO schedule_master.systemconfigs (`key`, `group`, name, value, sort, isreuired, remark, createtime, updatetime, updateusername) VALUES ('Email_FromAccountPwd', 'ÓÊ¼şÅäÖÃ', '·¢¼şÈËÕËºÅÃÜÂë', '', 4, 1, 'seed by efcore auto migration', '2020-04-05 15:38:14.583060', '2020-04-05 17:12:09.493020', 'admin');
-INSERT INTO schedule_master.systemconfigs (`key`, `group`, name, value, sort, isreuired, remark, createtime, updatetime, updateusername) VALUES ('Email_SmtpPort', 'ÓÊ¼şÅäÖÃ', 'ÓÊ¼ş·şÎñÆ÷¶Ë¿Ú', '25', 2, 1, 'seed by efcore auto migration', '2020-04-05 15:38:14.583053', '2020-04-05 17:12:09.491849', 'admin');
-INSERT INTO schedule_master.systemconfigs (`key`, `group`, name, value, sort, isreuired, remark, createtime, updatetime, updateusername) VALUES ('Email_SmtpServer', 'ÓÊ¼şÅäÖÃ', 'ÓÊ¼ş·şÎñÆ÷', '', 1, 1, 'seed by efcore auto migration', '2020-04-05 15:38:14.582863', '2020-04-05 17:12:09.491180', 'admin');
-INSERT INTO schedule_master.systemconfigs (`key`, `group`, name, value, sort, isreuired, remark, createtime, updatetime, updateusername) VALUES ('Http_RequestTimeout', 'HTTPÅäÖÃ', 'ÇëÇó³¬Ê±Ê±¼ä', '10', 1, 1, 'µ¥Î»ÊÇÃë£¬Ä¬ÈÏÖµÊÇ10', '2020-04-08 06:48:48.201000', null, null);
-INSERT INTO schedule_master.systemconfigs (`key`, `group`, name, value, sort, isreuired, remark, createtime, updatetime, updateusername) VALUES ('DelayTask_RetryTimes', 'ÑÓÊ±ÈÎÎñÅäÖÃ', '»Øµ÷Ê§°ÜÖØÊÔ´ÎÊı', '3', 2, 1, '»Øµ÷Ê§°ÜÖØÊÔ´ÎÊı£¬Ä¬ÈÏÖµÊÇ3', '2020-05-13 09:25:48.361080', null, null);
-INSERT INTO schedule_master.systemconfigs (`key`, `group`, name, value, sort, isreuired, remark, createtime, updatetime, updateusername) VALUES ('DelayTask_RetrySpans', 'ÑÓÊ±ÈÎÎñÅäÖÃ', '»Øµ÷Ê§°ÜÖØÊÔ¼ä¸ô', '10', 3, 1, '»Øµ÷Ê§°ÜÖØÊÔ¼ä¸ôÊ±¼ä(s)£¬Ä¬ÈÏÖµÊÇ10Ãë', '2020-05-13 09:25:48.361080', null, null);
-INSERT INTO schedule_master.systemconfigs (`key`, `group`, name, value, sort, isreuired, remark, createtime, updatetime, updateusername) VALUES ('DelayTask_DelayPattern', 'ÑÓÊ±ÈÎÎñÅäÖÃ', 'ÑÓ³ÙÄ£Ê½', 'Relative', 1, 1, 'Relative-Ïà¶ÔÊ±¼ä£¬Absolute-¾ø¶ÔÊ±¼ä£¬Ä¬ÈÏÖµÊÇRelative', '2020-05-13 09:25:48.361080', null, null);
 
+-- Initial settings
+INSERT INTO systemconfigs (`key`, `group`, name, value, sort, isreuired, remark, createtime, updatetime, updateusername) VALUES ('Assembly_ImagePullPolicy', 'ç¨‹åºé›†é…ç½®', 'æ–‡ä»¶åŒ…æ‹‰å–ç­–ç•¥', 'IfNotPresent', 1, 1, 'Always-æ€»æ˜¯æ‹‰å–ï¼ŒIfNotPresent-æœ¬åœ°æ²¡æœ‰æ—¶æ‹‰å–ï¼Œé»˜è®¤æ˜¯Always', '2020-04-05 08:57:18.417000', '2020-04-05 17:12:09.487020', 'admin');
+INSERT INTO systemconfigs (`key`, `group`, name, value, sort, isreuired, remark, createtime, updatetime, updateusername) VALUES ('Email_FromAccount', 'é‚®ä»¶é…ç½®', 'å‘ä»¶äººè´¦å·', '', 3, 1, 'seed by efcore auto migration', '2020-04-05 15:38:14.583060', '2020-04-05 17:12:09.492483', 'admin');
+INSERT INTO systemconfigs (`key`, `group`, name, value, sort, isreuired, remark, createtime, updatetime, updateusername) VALUES ('Email_FromAccountPwd', 'é‚®ä»¶é…ç½®', 'å‘ä»¶äººè´¦å·å¯†ç ', '', 4, 1, 'seed by efcore auto migration', '2020-04-05 15:38:14.583060', '2020-04-05 17:12:09.493020', 'admin');
+INSERT INTO systemconfigs (`key`, `group`, name, value, sort, isreuired, remark, createtime, updatetime, updateusername) VALUES ('Email_SmtpPort', 'é‚®ä»¶é…ç½®', 'é‚®ä»¶æœåŠ¡å™¨ç«¯å£', '25', 2, 1, 'seed by efcore auto migration', '2020-04-05 15:38:14.583053', '2020-04-05 17:12:09.491849', 'admin');
+INSERT INTO systemconfigs (`key`, `group`, name, value, sort, isreuired, remark, createtime, updatetime, updateusername) VALUES ('Email_SmtpServer', 'é‚®ä»¶é…ç½®', 'é‚®ä»¶æœåŠ¡å™¨', '', 1, 1, 'seed by efcore auto migration', '2020-04-05 15:38:14.582863', '2020-04-05 17:12:09.491180', 'admin');
+INSERT INTO systemconfigs (`key`, `group`, name, value, sort, isreuired, remark, createtime, updatetime, updateusername) VALUES ('Http_RequestTimeout', 'HTTPé…ç½®', 'è¯·æ±‚è¶…æ—¶æ—¶é—´', '10', 1, 1, 'å•ä½æ˜¯ç§’ï¼Œé»˜è®¤å€¼æ˜¯10', '2020-04-08 06:48:48.201000', null, null);
+INSERT INTO systemconfigs (`key`, `group`, name, value, sort, isreuired, remark, createtime, updatetime, updateusername) VALUES ('DelayTask_RetryTimes', 'å»¶æ—¶ä»»åŠ¡é…ç½®', 'å›è°ƒå¤±è´¥é‡è¯•æ¬¡æ•°', '3', 2, 1, 'å›è°ƒå¤±è´¥é‡è¯•æ¬¡æ•°ï¼Œé»˜è®¤å€¼æ˜¯3', '2020-05-13 09:25:48.361080', null, null);
+INSERT INTO systemconfigs (`key`, `group`, name, value, sort, isreuired, remark, createtime, updatetime, updateusername) VALUES ('DelayTask_RetrySpans', 'å»¶æ—¶ä»»åŠ¡é…ç½®', 'å›è°ƒå¤±è´¥é‡è¯•é—´éš”', '10', 3, 1, 'å›è°ƒå¤±è´¥é‡è¯•é—´éš”æ—¶é—´(s)ï¼Œé»˜è®¤å€¼æ˜¯10ç§’', '2020-05-13 09:25:48.361080', null, null);
+INSERT INTO systemconfigs (`key`, `group`, name, value, sort, isreuired, remark, createtime, updatetime, updateusername) VALUES ('DelayTask_DelayPattern', 'å»¶æ—¶ä»»åŠ¡é…ç½®', 'å»¶è¿Ÿæ¨¡å¼', 'Relative', 1, 1, 'Relative-ç›¸å¯¹æ—¶é—´ï¼ŒAbsolute-ç»å¯¹æ—¶é—´ï¼Œé»˜è®¤å€¼æ˜¯Relative', '2020-05-13 09:25:48.361080', null, null);
+
+-- The first account: admin / 111111. The master saves the password in its current form when it starts, and the console asks for a new one at the first login.
+INSERT INTO systemusers (username, password, realname, status, createtime) VALUES ('admin', '96e79218965eb72c92a549dd5a330112', 'admin', 1, now(6));

@@ -26,7 +26,7 @@ This release moves the platform to .NET 10, fixes the long-standing package relo
 - `servernodes`, `schedules`, `schedulelocks`, `scheduledelayeds` and `scheduletraces` have new columns, `systemusers` has a new column and a longer one, and there are new indexes. Stop the master and all workers and run the script for your database in `db/upgrade/` before starting 3.0.0; without it the master and workers refuse to start and name the script to run.
 - A planned run that finds no free thread now waits up to 60 seconds instead of 5. A task that takes longer than its interval therefore also falls up to 60 seconds behind instead of 5. Change it with `NodeSetting:MaxLateSeconds` on the worker.
 - Publishing the master needs Node.js 22 or later, because it builds the web console; `-p:BuildFrontend=false` publishes a console that was built elsewhere. Running the published master does not need Node.js.
-- The .NET solution moved from `src/` to `backend/`, and the SQL scripts from `src/db/` to `db/`.
+- The .NET solution moved from `src/` to `backend/`, and the SQL scripts from `src/db/` to `db/`. `db.sql` and `add_index.sql`, for creating the tables by hand, are now one file for MySQL, `db/ddl.sql`.
 
 ### Added
 
