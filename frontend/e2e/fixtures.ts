@@ -111,13 +111,16 @@ export const dialog = (page: Page) => page.locator('#dialog')
 
 export async function shoot(page: Page, name: string) {
   await page.evaluate(() => document.fonts.ready)
+  // The page scrolls below its header; let it grow, so that the picture shows all of it
+  const style = await page.addStyleTag({ content: '.frame { height: auto !important; min-height: 100vh } #body { overflow: visible !important }' })
   await page.screenshot({ path: `${SHOTS}/${name}.png`, fullPage: true, animations: 'disabled' })
+  await style.evaluate((x) => (x as Element).remove())
 }
 
 /** Nothing may stick out of the page sideways */
 export async function fits(page: Page) {
-  const [content, width] = await page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.clientWidth])
-  expect(content, 'width of the content').toBeLessThanOrEqual(width!)
+  const found = await page.evaluate(() => [document.documentElement, document.getElementById('body')].filter((x) => !!x).map((x) => x.scrollWidth - x.clientWidth))
+  expect(Math.max(...found), 'how far the content sticks out').toBeLessThanOrEqual(0)
 }
 
 

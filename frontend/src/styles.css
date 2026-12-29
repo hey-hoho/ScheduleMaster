@@ -28,7 +28,6 @@
 *,
 *::before,
 *::after { box-sizing: border-box; }
-html { scroll-padding-top: 16px; }
 body {
   margin: 0;
   min-height: 100vh;
@@ -56,6 +55,13 @@ main:focus, h1:focus { outline: none; box-shadow: none; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 /* Layout */
+.frame { height: 100vh; height: 100dvh; display: flex; flex-direction: column; }
+.frame > header { flex: none; }
+#body { flex: 1 1 auto; min-height: 0; position: relative; overflow-y: auto; scroll-padding-top: 16px; }
+@media print {
+  .frame { height: auto; display: block; }
+  #body { overflow: visible; }
+}
 .page { padding: 24px var(--edge); display: flex; flex-direction: column; gap: 20px; }
 .card { background: #fff; border-radius: 10px; padding: 20px; min-width: 0; }
 .card.pale { background: var(--pale); }

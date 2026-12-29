@@ -196,7 +196,7 @@ async function enlarge(log: Log) {
 
       <section v-if="picked" class="card detail" aria-live="polite" aria-label="运行详情">
         <div class="title">
-          <img :src="crab" alt="" class="crab" :class="{ failed: picked.result === RunResult.failed, busy: picked.result === RunResult.none }" width="56" height="56" />
+          <img :src="crab" alt="" class="crab" :class="{ offline: picked.result === RunResult.failed, busy: picked.result === RunResult.none }" width="56" height="56" />
           <div><h2>{{ momentText(parse(picked.start)!).replace(/^(\d\d:\d\d):\d\d$/, '$1') }} {{ RESULTS[picked.result] }}</h2><p class="anywhere">{{ summary }}</p>
             <p v-if="picked.triggerType === TriggerType.plan && picked.result !== RunResult.missed" class="muted">按任务的运行规则触发。</p>
             <p v-else-if="picked.triggerType === TriggerType.manual" class="muted anywhere">{{ picked.triggerName ? `由 ${picked.triggerName} 手动运行。` : '手动运行。' }}</p>

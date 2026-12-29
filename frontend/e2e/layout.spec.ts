@@ -41,6 +41,40 @@ test('关于产品和新变化是弹窗，不离开当前页面', async ({ page 
   await expect(page.getByLabel('任务名称')).toHaveValue('还没有保存')
 })
 
+test('顶部菜单固定，只有下面的正文滚动，返回时回到原来的位置', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 500 })
+  await page.goto('/settings')
+  await expect(page.getByLabel('发送测试邮件').or(page.getByRole('button', { name: '发送测试邮件' }))).toBeAttached()
+  const header = page.locator('header')
+  const body = page.locator('#body')
+  const top = () => body.evaluate((x) => x.scrollTop)
+  const [bar, area] = [(await header.boundingBox())!, (await body.boundingBox())!]
+  expect([bar.y, area.y, area.y + area.height]).toEqual([0, bar.height, 500])
+  expect(await page.evaluate(() => document.documentElement.scrollHeight - document.documentElement.clientHeight)).toBe(0)
+
+  // The keys work at once, without a click into the page
+  await page.keyboard.press('End')
+  await expect.poll(top).toBeGreaterThan(200)
+  await expect(page.getByRole('button', { name: '发送测试邮件' })).toBeInViewport()
+  await expect(header).toBeInViewport({ ratio: 1 })
+  expect(await page.evaluate(() => scrollY)).toBe(0)
+
+  await page.getByRole('navigation', { name: '设置分组' }).getByRole('link', { name: 'HTTP 任务' }).click()
+  await expect.poll(() => page.locator('#http').evaluate((x) => Math.round(x.getBoundingClientRect().top - document.getElementById('body')!.getBoundingClientRect().top))).toBe(16)
+
+  const before = await top()
+  await header.getByRole('link', { name: '账号管理' }).click()
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('账号管理')
+  expect(await top()).toBe(0)
+  await page.goBack()
+  await expect.poll(async () => Math.abs((await top()) - before)).toBeLessThan(2)
+  // A link to a group works too, although the settings come later than the page
+  await page.goto('/dashboard')
+  await page.goto('/settings#http')
+  await expect(page.getByRole('heading', { name: 'HTTP 任务' })).toBeInViewport()
+  await expect.poll(top).toBeGreaterThan(0)
+})
+
 test('账号菜单：显示当前账号，点别处或按 Esc 会收起', async ({ page }) => {
   await page.goto('/tasks')
   const button = page.getByLabel(/的账号菜单$/)
@@ -95,7 +129,8 @@ test('运行日志：页数很多时分页条排列整齐，耗时图没有多�
           right: Math.round(box.right - Math.max(...parts.map((x) => x.right))),
         }
       })
-      expect(found.rows, `${at}：行数`).toBeLessThanOrEqual(2)
+      expect(found.rows, `${at}：行数`).toBe(1)
+      expect(await pager.evaluate((x) => x.scrollWidth - x.clientWidth), `${at}：放得下`).toBeLessThanOrEqual(0)
       expect([found.left, found.right], `${at}：左右边缘`).toEqual([0, 0])
       const chart = page.locator('.scroll').filter({ has: page.locator('.chart') })
       expect(await chart.evaluate((x) => x.scrollHeight - x.clientHeight), `${at}：耗时图`).toBeLessThanOrEqual(0)
@@ -104,6 +139,14 @@ test('运行日志：页数很多时分页条排列整齐，耗时图没有多�
     }
   }
   await expect(pager.getByText(/^20 \/ /)).toBeVisible()
+  // The bar follows the width of the window, and its buttons work in every form
+  await page.setViewportSize({ width: 1904, height: 900 })
+  await expect(pager.getByRole('button', { name: '第 21 页' })).toBeVisible()
+  await expect(pager).toContainText('第 191 到 200 条')
+  await page.setViewportSize({ width: 390, height: 900 })
+  await pager.getByRole('button', { name: '下一页' }).click()
+  await expect(page).toHaveURL(/page=21/)
+  await expect(pager.getByText(/^21 \/ /)).toBeVisible()
   await removeTask(request, id)
 })
 
@@ -147,6 +190,10 @@ test('运行日志：默认选中第一条，成功和失败用不同颜色', as
   await page.goto(`/tasks/${bad}/logs`)
   await expect(detail).toContainText('这次没有跑成功')
   expect(await colour('.chart i', 'background-color')).toBe('rgb(222, 106, 91)')
+  // The crab lies on its back and has lost its colour
+  expect(await colour('.detail img', 'filter')).toBe('grayscale(1)')
+  expect(await colour('.detail img', 'transform')).toMatch(/^matrix\(-1, /)
+  await shoot(page, 'desktop/30-运行日志-失败的运行')
   expect(await colour('.runs .status', 'color')).toBe('rgb(191, 63, 48)')
   for (const id of [good, bad]) await removeTask(request, id)
 })

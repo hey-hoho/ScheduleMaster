@@ -20,6 +20,29 @@ for (const [path, target] of [['/schedule/detail', ''], ['/schedule/edit', '/edi
   old.push({ path, redirect: (to) => ({ path: `/tasks/${to.query.sid ?? to.query.id ?? ''}${target}`, query: {} }) })
 }
 
+/** The part of the page that scrolls, and how far it was scrolled at each place in the history */
+const body = () => document.getElementById('body')
+const places = new Map<number, number>()
+let at = 0
+function scrollTo(top: number) {
+  const el = body()
+  if (el) el.scrollTop = top
+  return !!el && Math.abs(el.scrollTop - top) < 2
+}
+
+/** The content comes after the page does, so try again for a moment, but never against the person who scrolls */
+let stop = () => {}
+function settle(done: () => boolean) {
+  stop()
+  const end = performance.now() + 2000
+  const events = ['wheel', 'touchstart', 'pointerdown', 'keydown']
+  let frame = 0
+  stop = () => { cancelAnimationFrame(frame); for (const x of events) removeEventListener(x, stop, true) }
+  for (const x of events) addEventListener(x, stop, { capture: true, passive: true })
+  const attempt = () => { if (done() || performance.now() > end) stop(); else frame = requestAnimationFrame(attempt) }
+  attempt()
+}
+
 export const router = createRouter({
   history: createWebHistory(),
   routes: [
@@ -45,10 +68,16 @@ export const router = createRouter({
     ...old,
     page('/:rest(.*)*', '找不到页面', () => import('./pages/NotFoundPage.vue')),
   ],
-  scrollBehavior: (to, from, saved) => saved ?? (to.hash ? { el: to.hash } : to.path === from.path ? undefined : { top: 0 }),
+  scrollBehavior(to, from, saved) {
+    if (saved) settle(() => scrollTo(places.get(at) ?? 0))
+    else if (to.hash) settle(() => { const el = document.getElementById(decodeURIComponent(to.hash.slice(1))); el?.scrollIntoView(); return !!el })
+    else if (to.path !== from.path) settle(() => scrollTo(0))
+    return false
+  },
 })
 
 router.beforeEach(async (to) => {
+  places.set(at, body()?.scrollTop ?? 0)
   let user
   try {
     user = await loadSession()
@@ -63,6 +92,7 @@ router.beforeEach(async (to) => {
 })
 
 router.afterEach((to, from) => {
+  at = Number(history.state?.position ?? 0)
   document.title = `${to.meta.title} - ScheduleMaster`
   if (to.path !== from.path) leavePage()
   // Tell people who listen to the page that it changed
