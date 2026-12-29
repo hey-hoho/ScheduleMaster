@@ -100,6 +100,8 @@ This release moves the platform to .NET 10, fixes the long-standing package relo
 - After a change of the HTTP request timeout, tasks that were already started kept the old one until they were stopped and started again. The setting is now read for every run, and the log of a run that timed out says how many seconds it waited instead of only "A task was canceled".
 - The worker never released the package of a one-time task after its run, or of a recurring task after its end time, not even when the task was stopped, so its memory grew with the number of such tasks. An assembly task that could not be started took up more memory with every retry as well.
 - The task logs of the last few seconds could be lost when a task was stopped.
+- The open API `GET /api/Task/QueryList` answered with 500 unless both `pageNumber` and `pageSize` were given. Both can be left out now, for the first page and 10 tasks per page, and a value that is not a number gets a 400.
+- The tasks in the answer of the same API always had the type 0 and no cron expression, end time, assembly, remark, parameters or creator.
 - Deleted users still got the alert mails of the tasks they had been watching.
 - On Oracle, creating the first user after installation failed, and logs with a message or stack trace over 2000 characters were lost, together with the others written at the same time; such texts are now shortened.
 

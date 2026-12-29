@@ -180,6 +180,7 @@ namespace Hos.ScheduleMaster.xUnitTest.Utils
         [InlineData(0, 10, 0)]
         [InlineData(-5, 10, 0)]
         [InlineData(2, 0, 10)]
+        [InlineData(int.MaxValue, int.MaxValue, int.MaxValue)]
         public void SkipCount_ClampsBadInput(int pageIndex, int pageSize, int skip)
         {
             var pager = new ListPager<object>(pageIndex, pageSize);

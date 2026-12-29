@@ -11,39 +11,6 @@ namespace Hos.ScheduleMaster.Web.ApiControllers
     [ApiController]
     public class ApiController : ControllerBase
     {
-        public int PageIndex
-        {
-            get
-            {
-                var value = Request.Query["pageNumber"];
-                if (string.IsNullOrEmpty(value))
-                {
-                    value = Request.Form["pageNumber"];
-                }
-                if (string.IsNullOrEmpty(value))
-                {
-                    return 1;
-                }
-                return Convert.ToInt32(value);
-            }
-        }
-        public int PageSize
-        {
-            get
-            {
-                var value = Request.Query["pageSize"];
-                if (string.IsNullOrEmpty(value))
-                {
-                    value = Request.Form["pageSize"];
-                }
-                if (string.IsNullOrEmpty(value))
-                {
-                    return 1;
-                }
-                return Convert.ToInt32(value);
-            }
-        }
-
         public string CurrentUserName => HttpContext.Request.Headers["ms_auth_user"].FirstOrDefault();
 
         /// <summary>

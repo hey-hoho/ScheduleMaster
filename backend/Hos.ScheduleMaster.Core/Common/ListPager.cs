@@ -43,7 +43,8 @@ namespace Hos.ScheduleMaster.Core.Common
                 {
                     PageSize = 10;
                 }
-                return (PageIndex - 1) * PageSize;
+                //A page far behind the last one is empty, and must not overflow
+                return (int)Math.Min((PageIndex - 1L) * PageSize, int.MaxValue);
             }
         }
 

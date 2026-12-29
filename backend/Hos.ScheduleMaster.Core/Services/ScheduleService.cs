@@ -59,13 +59,23 @@ namespace Hos.ScheduleMaster.Core.Services
                          {
                              Id = s.Id,
                              Title = s.Title,
+                             MetaType = s.MetaType,
+                             Remark = s.Remark,
                              RunLoop = s.RunLoop,
+                             CronExpression = s.CronExpression,
+                             AssemblyName = s.AssemblyName,
+                             ClassName = s.ClassName,
+                             CustomParamsJson = s.CustomParamsJson,
                              StartDate = s.StartDate,
+                             EndDate = s.EndDate,
                              LastRunTime = s.LastRunTime,
                              NextRunTime = s.NextRunTime,
                              TotalRunCount = s.TotalRunCount,
                              Status = s.Status,
                              CreateTime = s.CreateTime,
+                             CreateUserId = s.CreateUserId,
+                             CreateUserName = s.CreateUserName,
+                             Generation = s.Generation,
                              Executors = (from e in executor where e.ScheduleId == s.Id select e.WorkerName).ToList()
                          });
             pager.AddFilter(x => x.Status != (int)ScheduleStatus.Deleted);

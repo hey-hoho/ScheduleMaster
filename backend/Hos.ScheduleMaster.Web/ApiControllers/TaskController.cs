@@ -22,11 +22,13 @@ namespace Hos.ScheduleMaster.Web.ApiControllers
         /// Query paged data
         /// </summary>
         /// <param name="name"></param>
+        /// <param name="pageNumber">The first page when it is left out</param>
+        /// <param name="pageSize">10 when it is left out</param>
         /// <returns></returns>
         [HttpGet]
-        public object QueryList(string name = "")
+        public object QueryList(string name = "", int? pageNumber = null, int? pageSize = null)
         {
-            var pager = new ListPager<ScheduleInfo>(PageIndex, PageSize);
+            var pager = new ListPager<ScheduleInfo>(pageNumber ?? 1, pageSize ?? 10);
             if (!string.IsNullOrEmpty(name))
             {
                 pager.AddFilter(m => m.Title.Contains(name));

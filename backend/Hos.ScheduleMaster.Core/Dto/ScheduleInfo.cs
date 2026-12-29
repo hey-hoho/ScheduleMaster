@@ -54,7 +54,7 @@ namespace Hos.ScheduleMaster.Core.Dto
         {
             get
             {
-                return Newtonsoft.Json.JsonConvert.DeserializeObject<List<ScheduleParam>>(CustomParamsJson);
+                return Newtonsoft.Json.JsonConvert.DeserializeObject<List<ScheduleParam>>(CustomParamsJson ?? "[]");
             }
             set
             {
