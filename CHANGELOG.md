@@ -4,7 +4,7 @@ English | [简体中文](CHANGELOG_CN.md)
 
 All notable changes to ScheduleMaster are listed here. The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
-## [3.0.0] - Unreleased
+## [3.0.0] - 2026-12-30
 
 This release moves the platform to .NET 10, fixes the long-standing package reload and lock problems, and adds a cron builder and automatic log cleanup. It also includes the changes merged into master after 2.2: the move to .NET 6, Oracle support (#84) and dependency updates.
 

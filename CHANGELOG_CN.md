@@ -4,7 +4,7 @@
 
 本文记录 ScheduleMaster 各版本的重要改动，格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。
 
-## [3.0.0] - 未发布
+## [3.0.0] - 2026-12-30
 
 这个版本把平台升级到 .NET 10，修复了长期存在的程序包更新和任务锁问题，并增加了 Cron 生成器和日志自动清理。它也包含 2.2 之后合并到 master 分支的改动：升级到 .NET 6、支持 Oracle（#84）以及依赖更新。
 
